@@ -325,6 +325,28 @@ function opg_adviento2026_estado_puerta($dia, $contexto, $completadas)
     return 'futura';
 }
 
+/**
+ * Valida el dia solicitado contra el reloj de Madrid calculado por el servidor.
+ */
+function opg_adviento2026_validar_reclamo($dia, $contexto)
+{
+    if (!opg_adviento2026_dia_valido($dia) || !is_array($contexto)) {
+        return array('success' => false, 'code' => 'invalid_day',
+            'message' => 'La casilla solicitada no es valida.');
+    }
+    if (!isset($contexto['estado_evento'], $contexto['dia_actual'])
+        || $contexto['estado_evento'] !== 'activo') {
+        return array('success' => false, 'code' => 'event_inactive',
+            'message' => 'El calendario no admite aperturas en este momento.');
+    }
+    if ((int)$dia !== (int)$contexto['dia_actual']) {
+        return array('success' => false, 'code' => 'wrong_day',
+            'message' => 'Solo puedes abrir la casilla de hoy.');
+    }
+
+    return array('success' => true, 'code' => 'claim_allowed', 'message' => '');
+}
+
 function opg_adviento2026_validar_objetos_catalogo($idsDisponibles)
 {
     $disponibles = array_fill_keys(array_map('strval', $idsDisponibles), true);
@@ -399,7 +421,14 @@ function opg_adviento2026_entregar($uid, $dia, $username = '', $fecha = null)
     if (!empty($reserva['duplicate'])) {
         $completada = $reserva['entrega']['estado'] === 'completada';
         return array('success' => false, 'code' => $completada ? 'already_claimed' : 'claim_pending',
-            'message' => $completada ? 'Esta casilla ya fue abierta.' : 'Esta entrega ya esta siendo revisada.');
+            'message' => $completada ? 'Esta casilla ya fue abierta.' : 'Esta entrega ya esta siendo revisada.',
+            'data' => $completada ? array(
+                'dia' => (int)$reserva['entrega']['dia'],
+                'nombre' => $reserva['entrega']['nombre'],
+                'cantidad' => (int)$reserva['entrega']['cantidad'],
+                'tipo' => $reserva['entrega']['tipo'],
+                'id' => $reserva['entrega']['recompensa_id'],
+            ) : null);
     }
 
     $db->write_query('START TRANSACTION');

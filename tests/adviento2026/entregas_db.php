@@ -272,8 +272,12 @@ ad_prueba('suma experiencia', array($experiencia['success'], (float)$usuario['ne
 
 $berriesDuplicadas = opg_adviento2026_entregar(102, 2, 'Calendario', 2007);
 $ficha = $db->fetch_array($db->write_query('SELECT berries FROM mybb_op_fichas WHERE fid=102'));
-ad_prueba('duplicado no vuelve a entregar', array($berriesDuplicadas['success'], $berriesDuplicadas['code'], (int)$ficha['berries']),
-    array(false, 'already_claimed', 1000010));
+ad_prueba('duplicado no vuelve a entregar y devuelve el premio persistido', array(
+    $berriesDuplicadas['success'], $berriesDuplicadas['code'], (int)$ficha['berries'], $berriesDuplicadas['data'],
+), array(false, 'already_claimed', 1000010, array(
+    'dia' => 2, 'nombre' => '1 M de Berries', 'cantidad' => 1000000,
+    'tipo' => 'berries', 'id' => '',
+)));
 
 $fallida = opg_adviento2026_entregar(106, 31, 'Calendario', 2008);
 $entregaFallida = opg_adviento2026_entrega_por_uid_dia(106, 31);

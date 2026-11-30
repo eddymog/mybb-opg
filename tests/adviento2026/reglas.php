@@ -64,6 +64,12 @@ ar_prueba('dia 31 disponible sin aperturas previas', opg_adviento2026_estado_pue
 ar_prueba('dia anterior queda perdido', opg_adviento2026_estado_puerta(30, $ultimo, array()), 'perdida');
 ar_prueba('una entrega completada abre su puerta', opg_adviento2026_estado_puerta(5, $inicio, array(5 => array('estado' => 'completada'))), 'abierta');
 ar_prueba('un dia futuro permanece bloqueado', opg_adviento2026_estado_puerta(2, $inicio, array()), 'futura');
+ar_prueba('reclamo invalido', opg_adviento2026_validar_reclamo('1foo', $inicio)['code'], 'invalid_day');
+ar_prueba('reclamo antes del evento', opg_adviento2026_validar_reclamo(1, $pendiente)['code'], 'event_inactive');
+ar_prueba('reclamo de otro dia', opg_adviento2026_validar_reclamo(2, $inicio)['code'], 'wrong_day');
+ar_prueba('reclamo del dia actual', opg_adviento2026_validar_reclamo(1, $inicio), array(
+    'success' => true, 'code' => 'claim_allowed', 'message' => '',
+));
 ar_prueba('texto de auditoria completo', opg_adviento2026_texto_auditoria(1, $catalogo[1]),
     'Dia 1: Cofre Dial T2 (CFD002), tipo objeto, cantidad +1.');
 
