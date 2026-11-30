@@ -26,6 +26,25 @@ function opg_adviento2026_dia_valido($dia)
     return true;
 }
 
+function opg_adviento2026_entero_positivo($valor)
+{
+    if (is_int($valor)) {
+        return $valor > 0 ? $valor : null;
+    }
+
+    if (!is_string($valor) || !preg_match('/^[1-9][0-9]*$/D', $valor)) {
+        return null;
+    }
+
+    $maximo = (string)PHP_INT_MAX;
+    if (strlen($valor) > strlen($maximo)
+        || (strlen($valor) === strlen($maximo) && strcmp($valor, $maximo) > 0)) {
+        return null;
+    }
+
+    return (int)$valor;
+}
+
 function opg_adviento2026_estado_valido($estado)
 {
     return in_array((string)$estado, array('reservada', 'completada', 'error'), true);
@@ -52,10 +71,12 @@ function opg_adviento2026_normalizar_recompensa($recompensa)
 
     $tipo = isset($recompensa['tipo']) ? trim((string)$recompensa['tipo']) : '';
     $recompensaId = isset($recompensa['id']) ? trim((string)$recompensa['id']) : '';
-    $cantidad = isset($recompensa['cantidad']) ? (int)$recompensa['cantidad'] : 0;
+    $cantidad = isset($recompensa['cantidad'])
+        ? opg_adviento2026_entero_positivo($recompensa['cantidad'])
+        : null;
     $nombre = isset($recompensa['nombre']) ? trim((string)$recompensa['nombre']) : '';
 
-    if (!opg_adviento2026_tipo_valido($tipo) || $cantidad <= 0 || $nombre === '') {
+    if (!opg_adviento2026_tipo_valido($tipo) || $cantidad === null || $nombre === '') {
         return null;
     }
     if ($tipo === 'objeto' && $recompensaId === '') {
@@ -73,8 +94,8 @@ function opg_adviento2026_normalizar_recompensa($recompensa)
 function opg_adviento2026_entrega_por_uid_dia($uid, $dia)
 {
     global $db;
-    $uid = (int)$uid;
-    if ($uid <= 0 || !opg_adviento2026_dia_valido($dia)) {
+    $uid = opg_adviento2026_entero_positivo($uid);
+    if ($uid === null || !opg_adviento2026_dia_valido($dia)) {
         return null;
     }
     $dia = (int)$dia;
@@ -93,11 +114,11 @@ function opg_adviento2026_entrega_por_uid_dia($uid, $dia)
 function opg_adviento2026_reservar_entrega($uid, $dia, $recompensa, $fechaInicio = null)
 {
     global $db;
-    $uid = (int)$uid;
-    $fechaInicio = $fechaInicio === null ? time() : (int)$fechaInicio;
+    $uid = opg_adviento2026_entero_positivo($uid);
+    $fechaInicio = opg_adviento2026_entero_positivo($fechaInicio === null ? time() : $fechaInicio);
     $recompensa = opg_adviento2026_normalizar_recompensa($recompensa);
 
-    if ($uid <= 0 || !opg_adviento2026_dia_valido($dia) || $fechaInicio <= 0 || $recompensa === null) {
+    if ($uid === null || !opg_adviento2026_dia_valido($dia) || $fechaInicio === null || $recompensa === null) {
         return array('ok' => false, 'code' => 'invalid_claim');
     }
     $dia = (int)$dia;
@@ -141,11 +162,11 @@ function opg_adviento2026_reservar_entrega($uid, $dia, $recompensa, $fechaInicio
 function opg_adviento2026_actualizar_estado($id, $estado, $fechaFin, $error = '')
 {
     global $db;
-    $id = (int)$id;
-    $fechaFin = (int)$fechaFin;
+    $id = opg_adviento2026_entero_positivo($id);
+    $fechaFin = opg_adviento2026_entero_positivo($fechaFin);
     $estado = (string)$estado;
 
-    if ($id <= 0 || $fechaFin <= 0 || !in_array($estado, array('completada', 'error'), true)) {
+    if ($id === null || $fechaFin === null || !in_array($estado, array('completada', 'error'), true)) {
         return false;
     }
 
@@ -160,13 +181,13 @@ function opg_adviento2026_actualizar_estado($id, $estado, $fechaFin, $error = ''
 
 function opg_adviento2026_marcar_completada($id, $fechaFin = null)
 {
-    $fechaFin = $fechaFin === null ? time() : (int)$fechaFin;
+    $fechaFin = $fechaFin === null ? time() : $fechaFin;
     return opg_adviento2026_actualizar_estado($id, 'completada', $fechaFin, '');
 }
 
 function opg_adviento2026_marcar_error($id, $error, $fechaFin = null)
 {
-    $fechaFin = $fechaFin === null ? time() : (int)$fechaFin;
+    $fechaFin = $fechaFin === null ? time() : $fechaFin;
     return opg_adviento2026_actualizar_estado($id, 'error', $fechaFin, $error);
 }
 
@@ -176,8 +197,8 @@ function opg_adviento2026_marcar_error($id, $error, $fechaFin = null)
 function opg_adviento2026_entregas_completadas($uid)
 {
     global $db;
-    $uid = (int)$uid;
-    if ($uid <= 0) {
+    $uid = opg_adviento2026_entero_positivo($uid);
+    if ($uid === null) {
         return array();
     }
 
