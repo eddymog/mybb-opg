@@ -28,21 +28,32 @@ function opg_adviento2026_dia_valido($dia)
 
 function opg_adviento2026_entero_positivo($valor)
 {
+    $maximo = '4294967295';
+
     if (is_int($valor)) {
-        return $valor > 0 ? $valor : null;
+        return $valor > 0 && $valor <= 4294967295 ? $valor : null;
     }
 
     if (!is_string($valor) || !preg_match('/^[1-9][0-9]*$/D', $valor)) {
         return null;
     }
 
-    $maximo = (string)PHP_INT_MAX;
     if (strlen($valor) > strlen($maximo)
         || (strlen($valor) === strlen($maximo) && strcmp($valor, $maximo) > 0)) {
         return null;
     }
 
     return (int)$valor;
+}
+
+function opg_adviento2026_longitud_texto($valor)
+{
+    if (function_exists('mb_strlen')) {
+        return mb_strlen($valor, 'UTF-8');
+    }
+
+    $resultado = preg_match_all('/./us', $valor, $coincidencias);
+    return $resultado === false ? null : $resultado;
 }
 
 function opg_adviento2026_estado_valido($estado)
@@ -75,8 +86,16 @@ function opg_adviento2026_normalizar_recompensa($recompensa)
         ? opg_adviento2026_entero_positivo($recompensa['cantidad'])
         : null;
     $nombre = isset($recompensa['nombre']) ? trim((string)$recompensa['nombre']) : '';
+    $longitudId = opg_adviento2026_longitud_texto($recompensaId);
+    $longitudNombre = opg_adviento2026_longitud_texto($nombre);
 
-    if (!opg_adviento2026_tipo_valido($tipo) || $cantidad === null || $nombre === '') {
+    if (!opg_adviento2026_tipo_valido($tipo)
+        || $cantidad === null
+        || $nombre === ''
+        || $longitudId === null
+        || $longitudNombre === null
+        || $longitudId > 32
+        || $longitudNombre > 120) {
         return null;
     }
     if ($tipo === 'objeto' && $recompensaId === '') {
@@ -85,9 +104,9 @@ function opg_adviento2026_normalizar_recompensa($recompensa)
 
     return array(
         'tipo' => $tipo,
-        'id' => substr($recompensaId, 0, 32),
+        'id' => $recompensaId,
         'cantidad' => $cantidad,
-        'nombre' => substr($nombre, 0, 120),
+        'nombre' => $nombre,
     );
 }
 

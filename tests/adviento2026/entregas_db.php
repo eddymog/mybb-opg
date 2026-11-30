@@ -130,6 +130,20 @@ ad_prueba('rechaza cantidad booleana', opg_adviento2026_reservar_entrega(10, 1, 
     'tipo' => 'nikas', 'id' => '', 'cantidad' => true, 'nombre' => 'Cantidad invalida',
 ), 1000)['code'], 'invalid_claim');
 ad_prueba('rechaza fecha no entera', opg_adviento2026_reservar_entrega(10, 1, $objeto, '1000foo')['code'], 'invalid_claim');
+ad_prueba('rechaza uid fuera de INT UNSIGNED', opg_adviento2026_reservar_entrega('4294967296', 1, $objeto, 1000)['code'], 'invalid_claim');
+ad_prueba('rechaza cantidad fuera de INT UNSIGNED', opg_adviento2026_reservar_entrega(10, 1, array(
+    'tipo' => 'nikas', 'id' => '', 'cantidad' => '4294967296', 'nombre' => 'Cantidad invalida',
+), 1000)['code'], 'invalid_claim');
+ad_prueba('rechaza fecha fuera de INT UNSIGNED', opg_adviento2026_reservar_entrega(10, 1, $objeto, '4294967296')['code'], 'invalid_claim');
+ad_prueba('rechaza id que excede la columna', opg_adviento2026_reservar_entrega(10, 1, array(
+    'tipo' => 'objeto', 'id' => str_repeat('I', 33), 'cantidad' => 1, 'nombre' => 'Id invalido',
+), 1000)['code'], 'invalid_claim');
+ad_prueba('rechaza nombre que excede la columna', opg_adviento2026_reservar_entrega(10, 1, array(
+    'tipo' => 'nikas', 'id' => '', 'cantidad' => 1, 'nombre' => str_repeat('N', 121),
+), 1000)['code'], 'invalid_claim');
+ad_prueba('acepta limites exactos de la instantanea', opg_adviento2026_normalizar_recompensa(array(
+    'tipo' => 'objeto', 'id' => str_repeat('I', 32), 'cantidad' => '4294967295', 'nombre' => str_repeat('N', 120),
+)) !== null, true);
 ad_prueba('rechaza tipo desconocido', opg_adviento2026_reservar_entrega(10, 1, array(
     'tipo' => 'secreto', 'id' => '', 'cantidad' => 1, 'nombre' => 'No valido',
 ), 1000)['code'], 'invalid_claim');
