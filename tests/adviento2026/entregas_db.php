@@ -100,11 +100,43 @@ $servidor->write_query("CREATE DATABASE `{$base}` CHARACTER SET utf8mb4 COLLATE 
 mysqli_select_db($servidor->link, $base);
 $db = $servidor;
 
+$esquemaPremios = "
+CREATE TABLE mybb_op_objetos (
+    objeto_id VARCHAR(32) NOT NULL PRIMARY KEY,
+    nombre VARCHAR(120) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE mybb_op_inventario (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    objeto_id VARCHAR(32) NOT NULL,
+    uid INT UNSIGNED NOT NULL,
+    cantidad INT UNSIGNED NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_inventario_objeto_uid (objeto_id, uid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE mybb_op_fichas (
+    fid INT UNSIGNED NOT NULL PRIMARY KEY,
+    berries INT NOT NULL DEFAULT 0,
+    nika INT NOT NULL DEFAULT 0,
+    puntos_oficio INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE mybb_users (
+    uid INT UNSIGNED NOT NULL PRIMARY KEY,
+    newpoints DECIMAL(12,2) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+";
+ad_prueba('crea esquema de premios', ad_ejecutar_script($db->link, $esquemaPremios), null);
+
 $migracion = file_get_contents(MYBB_ROOT . 'docs/adviento2026_migration.sql');
 ad_prueba('la migracion se ejecuta', ad_ejecutar_script($db->link, $migracion), null);
 ad_prueba('la migracion es idempotente', ad_ejecutar_script($db->link, $migracion), null);
 
 require MYBB_ROOT . 'inc/plugins/lib/adviento2026.php';
+
+$auditoriasAdviento = array();
+function log_audit($uid, $username, $categoria, $texto)
+{
+    global $auditoriasAdviento;
+    $auditoriasAdviento[] = array($uid, $username, $categoria, $texto);
+}
 
 $objeto = array(
     'tipo' => 'objeto',
@@ -200,6 +232,71 @@ $estructura = $db->write_query("SHOW TABLE STATUS LIKE 'mybb_op_adviento2026_ent
 ad_prueba('la tabla usa InnoDB', $db->fetch_array($estructura)['Engine'], 'InnoDB');
 $indice = $db->write_query("SHOW INDEX FROM mybb_op_adviento2026_entregas WHERE Key_name='uq_adviento2026_uid_dia'");
 ad_prueba('existe el indice unico uid dia', mysqli_num_rows($indice), 2);
+
+$idsObjetos = array('CFD002', 'CFR003', 'INV001', 'CFR001', 'INV002', 'NTC001', 'RTO101', 'TTUN101',
+    'CFR004', 'CFR002', 'NTC002', 'TMJT101', 'CFR005', 'CFD003', 'CFR006');
+foreach ($idsObjetos as $idObjeto) {
+    $idSql = $db->escape_string($idObjeto);
+    $db->write_query("INSERT INTO mybb_op_objetos (objeto_id, nombre) VALUES ('{$idSql}', '{$idSql}')");
+}
+for ($uidPremio = 100; $uidPremio <= 107; $uidPremio++) {
+    $db->write_query("INSERT INTO mybb_op_fichas (fid, berries, nika, puntos_oficio) VALUES ('{$uidPremio}', 10, 2, 3)");
+    $db->write_query("INSERT INTO mybb_users (uid, newpoints) VALUES ('{$uidPremio}', 5)");
+}
+$db->write_query("INSERT INTO mybb_op_inventario (objeto_id, uid, cantidad) VALUES ('CFR003', 101, 2)");
+
+$objetoNuevo = opg_adviento2026_entregar(100, 1, 'Calendario', 2001);
+ad_prueba('entrega objeto nuevo', array($objetoNuevo['success'], $objetoNuevo['code']), array(true, 'claimed'));
+$filaObjeto = $db->fetch_array($db->write_query("SELECT cantidad FROM mybb_op_inventario WHERE uid=100 AND objeto_id='CFD002'"));
+ad_prueba('objeto nuevo queda en inventario', (int)$filaObjeto['cantidad'], 1);
+
+$objetoExistente = opg_adviento2026_entregar(101, 4, 'Calendario', 2002);
+$filaObjeto = $db->fetch_array($db->write_query("SELECT cantidad FROM mybb_op_inventario WHERE uid=101 AND objeto_id='CFR003'"));
+ad_prueba('objeto existente suma atomicamente', array($objetoExistente['success'], (int)$filaObjeto['cantidad']), array(true, 3));
+
+$berries = opg_adviento2026_entregar(102, 2, 'Calendario', 2003);
+$ficha = $db->fetch_array($db->write_query('SELECT berries FROM mybb_op_fichas WHERE fid=102'));
+ad_prueba('suma berries', array($berries['success'], (int)$ficha['berries']), array(true, 1000010));
+
+$nikas = opg_adviento2026_entregar(103, 7, 'Calendario', 2004);
+$ficha = $db->fetch_array($db->write_query('SELECT nika FROM mybb_op_fichas WHERE fid=103'));
+ad_prueba('suma nikas', array($nikas['success'], (int)$ficha['nika']), array(true, 12));
+
+$oficio = opg_adviento2026_entregar(104, 3, 'Calendario', 2005);
+$ficha = $db->fetch_array($db->write_query('SELECT puntos_oficio FROM mybb_op_fichas WHERE fid=104'));
+ad_prueba('suma puntos de oficio', array($oficio['success'], (int)$ficha['puntos_oficio']), array(true, 503));
+
+$experiencia = opg_adviento2026_entregar(105, 9, 'Calendario', 2006);
+$usuario = $db->fetch_array($db->write_query('SELECT newpoints FROM mybb_users WHERE uid=105'));
+ad_prueba('suma experiencia', array($experiencia['success'], (float)$usuario['newpoints']), array(true, 55.0));
+
+$berriesDuplicadas = opg_adviento2026_entregar(102, 2, 'Calendario', 2007);
+$ficha = $db->fetch_array($db->write_query('SELECT berries FROM mybb_op_fichas WHERE fid=102'));
+ad_prueba('duplicado no vuelve a entregar', array($berriesDuplicadas['success'], $berriesDuplicadas['code'], (int)$ficha['berries']),
+    array(false, 'already_claimed', 1000010));
+
+$fallida = opg_adviento2026_entregar(106, 31, 'Calendario', 2008);
+$entregaFallida = opg_adviento2026_entrega_por_uid_dia(106, 31);
+ad_prueba('objeto ausente deja error controlado', array($fallida['success'], $fallida['code'], $entregaFallida['estado']),
+    array(false, 'delivery_failed', 'error'));
+$db->write_query("INSERT INTO mybb_op_objetos (objeto_id, nombre) VALUES ('THR001', 'Tirada de Haki del Rey')");
+$reintentoFallido = opg_adviento2026_entregar(106, 31, 'Calendario', 2009);
+ad_prueba('una reserva con error no reejecuta motor', $reintentoFallido['code'], 'claim_pending');
+
+$sinFicha = opg_adviento2026_entregar(999, 2, 'Calendario', 2010);
+$entregaSinFicha = opg_adviento2026_entrega_por_uid_dia(999, 2);
+ad_prueba('ficha ausente deja error', array($sinFicha['code'], $entregaSinFicha['estado']), array('delivery_failed', 'error'));
+
+ad_prueba('entregas correctas quedan completadas', array(
+    opg_adviento2026_entrega_por_uid_dia(100, 1)['estado'],
+    opg_adviento2026_entrega_por_uid_dia(102, 2)['estado'],
+    opg_adviento2026_entrega_por_uid_dia(105, 9)['estado'],
+), array('completada', 'completada', 'completada'));
+ad_prueba('auditoria incluye dia tipo id y cantidad', array(
+    count($auditoriasAdviento),
+    $auditoriasAdviento[0][2],
+    $auditoriasAdviento[0][3],
+), array(6, '[Adviento 2026]', 'Dia 1: Cofre Dial T2 (CFD002), tipo objeto, cantidad +1.'));
 
 $db->write_query("DROP DATABASE IF EXISTS `{$base}`");
 echo ($fallos === 0 ? 'OK' : 'CON FALLOS') . " Adviento 2026 entregas: {$pruebas} pruebas, {$fallos} fallos\n";
