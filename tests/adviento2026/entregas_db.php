@@ -116,6 +116,9 @@ $objeto = array(
 ad_prueba('rechaza uid invalido', opg_adviento2026_reservar_entrega(0, 1, $objeto, 1000)['code'], 'invalid_claim');
 ad_prueba('rechaza dia cero', opg_adviento2026_reservar_entrega(10, 0, $objeto, 1000)['code'], 'invalid_claim');
 ad_prueba('rechaza dia 32', opg_adviento2026_reservar_entrega(10, 32, $objeto, 1000)['code'], 'invalid_claim');
+ad_prueba('rechaza dia con sufijo no numerico', opg_adviento2026_reservar_entrega(10, '1foo', $objeto, 1000)['code'], 'invalid_claim');
+ad_prueba('rechaza dia decimal', opg_adviento2026_reservar_entrega(10, 1.5, $objeto, 1000)['code'], 'invalid_claim');
+ad_prueba('acepta dia numerico canonico', opg_adviento2026_dia_valido('31'), true);
 ad_prueba('rechaza tipo desconocido', opg_adviento2026_reservar_entrega(10, 1, array(
     'tipo' => 'secreto', 'id' => '', 'cantidad' => 1, 'nombre' => 'No valido',
 ), 1000)['code'], 'invalid_claim');

@@ -15,8 +15,15 @@ function opg_adviento2026_tabla_entregas()
 
 function opg_adviento2026_dia_valido($dia)
 {
-    $dia = (int)$dia;
-    return $dia >= 1 && $dia <= 31;
+    if (is_int($dia)) {
+        return $dia >= 1 && $dia <= 31;
+    }
+
+    if (!is_string($dia) || !preg_match('/^(?:[1-9]|[12][0-9]|3[01])$/D', $dia)) {
+        return false;
+    }
+
+    return true;
 }
 
 function opg_adviento2026_estado_valido($estado)
@@ -67,10 +74,10 @@ function opg_adviento2026_entrega_por_uid_dia($uid, $dia)
 {
     global $db;
     $uid = (int)$uid;
-    $dia = (int)$dia;
     if ($uid <= 0 || !opg_adviento2026_dia_valido($dia)) {
         return null;
     }
+    $dia = (int)$dia;
 
     $tabla = opg_adviento2026_tabla_entregas();
     $query = $db->write_query(
@@ -87,13 +94,13 @@ function opg_adviento2026_reservar_entrega($uid, $dia, $recompensa, $fechaInicio
 {
     global $db;
     $uid = (int)$uid;
-    $dia = (int)$dia;
     $fechaInicio = $fechaInicio === null ? time() : (int)$fechaInicio;
     $recompensa = opg_adviento2026_normalizar_recompensa($recompensa);
 
     if ($uid <= 0 || !opg_adviento2026_dia_valido($dia) || $fechaInicio <= 0 || $recompensa === null) {
         return array('ok' => false, 'code' => 'invalid_claim');
     }
+    $dia = (int)$dia;
 
     $tabla = opg_adviento2026_tabla_entregas();
     $tipo = $db->escape_string($recompensa['tipo']);
