@@ -48,7 +48,8 @@
 .adv-progreso__barra { display: block; width: {$adviento_progreso_porcentaje}%; height: 100%; background: var(--adv-oro); }
 .adv-mensaje { margin: var(--opg-espacio-4) var(--opg-espacio-5) 0; padding: 12px 14px; color: var(--adv-tinta); background: var(--adv-hielo); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); font-weight: 700; }
 .adv-mensaje--error { background: #ffe1e4; border-color: var(--opg-rojo-error); }
-.adv-calendario-marco { position: relative; margin: var(--opg-espacio-5); padding: 32px var(--opg-espacio-4) var(--opg-espacio-4); background: var(--adv-hielo); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); box-shadow: var(--opg-sombra-offset); }
+.adv-calendario-marco { position: relative; margin: var(--opg-espacio-5); padding: 58px 48px 42px; overflow: hidden; background: #c98b39 url('/images/op/adviento2026/pergamino-navideno.webp?v=20261201') center / cover no-repeat; border: 3px solid #5b2f12; border-radius: var(--opg-radio-md); box-shadow: 0 0 0 5px var(--adv-oro), 9px 10px 0 var(--opg-tinta); }
+.adv-calendario__titulo { margin: 0 0 18px; color: #3a1c0d; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 30px; letter-spacing: 0; text-align: center; text-shadow: 1px 1px 0 rgba(255,255,255,.5); }
 .adv-guirnalda { position: absolute; top: 0; left: 2%; right: 2%; display: flex; justify-content: space-around; height: 25px; border-top: 3px solid var(--adv-tinta); pointer-events: none; }
 .adv-luz { width: 13px; height: 17px; margin-top: -2px; background: var(--adv-oro); border: 2px solid var(--opg-tinta); border-radius: 45% 45% 55% 55%; box-shadow: 0 0 9px var(--adv-oro); animation: adv-luz 2.8s ease-in-out infinite alternate; }
 .adv-luz:nth-child(3n+1) { background: var(--adv-rojo); box-shadow: 0 0 9px var(--adv-rojo); animation-delay: -.8s; }
@@ -56,20 +57,20 @@
 @keyframes adv-luz { from { opacity: .65; } to { opacity: 1; } }
 .adv-semana, .adv-calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(4px, 1vw, 10px); margin: 0; padding: 0; list-style: none; }
 .adv-semana { margin-bottom: var(--opg-espacio-2); }
-.adv-semana li { padding: 6px 2px; color: var(--adv-verde-profundo); text-align: center; font-weight: 900; }
+.adv-semana li { padding: 6px 2px; color: #3a1c0d; text-align: center; font-weight: 900; }
 .adv-semana abbr { text-decoration: none; }
 .adv-dia, .adv-dia-vacio { min-width: 0; aspect-ratio: 1 / 1.08; }
 .adv-dia { position: relative; }
 .adv-form, .adv-puerta, .adv-abrir { width: 100%; height: 100%; margin: 0; }
-.adv-puerta, .adv-abrir { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 74px; padding: 8px 5px; overflow: hidden; color: var(--adv-tinta); background: var(--adv-nieve); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); box-shadow: 3px 3px 0 var(--opg-tinta); transition: transform var(--opg-rapido, .2s) ease, box-shadow var(--opg-rapido, .2s) ease, filter var(--opg-rapido, .2s) ease; }
-.adv-dia:nth-child(3n+2) .adv-puerta { color: var(--adv-nieve); background: var(--adv-verde); }
-.adv-dia:nth-child(3n) .adv-puerta { color: var(--adv-nieve); background: var(--adv-rojo); }
+.adv-puerta, .adv-abrir { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 74px; padding: 8px 5px; overflow: hidden; color: var(--adv-nieve); background: #172c2b; border: 3px solid var(--adv-oro); border-radius: var(--opg-radio-sm); box-shadow: inset 0 0 0 2px #4b280f, 3px 4px 0 var(--opg-tinta); transition: transform var(--opg-rapido, .2s) ease, box-shadow var(--opg-rapido, .2s) ease, filter var(--opg-rapido, .2s) ease; }
+.adv-dia:nth-child(3n+2) .adv-puerta { background: var(--adv-verde); }
+.adv-dia:nth-child(3n) .adv-puerta { background: #71233a; }
 .adv-puerta__numero { font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: clamp(24px, 4vw, 42px); line-height: 1; letter-spacing: 0; }
 .adv-puerta__icono { font-size: 15px; }
 .adv-puerta__estado { max-width: 100%; font-size: 11px; font-weight: 800; line-height: 1.15; text-align: center; }
 .adv-puerta__premio { display: -webkit-box; max-width: 100%; overflow: hidden; font-size: 10px; line-height: 1.2; text-align: center; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.adv-calendario .adv-dia--futura .adv-puerta, .adv-calendario .adv-dia--perdida .adv-puerta { color: #4c4c4c; background: #d7d9d9; filter: grayscale(.25); box-shadow: 2px 2px 0 var(--opg-tinta); }
-.adv-calendario .adv-dia--perdida .adv-puerta { background: #c4d3d5; }
+.adv-calendario .adv-dia--futura .adv-puerta, .adv-calendario .adv-dia--perdida .adv-puerta { color: #d3ccc0; background: #333237; filter: saturate(.45); box-shadow: inset 0 0 0 2px #4b280f, 2px 3px 0 var(--opg-tinta); }
+.adv-calendario .adv-dia--perdida .adv-puerta { background: #484846; }
 .adv-abrir { min-width: 0; color: var(--adv-tinta); background: var(--adv-oro); text-shadow: none; cursor: pointer; }
 .adv-abrir:hover, .adv-abrir:focus-visible { color: var(--adv-tinta); background: #ffd870; transform: translateY(-3px); box-shadow: 5px 6px 0 var(--opg-tinta); }
 .adv-abrir:focus-visible { outline: 0; box-shadow: var(--opg-foco), 5px 6px 0 var(--opg-tinta); }
@@ -79,10 +80,40 @@
 @keyframes adv-pulso { to { filter: brightness(1.2); } }
 .adv-dia--revelada { animation: adv-abrir-puerta .72s ease both; }
 @keyframes adv-abrir-puerta { 0% { transform: perspective(500px) rotateY(0); } 55% { transform: perspective(500px) rotateY(-15deg) scale(1.05); filter: brightness(1.35); } 100% { transform: none; } }
-.adv-leyenda { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-3); margin-top: var(--opg-espacio-4); padding-top: var(--opg-espacio-4); border-top: 2px solid var(--adv-verde-profundo); }
+.adv-leyenda { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-3); margin-top: var(--opg-espacio-4); padding: 12px; color: var(--adv-nieve); background: rgba(24,19,31,.88); border: 2px solid #5b2f12; border-radius: var(--opg-radio-sm); }
 .adv-leyenda span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; }
 .adv-leyenda .fa { color: var(--adv-rojo); }
 .adv-ayuda { margin: 0 var(--opg-espacio-5) var(--opg-espacio-5); color: var(--adv-nieve); text-align: center; line-height: 1.5; }
+.adv-estadisticas { margin: 0 var(--opg-espacio-5) var(--opg-espacio-5); padding: var(--opg-espacio-5); background: var(--adv-nieve); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); box-shadow: var(--opg-sombra-offset); }
+.adv-estadisticas__cabecera { display: flex; justify-content: space-between; gap: 20px; align-items: end; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 3px solid var(--adv-rojo); }
+.adv-estadisticas__cabecera p { margin: 0 0 4px; color: var(--adv-rojo); font-weight: 900; text-transform: uppercase; }
+.adv-estadisticas h2, .adv-estadisticas h3 { margin: 0; color: var(--adv-verde-profundo); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); letter-spacing: 0; }
+.adv-estadisticas h2 { font-size: 32px; }
+.adv-estadisticas h3 { font-size: 22px; }
+.adv-estadisticas__cabecera > i { color: var(--adv-oro); font-size: 42px; text-shadow: 2px 2px 0 var(--opg-tinta); }
+.adv-metricas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+.adv-metrica { min-width: 0; padding: 14px; background: var(--adv-hielo); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); }
+.adv-metrica strong { display: block; color: var(--adv-rojo); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 30px; line-height: 1; letter-spacing: 0; }
+.adv-metrica span { display: block; margin-top: 6px; font-size: 12px; font-weight: 800; }
+.adv-estadisticas__rejilla { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr); gap: 16px; }
+.adv-panel { min-width: 0; padding: 16px; background: #fff; border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); }
+.adv-personal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.adv-personal div { padding: 9px; background: var(--adv-hielo); border-left: 4px solid var(--adv-verde); }
+.adv-personal span { display: block; color: #536369; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.adv-personal strong { display: block; margin-top: 3px; font-size: 17px; }
+.adv-actividad { grid-column: 1 / -1; }
+.adv-actividad__grafico { display: grid; grid-template-columns: repeat(31, minmax(7px, 1fr)); gap: 3px; height: 150px; margin: 16px 0 0; padding: 0; list-style: none; }
+.adv-actividad__dia { display: grid; grid-template-rows: 16px minmax(70px, 1fr) 16px; min-width: 0; align-items: end; text-align: center; }
+.adv-actividad__valor, .adv-actividad__numero { overflow: hidden; font-size: 9px; font-weight: 800; }
+.adv-actividad__pista { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: var(--adv-hielo); border-radius: 2px; }
+.adv-actividad__pista i { position: absolute; right: 0; bottom: 0; left: 0; min-height: 2px; background: var(--adv-verde); transition: height .25s ease; }
+.adv-ranking { margin: 14px 0 0; padding: 0; list-style: none; }
+.adv-ranking li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 28px 42px; gap: 7px; align-items: center; padding: 8px 0; border-bottom: 1px solid #cadadd; }
+.adv-ranking li:last-child { border-bottom: 0; }
+.adv-ranking__puesto { color: var(--adv-rojo); font-weight: 900; }
+.adv-ranking__nombre { overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.adv-ranking__racha { color: #7b5a12; font-size: 12px; }
+.adv-ranking .adv-ranking__vacio { display: block; color: #536369; font-style: italic; }
 .adv-modal[hidden] { display: none; }
 .adv-modal { position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; padding: 20px; background: rgba(24,19,31,.82); }
 .adv-modal__panel { position: relative; width: min(520px, 100%); padding: clamp(24px, 6vw, 46px); overflow: hidden; color: var(--adv-tinta); background: var(--adv-nieve); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); box-shadow: 8px 8px 0 var(--opg-tinta); text-align: center; }
@@ -99,15 +130,23 @@
   .adv-hero__contenido { width: 100%; padding: 28px 22px; }
   .adv-resumen { grid-template-columns: 1fr; }
   .adv-progreso { min-width: 0; }
-  .adv-calendario-marco { margin: 14px; padding: 30px 8px 10px; }
-  .adv-semana, .adv-calendario { gap: 4px; }
-  .adv-dia, .adv-dia-vacio { height: 54px; aspect-ratio: auto; }
+  .adv-calendario-marco { margin: 14px; padding: 38px 12px 18px; background-position: center; }
+  .adv-calendario__titulo { font-size: 24px; }
+  .adv-semana { display: none; }
+  .adv-calendario { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  .adv-dia-vacio { display: none; }
+  .adv-dia { height: 64px; aspect-ratio: auto; }
   .adv-puerta, .adv-abrir { min-height: 44px; padding: 5px 2px; box-shadow: 2px 2px 0 var(--opg-tinta); }
   .adv-puerta__numero { font-size: clamp(20px, 7vw, 30px); }
   .adv-puerta__estado, .adv-puerta__premio, .adv-puerta__icono { display: none; }
   .adv-abrir__accion { font-size: 9px; }
   .adv-leyenda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
   .adv-ayuda { margin: 0 16px 18px; }
+  .adv-estadisticas { margin: 0 14px 18px; padding: 14px; }
+  .adv-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .adv-estadisticas__rejilla { grid-template-columns: 1fr; }
+  .adv-actividad { grid-column: auto; overflow-x: auto; }
+  .adv-actividad__grafico { width: 620px; }
 }
 @media (max-width: 420px) {
   .adv-hero h1 { font-size: 34px; }
@@ -155,7 +194,7 @@
           </section>
           <div id="adv-mensajes" aria-live="polite">{$adviento_mensaje}</div>
           <section class="adv-calendario-marco" aria-labelledby="adv-calendario-titulo">
-            <h2 id="adv-calendario-titulo" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;">Calendario de diciembre de 2026</h2>
+            <h2 class="adv-calendario__titulo" id="adv-calendario-titulo">Calendario de diciembre de 2026</h2>
             <div class="adv-guirnalda" aria-hidden="true"><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i><i class="adv-luz"></i></div>
             <ol class="adv-semana" aria-hidden="true"><li><abbr title="Lunes">L</abbr></li><li><abbr title="Martes">M</abbr></li><li><abbr title="Miercoles">X</abbr></li><li><abbr title="Jueves">J</abbr></li><li><abbr title="Viernes">V</abbr></li><li><abbr title="Sabado">S</abbr></li><li><abbr title="Domingo">D</abbr></li></ol>
             <ol class="adv-calendario">{$adviento_dias}</ol>
@@ -167,6 +206,39 @@
             </div>
           </section>
           <p class="adv-ayuda">Cada casilla es independiente. Los regalos pasados no se recuperan y las puertas futuras permanecen cerradas hasta su fecha.</p>
+          <section class="adv-estadisticas" aria-labelledby="adv-estadisticas-titulo">
+            <div class="adv-estadisticas__cabecera">
+              <div><p>La travesia de la tripulacion</p><h2 id="adv-estadisticas-titulo">Estadisticas de Adviento</h2></div>
+              <i class="fa fa-compass" aria-hidden="true"></i>
+            </div>
+            <div class="adv-metricas" aria-label="Resumen comunitario">
+              <div class="adv-metrica"><strong id="adv-stat-regalos">{$adviento_total_regalos}</strong><span>Regalos entregados</span></div>
+              <div class="adv-metrica"><strong id="adv-stat-participantes">{$adviento_participantes}</strong><span>Tripulantes</span></div>
+              <div class="adv-metrica"><strong id="adv-stat-hoy">{$adviento_aperturas_hoy}</strong><span>Aperturas de hoy</span></div>
+              <div class="adv-metrica"><strong id="adv-stat-perfectos">{$adviento_perfectos}</strong><span>Calendarios perfectos</span></div>
+            </div>
+            <div class="adv-estadisticas__rejilla">
+              <article class="adv-panel" aria-labelledby="adv-personal-titulo">
+                <h3 id="adv-personal-titulo">Tu cuaderno de viaje</h3>
+                <div class="adv-personal">
+                  <div><span>Abiertas</span><strong id="adv-personal-abiertas">{$adviento_personal_abiertas}</strong></div>
+                  <div><span>Pasadas</span><strong id="adv-personal-perdidas">{$adviento_personal_perdidas}</strong></div>
+                  <div><span>Asistencia</span><strong id="adv-personal-asistencia">{$adviento_personal_asistencia}</strong></div>
+                  <div><span>Racha actual</span><strong id="adv-personal-racha">{$adviento_personal_racha}</strong></div>
+                  <div><span>Mejor racha</span><strong id="adv-personal-mejor-racha">{$adviento_personal_mejor_racha}</strong></div>
+                  <div><span>Posicion</span><strong id="adv-personal-posicion">{$adviento_personal_posicion}</strong></div>
+                </div>
+              </article>
+              <article class="adv-panel" aria-labelledby="adv-ranking-titulo">
+                <h3 id="adv-ranking-titulo">Tripulantes mas constantes</h3>
+                <ol class="adv-ranking">{$adviento_clasificacion}</ol>
+              </article>
+              <article class="adv-panel adv-actividad" aria-labelledby="adv-actividad-titulo">
+                <h3 id="adv-actividad-titulo">Progreso de la tripulacion</h3>
+                <ol class="adv-actividad__grafico" aria-label="Aperturas completadas por dia">{$adviento_actividad_dias}</ol>
+              </article>
+            </div>
+          </section>
           <div class="adv-modal" id="adv-modal" hidden>
             <div class="adv-modal__panel" role="dialog" aria-modal="true" aria-labelledby="adv-modal-titulo" aria-describedby="adv-modal-premio" tabindex="-1">
               <div class="adv-celebracion" id="adv-celebracion" aria-hidden="true"></div>
@@ -182,6 +254,6 @@
   </div>
 </div>
 {$footer}
-<script src="{$mybb->asset_url}/jscripts/adviento2026.js?v=20261130"></script>
+<script src="{$mybb->asset_url}/jscripts/adviento2026.js?v=20261201"></script>
 </body>
 </html>

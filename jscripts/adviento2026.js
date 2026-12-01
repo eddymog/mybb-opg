@@ -148,6 +148,53 @@
         }
     }
 
+    function escribir(id, valor) {
+        var elemento = document.getElementById(id);
+        if (elemento) {
+            elemento.textContent = String(valor);
+        }
+    }
+
+    function actualizarEstadisticas(estadisticas) {
+        if (!estadisticas || !estadisticas.resumen || !estadisticas.personal) {
+            return;
+        }
+        escribir('adv-stat-regalos', estadisticas.resumen.regalos);
+        escribir('adv-stat-participantes', estadisticas.resumen.participantes);
+        escribir('adv-stat-hoy', estadisticas.resumen.hoy);
+        escribir('adv-stat-perfectos', estadisticas.resumen.perfectos);
+        escribir('adv-personal-abiertas', estadisticas.personal.abiertas);
+        escribir('adv-personal-perdidas', estadisticas.personal.perdidas);
+        escribir('adv-personal-asistencia', estadisticas.personal.asistencia === null
+            ? 'Todavia sin dias cerrados' : estadisticas.personal.asistencia + '%');
+        escribir('adv-personal-racha', estadisticas.personal.racha_actual);
+        escribir('adv-personal-mejor-racha', estadisticas.personal.mejor_racha);
+        escribir('adv-personal-posicion', estadisticas.personal.posicion === null
+            ? 'Sin clasificar' : '#' + estadisticas.personal.posicion);
+
+        if (estadisticas.dia) {
+            var dia = app.querySelector('[data-dia-actividad="' + Number(estadisticas.dia.numero) + '"]');
+            if (dia) {
+                var valor = dia.querySelector('[data-aperturas-dia]');
+                if (valor) {
+                    valor.textContent = String(estadisticas.dia.aperturas);
+                }
+                dia.setAttribute('aria-label', 'Dia ' + Number(estadisticas.dia.numero) + ': '
+                    + Number(estadisticas.dia.aperturas) + ' aperturas completadas');
+            }
+            var valores = Array.prototype.map.call(app.querySelectorAll('[data-aperturas-dia]'), function (nodo) {
+                return Number(nodo.textContent) || 0;
+            });
+            var maximo = Math.max.apply(null, [1].concat(valores));
+            app.querySelectorAll('[data-dia-actividad]').forEach(function (item, indice) {
+                var barra = item.querySelector('[data-barra-dia]');
+                if (barra) {
+                    barra.style.height = Math.round((valores[indice] / maximo) * 100) + '%';
+                }
+            });
+        }
+    }
+
     function reclamar(event) {
         var form = event.currentTarget;
         if (!window.fetch || form.dataset.submitting === 'true') {
@@ -185,6 +232,7 @@
             var nombre = String(payload.data.nombre);
             var puertaAbierta = marcarAbierta(form, nombre);
             actualizarProgreso();
+            actualizarEstadisticas(payload.data.estadisticas);
             anunciar(payload.message || 'Casilla abierta correctamente.', false);
             abrirDialogo(nombre, puertaAbierta || celda);
         }).catch(function (error) {
