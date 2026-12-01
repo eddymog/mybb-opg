@@ -45,6 +45,19 @@
         }
     }
 
+    function pausarCelebracion() {
+        if (temporizadorCelebracion) {
+            window.clearTimeout(temporizadorCelebracion);
+            temporizadorCelebracion = null;
+        }
+    }
+
+    function reanudarCelebracion() {
+        if (!document.hidden && celebracion && celebracion.children.length && !temporizadorCelebracion) {
+            temporizadorCelebracion = window.setTimeout(limpiarCelebracion, 1100);
+        }
+    }
+
     function celebrar() {
         limpiarCelebracion();
         if (!celebracion || reducir) {
@@ -210,6 +223,11 @@
     });
     document.addEventListener('visibilitychange', function () {
         app.classList.toggle('adv-is-paused', document.hidden);
+        if (document.hidden) {
+            pausarCelebracion();
+        } else {
+            reanudarCelebracion();
+        }
     });
     app.querySelectorAll('[data-adv-nieve]').forEach(function (contenedor) {
         crearNieve(contenedor, Number(contenedor.getAttribute('data-cantidad')) || 10);

@@ -92,7 +92,7 @@
 .adv-celebracion { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .adv-destello { position: absolute; left: 50%; top: 50%; color: var(--adv-oro); font-size: 18px; animation: adv-estallar .9s ease-out forwards; }
 @keyframes adv-estallar { to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(180deg) scale(.3); } }
-.adv-is-paused .adv-copo, .adv-is-paused .adv-luz, .adv-is-paused .adv-destello, .adv-is-paused .adv-dia--abriendo .adv-abrir { animation-play-state: paused; }
+.adv-is-paused .adv-copo, .adv-is-paused .adv-luz, .adv-is-paused .adv-destello, .adv-is-paused .adv-dia--revelada, .adv-is-paused .adv-dia--abriendo .adv-abrir { animation-play-state: paused; }
 @media (max-width: 760px) {
   .adv-hero { min-height: 250px; }
   .adv-hero::after { background: rgba(14,47,40,.72); }
