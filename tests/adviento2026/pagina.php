@@ -64,7 +64,8 @@ ap_prueba('dialogo accesible y foco gestionado', strpos($plantilla, 'role="dialo
 ap_prueba('movimiento reducido completo', strpos($plantilla, '@media (prefers-reduced-motion: reduce)') !== false
     && strpos($javascript, 'prefers-reduced-motion: reduce') !== false);
 ap_prueba('efectos limitados y pausables', strpos($javascript, 'visibilitychange') !== false
-    && strpos($javascript, 'crearNieve') !== false && strpos($javascript, 'limpiarCelebracion') !== false);
+    && strpos($javascript, 'crearNieve') !== false && strpos($javascript, 'limpiarCelebracion') !== false
+    && strpos($plantilla, '.adv-is-paused .adv-destello') !== false);
 ap_prueba('asset local versionado y liviano', is_file($banner) && filesize($banner) < 250 * 1024
     && strpos($plantilla, '/images/op/adviento2026/banner.webp?v=20261130') !== false
     && strpos($plantilla, 'i.imgur.com') === false);
