@@ -109,24 +109,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'reclamar') {
 
 $contexto = opg_adviento2026_contexto_fecha();
 $entregas = opg_adviento2026_entregas_completadas($uid);
-$adviento_dias = '';
+$etiquetasEstado = array(
+    'abierta' => array('texto' => 'Abierta', 'icono' => 'fa-gift'),
+    'disponible' => array('texto' => 'Disponible hoy', 'icono' => 'fa-star'),
+    'perdida' => array('texto' => 'Pasada sin abrir', 'icono' => 'fa-calendar-times-o'),
+    'futura' => array('texto' => 'Bloqueada', 'icono' => 'fa-lock'),
+);
+$adviento_dias = '<li class="adv-dia-vacio" aria-hidden="true"></li>';
 for ($dia = 1; $dia <= 31; $dia++) {
     $estado = opg_adviento2026_estado_puerta($dia, $contexto, $entregas);
-    $contenido = '<strong>Dia ' . $dia . '</strong><span>' . opg_adviento2026_escape(ucfirst($estado)) . '</span>';
+    $etiqueta = $etiquetasEstado[$estado];
+    $rotulo = 'Casilla ' . $dia . ': ' . $etiqueta['texto'];
+    $interior = '<span class="adv-puerta__numero" aria-hidden="true">' . $dia . '</span>'
+        . '<span class="adv-puerta__icono fa ' . $etiqueta['icono'] . '" aria-hidden="true"></span>'
+        . '<span class="adv-puerta__estado">' . opg_adviento2026_escape($etiqueta['texto']) . '</span>';
     if ($estado === 'abierta') {
-        $contenido .= '<small>' . opg_adviento2026_escape($entregas[$dia]['nombre']) . '</small>';
+        $interior .= '<span class="adv-puerta__premio">'
+            . opg_adviento2026_escape($entregas[$dia]['nombre']) . '</span>';
+        $contenido = '<div class="adv-puerta" aria-label="' . opg_adviento2026_escape($rotulo) . '">'
+            . $interior . '</div>';
     } elseif ($estado === 'disponible') {
-        $contenido .= '<form method="post"><input type="hidden" name="action" value="reclamar">'
+        $contenido = '<form method="post" class="adv-form"><input type="hidden" name="action" value="reclamar">'
             . '<input type="hidden" name="dia" value="' . $dia . '"><input type="hidden" name="my_post_key" value="'
-            . opg_adviento2026_escape($mybb->post_code) . '"><button type="submit">Abrir hoy</button></form>';
+            . opg_adviento2026_escape($mybb->post_code) . '"><button type="submit" '
+            . 'class="btn-op btn-op--primario adv-abrir" aria-label="Abrir la casilla ' . $dia . '">'
+            . $interior . '<span class="adv-abrir__accion">Abrir hoy</span></button></form>';
+    } else {
+        $contenido = '<div class="adv-puerta" aria-label="' . opg_adviento2026_escape($rotulo) . '">'
+            . $interior . '</div>';
     }
-    $adviento_dias .= '<li class="adv-dia adv-dia--' . opg_adviento2026_escape($estado) . '">' . $contenido . '</li>';
+    $adviento_dias .= '<li class="adv-dia adv-dia--' . opg_adviento2026_escape($estado)
+        . '" data-dia="' . $dia . '" data-estado="' . opg_adviento2026_escape($estado) . '">'
+        . $contenido . '</li>';
 }
 
-$adviento_estado = opg_adviento2026_escape($contexto['estado_evento']);
+$estadosEvento = array(
+    'pendiente' => 'La travesia comienza el 1 de diciembre',
+    'activo' => 'La casilla de hoy esta lista',
+    'terminado' => 'El calendario ha terminado',
+);
+$adviento_estado = opg_adviento2026_escape($estadosEvento[$contexto['estado_evento']]);
+$adviento_estado_clase = opg_adviento2026_escape($contexto['estado_evento']);
 $adviento_fecha = opg_adviento2026_escape((new DateTimeImmutable('@' . $contexto['ahora']))
     ->setTimezone(new DateTimeZone('Europe/Madrid'))->format('d/m/Y H:i'));
 $adviento_progreso = count($entregas);
+$adviento_progreso_porcentaje = (int)round(($adviento_progreso / 31) * 100);
 $adviento_mensaje = $mensaje_adviento !== ''
     ? '<p class="adv-mensaje" role="status">' . opg_adviento2026_escape($mensaje_adviento) . '</p>' : '';
 

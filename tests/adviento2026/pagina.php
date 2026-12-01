@@ -2,6 +2,8 @@
 $raiz = dirname(__DIR__, 2);
 $pagina = file_get_contents($raiz . '/op/adviento2026.php');
 $plantilla = file_get_contents($raiz . '/templates/One_Piece_Gaiden_Templates/op_adviento2026.html');
+$javascript = file_get_contents($raiz . '/jscripts/adviento2026.js');
+$banner = $raiz . '/images/op/adviento2026/banner.webp';
 
 $fallos = 0;
 $pruebas = 0;
@@ -39,12 +41,37 @@ ap_prueba('no publica el catalogo en GET', strpos($pagina, 'opg_adviento2026_cat
 ap_prueba('escapa el contenido variable', strpos($pagina, 'htmlspecialchars') !== false);
 ap_prueba('sin display_errors ni log web', strpos($pagina, 'display_errors') === false
     && strpos($pagina, 'error_log') === false);
-ap_prueba('formulario progresivo real', strpos($pagina, '<form method="post">') !== false
+ap_prueba('formulario progresivo real', strpos($pagina, '<form method="post"') !== false
     && strpos($pagina, 'name="my_post_key"') !== false);
 ap_prueba('plantilla MyBB completa', strpos($plantilla, '{$headerinclude}') !== false
     && strpos($plantilla, '{$header}') !== false && strpos($plantilla, '{$footer}') !== false);
 ap_prueba('marco habitual de op', strpos($plantilla, 'mainBackground') !== false
     && strpos($plantilla, 'secondBackground') !== false && strpos($plantilla, 'thirdBackground') !== false);
+ap_prueba('calendario semantico y semana completa', strpos($plantilla, '<ol class="adv-semana"') !== false
+    && strpos($plantilla, '<ol class="adv-calendario"') !== false
+    && strpos($plantilla, '<abbr title="Lunes">L</abbr>') !== false
+    && strpos($pagina, 'adv-dia-vacio') !== false);
+ap_prueba('puertas con estado y nombre accesible', strpos($pagina, '$rotulo = \'Casilla \'') !== false
+    && strpos($pagina, 'aria-label="') !== false
+    && strpos($pagina, 'adv-puerta__estado') !== false && strpos($pagina, 'data-estado=') !== false);
+ap_prueba('accion real evita doble envio', strpos($pagina, 'class="btn-op btn-op--primario adv-abrir"') !== false
+    && strpos($javascript, 'button.disabled = true') !== false
+    && strpos($javascript, "form.dataset.submitting = 'true'") !== false);
+ap_prueba('dialogo accesible y foco gestionado', strpos($plantilla, 'role="dialog"') !== false
+    && strpos($plantilla, 'aria-modal="true"') !== false
+    && strpos($javascript, "event.key === 'Escape'") !== false
+    && strpos($javascript, 'devolverFoco') !== false);
+ap_prueba('movimiento reducido completo', strpos($plantilla, '@media (prefers-reduced-motion: reduce)') !== false
+    && strpos($javascript, 'prefers-reduced-motion: reduce') !== false);
+ap_prueba('efectos limitados y pausables', strpos($javascript, 'visibilitychange') !== false
+    && strpos($javascript, 'crearNieve') !== false && strpos($javascript, 'limpiarCelebracion') !== false);
+ap_prueba('asset local versionado y liviano', is_file($banner) && filesize($banner) < 250 * 1024
+    && strpos($plantilla, '/images/op/adviento2026/banner.webp?v=20261130') !== false
+    && strpos($plantilla, 'i.imgur.com') === false);
+ap_prueba('responsive sin ancho fijo del calendario', strpos($plantilla, 'grid-template-columns: repeat(7, minmax(0, 1fr))') !== false
+    && strpos($plantilla, 'max-width: 1030px') !== false);
+ap_prueba('javascript solo revela la respuesta', strpos($javascript, 'payload.data.nombre') !== false
+    && strpos($javascript, 'CFD002') === false && strpos($javascript, 'Cofre Dial') === false);
 
 echo ($fallos ? 'CON FALLOS' : 'OK') . " Adviento 2026 pagina: {$pruebas} pruebas, {$fallos} fallos\n";
 exit($fallos ? 1 : 0);
