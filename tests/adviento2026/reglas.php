@@ -73,5 +73,89 @@ ar_prueba('reclamo del dia actual', opg_adviento2026_validar_reclamo(1, $inicio)
 ar_prueba('texto de auditoria completo', opg_adviento2026_texto_auditoria(1, $catalogo[1]),
     'Dia 1: Cofre Dial T2 (CFD002), tipo objeto, cantidad +1.');
 
+$contextoEstadisticas = array('estado_evento' => 'activo', 'dia_actual' => 5);
+$filasEstadisticas = array(
+    array('uid' => 10, 'dia' => 1, 'nombre' => 'Luffy', 'estado' => 'completada'),
+    array('uid' => 10, 'dia' => 2, 'nombre' => 'Luffy', 'estado' => 'completada'),
+    array('uid' => 10, 'dia' => 4, 'nombre' => 'Luffy', 'estado' => 'completada'),
+    array('uid' => 10, 'dia' => 5, 'nombre' => 'Luffy', 'estado' => 'completada'),
+    array('uid' => 11, 'dia' => 1, 'nombre' => 'Zoro', 'estado' => 'completada'),
+    array('uid' => 11, 'dia' => 2, 'nombre' => 'Zoro', 'estado' => 'completada'),
+    array('uid' => 11, 'dia' => 3, 'nombre' => 'Zoro', 'estado' => 'completada'),
+    array('uid' => 11, 'dia' => 4, 'nombre' => 'Zoro', 'estado' => 'completada'),
+    array('uid' => 12, 'dia' => 5, 'nombre' => 'Nami', 'estado' => 'completada'),
+    array('uid' => 13, 'dia' => 4, 'nombre' => 'Robin', 'estado' => 'reservada'),
+    array('uid' => 14, 'dia' => 4, 'nombre' => 'Usopp', 'estado' => 'error'),
+    array('uid' => 10, 'dia' => 2, 'nombre' => 'Luffy', 'estado' => 'completada'),
+);
+$estadisticas = opg_adviento2026_agrupar_estadisticas($filasEstadisticas, $contextoEstadisticas, 10);
+ar_prueba('estadisticas excluyen entregas no completadas y duplicadas', $estadisticas['resumen'], array(
+    'regalos' => 9, 'participantes' => 3, 'hoy' => 2, 'perfectos' => 1,
+));
+ar_prueba('estadisticas incluyen todos los dias', array_keys($estadisticas['dias']), range(1, 31));
+ar_prueba('estadisticas cuentan aperturas por dia', array(
+    $estadisticas['dias'][1], $estadisticas['dias'][4], $estadisticas['dias'][5], $estadisticas['dias'][31],
+), array(2, 2, 2, 0));
+ar_prueba('personal no penaliza el dia actual y extiende racha', $estadisticas['personal'], array(
+    'abiertas' => 4, 'perdidas' => 1, 'asistencia' => 75, 'racha_actual' => 2,
+    'mejor_racha' => 2, 'posicion' => 2,
+));
+ar_prueba('clasificacion estable por aperturas racha y nombre', $estadisticas['clasificacion'], array(
+    array('uid' => 11, 'nombre' => 'Zoro', 'abiertas' => 4, 'mejor_racha' => 4, 'puesto' => 1),
+    array('uid' => 10, 'nombre' => 'Luffy', 'abiertas' => 4, 'mejor_racha' => 2, 'puesto' => 2),
+    array('uid' => 12, 'nombre' => 'Nami', 'abiertas' => 1, 'mejor_racha' => 1, 'puesto' => 3),
+));
+
+$pendientes = opg_adviento2026_agrupar_estadisticas(array(), array('estado_evento' => 'pendiente', 'dia_actual' => 0), 99);
+ar_prueba('antes del evento mantiene asistencia neutra y ningun perfecto', array(
+    $pendientes['resumen']['perfectos'], $pendientes['personal'], $pendientes['clasificacion'], $pendientes['dias'],
+), array(0, array('abiertas' => 0, 'perdidas' => 0, 'asistencia' => null, 'racha_actual' => 0,
+    'mejor_racha' => 0, 'posicion' => null), array(), array_fill(1, 31, 0)));
+
+$sinAperturas = opg_adviento2026_agrupar_estadisticas(array(
+    array('uid' => 20, 'dia' => 1, 'nombre' => 'Otro', 'estado' => 'completada'),
+    array('uid' => 99, 'dia' => 31, 'nombre' => 'Futuro', 'estado' => 'completada'),
+    array('uid' => 98, 'dia' => 2, 'nombre' => 'Sin estado'),
+), array('estado_evento' => 'activo', 'dia_actual' => 5), 99);
+ar_prueba('sin aperturas informa ausencias y descarta filas no completadas o futuras', array(
+    $sinAperturas['resumen'], $sinAperturas['personal'], $sinAperturas['dias'][31],
+), array(
+    array('regalos' => 1, 'participantes' => 1, 'hoy' => 0, 'perfectos' => 0),
+    array('abiertas' => 0, 'perdidas' => 4, 'asistencia' => 0, 'racha_actual' => 0,
+        'mejor_racha' => 0, 'posicion' => null),
+    0,
+));
+
+$primerDia = opg_adviento2026_agrupar_estadisticas(array(
+    array('uid' => 15, 'dia' => 1, 'nombre' => 'Sanji', 'estado' => 'completada'),
+), array('estado_evento' => 'activo', 'dia_actual' => 1), 15);
+ar_prueba('el dia actual no cuenta como perdido ni antes de abrirse', $primerDia['personal'], array(
+    'abiertas' => 1, 'perdidas' => 0, 'asistencia' => null, 'racha_actual' => 1,
+    'mejor_racha' => 1, 'posicion' => 1,
+));
+
+$empates = array(array('uid' => 400, 'dia' => 1, 'nombre' => 'Zulu', 'estado' => 'completada'));
+for ($uidEmpate = 401; $uidEmpate <= 410; $uidEmpate++) {
+    $empates[] = array('uid' => $uidEmpate, 'dia' => 1,
+        'nombre' => 'A' . str_pad((string)($uidEmpate - 400), 2, '0', STR_PAD_LEFT), 'estado' => 'completada');
+}
+$clasificacionEmpates = opg_adviento2026_agrupar_estadisticas(
+    $empates, array('estado_evento' => 'activo', 'dia_actual' => 2), 400
+);
+ar_prueba('limita la clasificacion a diez y ordena empates por nombre', array(
+    count($clasificacionEmpates['clasificacion']), $clasificacionEmpates['clasificacion'][0]['nombre'],
+    $clasificacionEmpates['clasificacion'][9]['nombre'], $clasificacionEmpates['personal']['posicion'],
+), array(10, 'A01', 'A10', 11));
+
+$final = opg_adviento2026_agrupar_estadisticas(array(
+    array('uid' => 20, 'dia' => 1, 'nombre' => 'Ace', 'estado' => 'completada'),
+    array('uid' => 20, 'dia' => 2, 'nombre' => 'Ace', 'estado' => 'completada'),
+    array('uid' => 21, 'dia' => 1, 'nombre' => 'Sabo', 'estado' => 'completada'),
+), array('estado_evento' => 'terminado', 'dia_actual' => 0), 20);
+ar_prueba('al terminar se evaluan los 31 dias', array(
+    $final['resumen']['perfectos'], $final['personal']['perdidas'], $final['personal']['asistencia'],
+    $final['personal']['racha_actual'], $final['personal']['mejor_racha'],
+), array(0, 29, 6, 0, 2));
+
 echo ($fallos ? 'CON FALLOS' : 'OK') . " Adviento 2026 reglas: {$pruebas} pruebas, {$fallos} fallos\n";
 exit($fallos ? 1 : 0);

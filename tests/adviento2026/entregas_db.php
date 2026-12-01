@@ -120,6 +120,7 @@ CREATE TABLE mybb_op_fichas (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE mybb_users (
     uid INT UNSIGNED NOT NULL PRIMARY KEY,
+    username VARCHAR(120) NOT NULL DEFAULT '',
     newpoints DECIMAL(12,2) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ";
@@ -137,6 +138,32 @@ function log_audit($uid, $username, $categoria, $texto)
     global $auditoriasAdviento;
     $auditoriasAdviento[] = array($uid, $username, $categoria, $texto);
 }
+
+$db->write_query("INSERT INTO mybb_users (uid, username) VALUES
+    (200, 'Ana'), (201, 'Berto'), (202, 'Cora'), (203, 'Reserva')");
+$db->write_query("INSERT INTO mybb_op_adviento2026_entregas
+    (uid, dia, tipo, recompensa_id, cantidad, nombre, estado, fecha_inicio) VALUES
+    (200, 1, 'objeto', 'CFD002', 1, 'Premio', 'completada', 1000),
+    (200, 2, 'objeto', 'CFD002', 1, 'Premio', 'completada', 1000),
+    (200, 3, 'objeto', 'CFD002', 1, 'Premio', 'completada', 1000),
+    (200, 4, 'objeto', 'CFD002', 1, 'Premio', 'completada', 1000),
+    (201, 1, 'objeto', 'CFD002', 1, 'Premio', 'completada', 1000),
+    (201, 2, 'objeto', 'CFD002', 1, 'Premio', 'completada', 1000),
+    (201, 5, 'objeto', 'CFD002', 1, 'Premio', 'completada', 1000),
+    (202, 5, 'objeto', 'CFD002', 1, 'Premio', 'completada', 1000),
+    (203, 5, 'objeto', 'CFD002', 1, 'Premio', 'reservada', 1000)");
+$antesEstadisticas = $db->consultas;
+$estadisticasDb = opg_adviento2026_cargar_estadisticas(201, array('estado_evento' => 'activo', 'dia_actual' => 5));
+ad_prueba('carga estadisticas en una consulta', $db->consultas - $antesEstadisticas, 1);
+ad_prueba('la consulta solo agrupa entregas completadas', $estadisticasDb['resumen'], array(
+    'regalos' => 8, 'participantes' => 3, 'hoy' => 2, 'perfectos' => 1,
+));
+ad_prueba('la consulta usa el nombre publico actual y el resumen personal', array(
+    $estadisticasDb['clasificacion'][0]['nombre'], $estadisticasDb['personal'],
+), array('Ana', array(
+    'abiertas' => 3, 'perdidas' => 2, 'asistencia' => 50, 'racha_actual' => 1,
+    'mejor_racha' => 2, 'posicion' => 2,
+)));
 
 $objeto = array(
     'tipo' => 'objeto',

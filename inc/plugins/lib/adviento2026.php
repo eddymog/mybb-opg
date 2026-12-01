@@ -359,6 +359,214 @@ function opg_adviento2026_validar_objetos_catalogo($idsDisponibles)
     return array_keys($faltantes);
 }
 
+function opg_adviento2026_dias_evaluables($contexto)
+{
+    if (!is_array($contexto) || !isset($contexto['estado_evento'])) {
+        return null;
+    }
+
+    if ($contexto['estado_evento'] === 'pendiente') {
+        return 0;
+    }
+    if ($contexto['estado_evento'] === 'terminado') {
+        return 31;
+    }
+    if ($contexto['estado_evento'] !== 'activo' || !opg_adviento2026_dia_valido($contexto['dia_actual'])) {
+        return null;
+    }
+
+    return (int)$contexto['dia_actual'] - 1;
+}
+
+function opg_adviento2026_mejor_racha($dias)
+{
+    $mejor = 0;
+    $actual = 0;
+    for ($dia = 1; $dia <= 31; $dia++) {
+        if (!empty($dias[$dia])) {
+            $actual++;
+            $mejor = max($mejor, $actual);
+        } else {
+            $actual = 0;
+        }
+    }
+    return $mejor;
+}
+
+function opg_adviento2026_racha_actual($dias, $contexto, $diasEvaluables)
+{
+    if ($diasEvaluables === null) {
+        return 0;
+    }
+
+    $ultimo = $diasEvaluables;
+    if ($contexto['estado_evento'] === 'activo'
+        && !empty($dias[(int)$contexto['dia_actual']])) {
+        $ultimo = (int)$contexto['dia_actual'];
+    }
+    if ($ultimo === 0) {
+        return 0;
+    }
+
+    $racha = 0;
+    while ($ultimo >= 1 && !empty($dias[$ultimo])) {
+        $racha++;
+        $ultimo--;
+    }
+    return $racha;
+}
+
+/**
+ * Agrupa filas de entregas para la vista comunitaria sin consultar MySQL.
+ */
+function opg_adviento2026_agrupar_estadisticas($filas, $contexto, $uidActual = 0)
+{
+    $diasEvaluables = opg_adviento2026_dias_evaluables($contexto);
+    $ultimoDiaVisible = 0;
+    if (is_array($contexto) && isset($contexto['estado_evento'])) {
+        if ($contexto['estado_evento'] === 'terminado') {
+            $ultimoDiaVisible = 31;
+        } elseif ($contexto['estado_evento'] === 'activo'
+            && isset($contexto['dia_actual'])
+            && opg_adviento2026_dia_valido($contexto['dia_actual'])) {
+            $ultimoDiaVisible = (int)$contexto['dia_actual'];
+        }
+    }
+    $dias = array_fill(1, 31, 0);
+    $participantes = array();
+    $vistos = array();
+
+    if (!is_array($filas)) {
+        $filas = array();
+    }
+    foreach ($filas as $fila) {
+        if (!is_array($fila)
+            || !isset($fila['estado'])
+            || $fila['estado'] !== 'completada') {
+            continue;
+        }
+        $uid = isset($fila['uid']) ? opg_adviento2026_entero_positivo($fila['uid']) : null;
+        $dia = isset($fila['dia']) && opg_adviento2026_dia_valido($fila['dia']) ? (int)$fila['dia'] : 0;
+        if ($uid === null || $dia === 0 || $dia > $ultimoDiaVisible || isset($vistos[$uid][$dia])) {
+            continue;
+        }
+        $vistos[$uid][$dia] = true;
+        if (!isset($participantes[$uid])) {
+            $nombre = isset($fila['nombre']) ? trim((string)$fila['nombre']) : '';
+            $participantes[$uid] = array(
+                'uid' => $uid,
+                'nombre' => $nombre !== '' ? $nombre : 'Tripulante #' . $uid,
+                'dias' => array(),
+            );
+        }
+        $participantes[$uid]['dias'][$dia] = true;
+        $dias[$dia]++;
+    }
+
+    $regalos = array_sum($dias);
+    $hoy = 0;
+    if (is_array($contexto) && isset($contexto['estado_evento'], $contexto['dia_actual'])
+        && $contexto['estado_evento'] === 'activo'
+        && opg_adviento2026_dia_valido($contexto['dia_actual'])) {
+        $hoy = $dias[(int)$contexto['dia_actual']];
+    }
+
+    $clasificacionCompleta = array();
+    $perfectos = 0;
+    foreach ($participantes as $participante) {
+        $abiertasEvaluables = 0;
+        for ($dia = 1; $dia <= (int)$diasEvaluables; $dia++) {
+            if (!empty($participante['dias'][$dia])) {
+                $abiertasEvaluables++;
+            }
+        }
+        if ($diasEvaluables > 0 && $abiertasEvaluables === $diasEvaluables) {
+            $perfectos++;
+        }
+        $clasificacionCompleta[] = array(
+            'uid' => $participante['uid'],
+            'nombre' => $participante['nombre'],
+            'abiertas' => count($participante['dias']),
+            'mejor_racha' => opg_adviento2026_mejor_racha($participante['dias']),
+            'dias' => $participante['dias'],
+            'abiertas_evaluables' => $abiertasEvaluables,
+        );
+    }
+
+    usort($clasificacionCompleta, function ($a, $b) {
+        if ($a['abiertas'] !== $b['abiertas']) {
+            return $b['abiertas'] - $a['abiertas'];
+        }
+        if ($a['mejor_racha'] !== $b['mejor_racha']) {
+            return $b['mejor_racha'] - $a['mejor_racha'];
+        }
+        $nombres = strcasecmp($a['nombre'], $b['nombre']);
+        if ($nombres !== 0) {
+            return $nombres;
+        }
+        return $a['uid'] - $b['uid'];
+    });
+
+    $uidActual = opg_adviento2026_entero_positivo($uidActual);
+    $personal = array('abiertas' => 0, 'perdidas' => 0, 'asistencia' => null,
+        'racha_actual' => 0, 'mejor_racha' => 0, 'posicion' => null);
+    $clasificacion = array();
+    foreach ($clasificacionCompleta as $indice => $participante) {
+        $puesto = $indice + 1;
+        if ($uidActual !== null && $participante['uid'] === $uidActual) {
+            $personal = array(
+                'abiertas' => $participante['abiertas'],
+                'perdidas' => $diasEvaluables === null ? 0 : max(0, $diasEvaluables - $participante['abiertas_evaluables']),
+                'asistencia' => $diasEvaluables > 0
+                    ? (int)round(($participante['abiertas_evaluables'] / $diasEvaluables) * 100) : null,
+                'racha_actual' => opg_adviento2026_racha_actual($participante['dias'], $contexto, $diasEvaluables),
+                'mejor_racha' => $participante['mejor_racha'],
+                'posicion' => $puesto,
+            );
+        }
+        if ($indice < 10) {
+            $clasificacion[] = array('uid' => $participante['uid'], 'nombre' => $participante['nombre'],
+                'abiertas' => $participante['abiertas'], 'mejor_racha' => $participante['mejor_racha'], 'puesto' => $puesto);
+        }
+    }
+    if ($uidActual !== null && !isset($participantes[$uidActual]) && $diasEvaluables !== null) {
+        $personal['perdidas'] = $diasEvaluables;
+        $personal['asistencia'] = $diasEvaluables > 0 ? 0 : null;
+    }
+
+    return array(
+        'resumen' => array('regalos' => $regalos, 'participantes' => count($participantes),
+            'hoy' => $hoy, 'perfectos' => $perfectos),
+        'personal' => $personal,
+        'dias' => $dias,
+        'clasificacion' => $clasificacion,
+    );
+}
+
+function opg_adviento2026_cargar_estadisticas($uidActual = 0, $contexto = null)
+{
+    global $db;
+    if ($contexto === null) {
+        $contexto = opg_adviento2026_contexto_fecha();
+    }
+
+    $tabla = opg_adviento2026_tabla_entregas();
+    $usuarios = $db->table_prefix . 'users';
+    $consulta = $db->write_query("SELECT e.uid, e.dia, e.estado, u.username AS nombre
+        FROM `{$tabla}` AS e
+        LEFT JOIN `{$usuarios}` AS u ON u.uid = e.uid
+        WHERE e.estado='completada'
+        ORDER BY e.uid ASC, e.dia ASC");
+    $filas = array();
+    if ($consulta) {
+        while ($fila = $db->fetch_array($consulta)) {
+            $filas[] = $fila;
+        }
+    }
+
+    return opg_adviento2026_agrupar_estadisticas($filas, $contexto, $uidActual);
+}
+
 function opg_adviento2026_texto_auditoria($dia, $recompensa)
 {
     $id = $recompensa['id'] !== '' ? ' (' . $recompensa['id'] . ')' : '';
