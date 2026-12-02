@@ -51,14 +51,19 @@ $sinHaki = array_values(array_diff($ids, array('THR001')));
 ar_prueba('informa objeto ausente una vez', opg_adviento2026_validar_objetos_catalogo($sinHaki), array('THR001'));
 
 $utc = new DateTimeZone('UTC');
-$pendiente = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2026-11-30 22:59:59', $utc));
-$inicio = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2026-11-30 23:00:00', $utc));
-$ultimo = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2026-12-31 22:59:59', $utc));
-$terminado = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2026-12-31 23:00:00', $utc));
-ar_prueba('antes de Madrid queda pendiente', array($pendiente['estado_evento'], $pendiente['dia_actual']), array('pendiente', 0));
-ar_prueba('medianoche de Madrid activa dia 1', array($inicio['estado_evento'], $inicio['dia_actual']), array('activo', 1));
+$pendiente = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2026-12-01 04:59:59', $utc));
+$inicio = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2026-12-01 05:00:00', $utc));
+$antesDiaDos = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2026-12-02 04:59:59', $utc));
+$diaDos = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2026-12-02 05:00:00', $utc));
+$ultimo = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2027-01-01 04:59:59', $utc));
+$terminado = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2027-01-01 05:00:00', $utc));
+ar_prueba('antes de las 06:00 de Madrid queda pendiente', array($pendiente['estado_evento'], $pendiente['dia_actual']), array('pendiente', 0));
+ar_prueba('las 06:00 de Madrid activan dia 1', array($inicio['estado_evento'], $inicio['dia_actual']), array('activo', 1));
+ar_prueba('hasta las 05:59:59 se mantiene el dia anterior', array($antesDiaDos['estado_evento'], $antesDiaDos['dia_actual']), array('activo', 1));
+ar_prueba('a las 06:00 comienza el dia siguiente', array($diaDos['estado_evento'], $diaDos['dia_actual']), array('activo', 2));
 ar_prueba('ultimo segundo mantiene dia 31', array($ultimo['estado_evento'], $ultimo['dia_actual']), array('activo', 31));
-ar_prueba('enero de Madrid termina', array($terminado['estado_evento'], $terminado['dia_actual']), array('terminado', 0));
+ar_prueba('a las 06:00 de enero termina', array($terminado['estado_evento'], $terminado['dia_actual']), array('terminado', 0));
+ar_prueba('el siguiente cambio apunta a las 06:00', $inicio['siguiente_cambio'], $diaDos['ahora']);
 
 ar_prueba('dia 31 disponible sin aperturas previas', opg_adviento2026_estado_puerta(31, $ultimo, array()), 'disponible');
 ar_prueba('dia anterior queda perdido', opg_adviento2026_estado_puerta(30, $ultimo, array()), 'perdida');

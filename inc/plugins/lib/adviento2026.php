@@ -289,8 +289,8 @@ function opg_adviento2026_contexto_fecha($ahora = null)
         return null;
     }
 
-    $inicio = new DateTimeImmutable('2026-12-01 00:00:00', $zona);
-    $fin = new DateTimeImmutable('2027-01-01 00:00:00', $zona);
+    $inicio = new DateTimeImmutable('2026-12-01 06:00:00', $zona);
+    $fin = new DateTimeImmutable('2027-01-01 06:00:00', $zona);
     if ($ahora < $inicio) {
         return array('estado_evento' => 'pendiente', 'dia_actual' => 0, 'ahora' => $ahora->getTimestamp(),
             'inicio' => $inicio->getTimestamp(), 'fin' => $fin->getTimestamp(), 'siguiente_cambio' => $inicio->getTimestamp());
@@ -300,8 +300,12 @@ function opg_adviento2026_contexto_fecha($ahora = null)
             'inicio' => $inicio->getTimestamp(), 'fin' => $fin->getTimestamp(), 'siguiente_cambio' => 0);
     }
 
-    $siguiente = $ahora->setTime(0, 0, 0)->modify('+1 day');
-    return array('estado_evento' => 'activo', 'dia_actual' => (int)$ahora->format('j'),
+    $relojEvento = $ahora->modify('-6 hours');
+    $siguiente = $ahora->setTime(6, 0, 0);
+    if ($ahora >= $siguiente) {
+        $siguiente = $siguiente->modify('+1 day');
+    }
+    return array('estado_evento' => 'activo', 'dia_actual' => (int)$relojEvento->format('j'),
         'ahora' => $ahora->getTimestamp(), 'inicio' => $inicio->getTimestamp(), 'fin' => $fin->getTimestamp(),
         'siguiente_cambio' => min($siguiente->getTimestamp(), $fin->getTimestamp()));
 }
