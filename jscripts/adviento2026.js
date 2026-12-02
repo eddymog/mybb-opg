@@ -14,6 +14,7 @@
     var videoOverlay = document.getElementById('adv-video');
     var videoPanel = videoOverlay ? videoOverlay.querySelector('[role="dialog"]') : null;
     var videoApertura = document.getElementById('adv-video-reproductor');
+    var cerrarVideo = document.getElementById('adv-video-cerrar');
     var mensajes = document.getElementById('adv-mensajes');
     var celebracion = document.getElementById('adv-celebracion');
     var progreso = document.getElementById('adv-progreso');
@@ -137,6 +138,8 @@
         }
         recompensaPendiente = {nombre: nombre, origen: origen};
         var indice = Math.floor(Math.random() * videosApertura.length);
+        videoApertura.volume = 0.3;
+        videoApertura.muted = false;
         videoApertura.src = videosApertura[indice];
         videoOverlay.hidden = false;
         document.body.style.overflow = 'hidden';
@@ -262,11 +265,19 @@
         videoApertura.addEventListener('ended', terminarVideoApertura);
         videoApertura.addEventListener('error', terminarVideoApertura);
     }
+    if (cerrarVideo) {
+        cerrarVideo.addEventListener('click', terminarVideoApertura);
+    }
     document.addEventListener('keydown', function (event) {
         if (videoOverlay && !videoOverlay.hidden) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                terminarVideoApertura();
+                return;
+            }
             if (event.key === 'Tab') {
                 event.preventDefault();
-                videoPanel.focus();
+                (document.activeElement === cerrarVideo ? videoPanel : cerrarVideo).focus();
             }
             return;
         }

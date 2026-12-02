@@ -81,6 +81,11 @@ ap_prueba('fallo de video no bloquea la recompensa', strpos($javascript, "addEve
     && strpos($plantilla, 'id="adv-video-reproductor"') !== false);
 ap_prueba('video de apertura mantiene un tamano contenido', strpos($plantilla, 'width: min(620px, 90vw)') !== false
     && strpos($plantilla, 'max-height: 70vh') !== false);
+ap_prueba('video usa volumen reducido y puede omitirse', strpos($javascript, 'videoApertura.volume = 0.3') !== false
+    && strpos($plantilla, 'id="adv-video-cerrar"') !== false
+    && strpos($plantilla, 'aria-label="Saltar animacion"') !== false
+    && strpos($javascript, "cerrarVideo.addEventListener('click', terminarVideoApertura)") !== false
+    && strpos($javascript, "event.key === 'Escape'") !== false);
 ap_prueba('lenguaje de Adviento sin referencias de travesia', stripos($pagina, 'travesia') === false
     && stripos($pagina, 'tripulacion') === false
     && stripos($plantilla, 'travesia') === false
