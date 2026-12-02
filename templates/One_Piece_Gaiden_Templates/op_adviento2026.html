@@ -62,21 +62,20 @@
 .adv-dia--futura .adv-puerta__numero { color: #2c2119; text-shadow: 1px 1px 0 rgba(255,242,197,.7); }
 .adv-dia--futura .adv-puerta__icono { right: 6%; bottom: 7%; width: 28px; height: 28px; color: #fff; background: #123b38; border-color: #f2c14e; box-shadow: 0 2px 0 rgba(0,0,0,.55); font-size: 13px; }
 .adv-dia--perdida .adv-puerta { filter: grayscale(.72) brightness(.72); }
-.adv-abrir { isolation: isolate; overflow: hidden; color: #3a1c0d; cursor: pointer; filter: drop-shadow(0 0 6px rgba(255,228,120,.72)); animation: adv-regalo-disponible 1.8s ease-in-out infinite alternate; }
-.adv-abrir::after { position: absolute; z-index: 1; top: -35%; bottom: -35%; left: -45%; width: 24%; content: ""; background: linear-gradient(90deg, transparent, rgba(255,255,255,.58), transparent); opacity: 0; pointer-events: none; transform: translateX(-150%) rotate(12deg); }
-.adv-abrir:hover, .adv-abrir:focus-visible { transform: translateY(-2px); filter: drop-shadow(0 5px 9px rgba(58,28,13,.55)) drop-shadow(0 0 10px #fff1a6); }
-.adv-abrir:hover::after, .adv-abrir:focus-visible::after { opacity: 1; transform: translateX(720%) rotate(12deg); transition: transform .6s ease-out, opacity .16s ease; }
-.adv-abrir:hover .adv-puerta__numero, .adv-abrir:focus-visible .adv-puerta__numero { transform: scale(1.08); text-shadow: 1px 1px 0 #fff2c5, 0 0 8px #fff; }
+.adv-abrir { isolation: isolate; overflow: hidden; color: #3a1c0d; cursor: pointer; filter: drop-shadow(0 0 4px rgba(255,228,120,.5)); }
+.adv-abrir::after { position: absolute; z-index: 1; inset: 0; content: ""; background: radial-gradient(circle at 50% 47%, rgba(255,249,198,.7) 0, rgba(255,205,70,.24) 18%, transparent 43%); opacity: 0; pointer-events: none; transition: opacity .24s ease; }
+.adv-abrir:hover, .adv-abrir:focus-visible { transform: none; filter: brightness(1.1) saturate(1.16) contrast(1.04) drop-shadow(0 0 11px rgba(255,211,82,.9)); }
+.adv-abrir:hover::after, .adv-abrir:focus-visible::after { opacity: 1; }
+.adv-abrir:hover .adv-puerta__numero, .adv-abrir:focus-visible .adv-puerta__numero { transform: scale(1.04); text-shadow: 1px 1px 0 #fff2c5, 0 0 7px rgba(255,248,201,.95); }
 .adv-abrir:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-.adv-abrir__accion { position: absolute; z-index: 2; right: 7%; bottom: 6%; left: 7%; padding: 2px 4px; color: #fff; background: rgba(74,12,18,.82); border: 1px solid rgba(255,221,99,.9); border-radius: 4px; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 10px; letter-spacing: 0; text-align: center; text-shadow: 1px 1px 0 #501018; transition: background .22s ease, border-color .22s ease; }
-.adv-abrir:hover .adv-abrir__accion, .adv-abrir:focus-visible .adv-abrir__accion { background: rgba(92,15,23,.94); border-color: #fff1a6; }
+.adv-abrir__accion { position: absolute; z-index: 2; right: 7%; bottom: 7%; left: 7%; color: #fff; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 10px; letter-spacing: 0; text-align: center; text-shadow: 1px 1px 0 #501018, 0 0 4px #501018; transition: color .22s ease, text-shadow .22s ease; }
+.adv-abrir:hover .adv-abrir__accion, .adv-abrir:focus-visible .adv-abrir__accion { color: #fff8d8; text-shadow: 1px 1px 0 #501018, 0 0 6px #fff0a3; }
 .adv-abrir .adv-puerta__icono, .adv-abrir .adv-puerta__estado { display: none; }
 .adv-abrir[disabled] { filter: grayscale(.5); cursor: wait; }
-@keyframes adv-regalo-disponible { to { filter: drop-shadow(0 0 10px rgba(255,243,176,.9)) brightness(1.045); } }
 .adv-dia--abierta .adv-puerta { justify-content: flex-start; align-items: flex-end; padding: 5px; background: transparent; border: 0; filter: none; }
 .adv-dia--abierta .adv-puerta__numero, .adv-dia--abierta .adv-puerta__icono, .adv-dia--abierta .adv-puerta__premio { display: none; }
-.adv-dia--abriendo .adv-abrir { animation: adv-pulso .85s ease-in-out infinite alternate; }
-@keyframes adv-pulso { to { filter: brightness(1.2); } }
+.adv-dia--abriendo .adv-abrir { animation: adv-regalo-activar .3s ease-out both; }
+@keyframes adv-regalo-activar { 0%, 100% { transform: scale(1); } 45% { transform: scale(.97); filter: brightness(1.18) saturate(1.2) drop-shadow(0 0 13px #ffe98a); } }
 .adv-dia--revelada { animation: adv-abrir-puerta .72s ease both; }
 @keyframes adv-abrir-puerta { 0% { transform: perspective(500px) rotateY(0); } 55% { transform: perspective(500px) rotateY(-15deg) scale(1.05); filter: brightness(1.35); } 100% { transform: none; } }
 .adv-leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; padding: 16px 20px 8px; color: var(--adv-hielo); background: var(--adv-noche); }

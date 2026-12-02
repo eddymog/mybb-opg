@@ -83,6 +83,11 @@ ap_prueba('fallo de video no bloquea la recompensa', strpos($javascript, "addEve
 ap_prueba('movimiento reducido completo', strpos($plantilla, '@media (prefers-reduced-motion: reduce)') !== false
     && strpos($javascript, 'prefers-reduced-motion: reduce') !== false
     && strpos($plantilla, '.adv-abrir::after') !== false);
+ap_prueba('hover ilumina el regalo sin desplazarlo', strpos($plantilla, 'radial-gradient(circle at 50% 47%') !== false
+    && strpos($plantilla, 'brightness(1.1) saturate(1.16) contrast(1.04)') !== false
+    && strpos($plantilla, '.adv-abrir:hover, .adv-abrir:focus-visible { transform: none;') !== false
+    && strpos($plantilla, 'translateY(-2px)') === false
+    && strpos($plantilla, 'linear-gradient(90deg, transparent, rgba(255,255,255,.58), transparent)') === false);
 ap_prueba('efectos limitados y pausables', strpos($javascript, 'visibilitychange') !== false
     && strpos($javascript, 'crearNieve') !== false && strpos($javascript, 'limpiarCelebracion') !== false
     && strpos($javascript, 'pausarCelebracion();') !== false
