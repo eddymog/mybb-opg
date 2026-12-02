@@ -52,7 +52,7 @@
 .adv-dia { position: absolute; top: var(--adv-y); left: var(--adv-x); width: 12.68%; height: 9.61%; min-width: 0; }
 .adv-form, .adv-puerta, .adv-abrir { width: 100%; height: 100%; margin: 0; }
 .adv-puerta, .adv-abrir { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 4px; overflow: visible; color: #3a1c0d; background: transparent url('/images/op/adviento2026/regalo-cerrado.png?v=20261202') center / 100% 100% no-repeat; border: 0; border-radius: 8px; box-shadow: none; transition: transform var(--opg-rapido, .2s) ease, filter var(--opg-rapido, .2s) ease; }
-.adv-puerta__numero { position: relative; z-index: 2; margin-top: -2%; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: clamp(18px, 1.2vw, 34px); line-height: 1; letter-spacing: 0; text-shadow: 1px 1px 0 #fff2c5; transition: transform .22s ease, text-shadow .22s ease; }
+.adv-puerta__numero { position: relative; z-index: 2; margin-top: -2%; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: clamp(16px, 1.2vw, 34px); line-height: 1; letter-spacing: 0; text-shadow: 1px 1px 0 #fff2c5; transition: transform .22s ease, text-shadow .22s ease; }
 .adv-puerta__icono { position: absolute; z-index: 2; right: 7%; bottom: 8%; display: grid; width: 22px; height: 22px; place-items: center; color: #fff; background: #42131a; border: 2px solid #f7c940; border-radius: 50%; font-size: 10px; }
 .adv-puerta__estado { position: absolute; right: 8%; bottom: 7%; left: 8%; overflow: hidden; color: #fff; font-size: 9px; font-weight: 900; line-height: 1.35; text-align: center; text-overflow: ellipsis; text-shadow: 1px 1px 0 #501018; white-space: nowrap; }
 .adv-puerta__icono + .adv-puerta__estado { padding-right: 24px; }
@@ -72,8 +72,14 @@
 .adv-abrir:hover .adv-abrir__accion, .adv-abrir:focus-visible .adv-abrir__accion { color: #fff8d8; text-shadow: 1px 1px 0 #501018, 0 0 6px #fff0a3; }
 .adv-abrir .adv-puerta__icono, .adv-abrir .adv-puerta__estado { display: none; }
 .adv-abrir[disabled] { filter: grayscale(.5); cursor: wait; }
-.adv-dia--abierta .adv-puerta { justify-content: flex-start; align-items: flex-end; padding: 5px; background: transparent; border: 0; filter: none; }
-.adv-dia--abierta .adv-puerta__numero, .adv-dia--abierta .adv-puerta__icono, .adv-dia--abierta .adv-puerta__premio { display: none; }
+.adv-dia--abierta .adv-puerta { justify-content: flex-start; align-items: flex-end; padding: 5px; overflow: visible; background: transparent; border: 0; filter: none; }
+.adv-dia--abierta .adv-puerta--consultar { cursor: pointer; }
+.adv-dia--abierta .adv-puerta__numero { display: none; }
+.adv-dia--abierta .adv-puerta__icono { right: 6%; bottom: 7%; display: grid; width: 25px; height: 25px; color: #fff; background: #247943; border-color: #fff; box-shadow: 1px 2px 0 var(--opg-tinta); font-size: 11px; transition: transform .2s ease, background .2s ease; }
+.adv-dia--abierta .adv-puerta__premio { position: absolute; z-index: 5; right: 4px; bottom: 38px; display: block; width: max-content; min-width: 110px; max-width: 190px; padding: 6px 8px; visibility: hidden; color: #fff; background: rgba(18,59,56,.96); border: 2px solid var(--adv-oro); border-radius: 5px; box-shadow: 3px 4px 0 rgba(0,0,0,.58); font-size: 10px; font-weight: 800; line-height: 1.25; text-align: left; opacity: 0; pointer-events: none; transform: translateY(4px); transition: opacity .18s ease, transform .18s ease, visibility .18s ease; }
+.adv-dia--abierta .adv-puerta--consultar:hover .adv-puerta__icono, .adv-dia--abierta .adv-puerta--consultar:focus-visible .adv-puerta__icono { background: var(--adv-rojo); transform: scale(1.08); }
+.adv-dia--abierta .adv-puerta--consultar:hover .adv-puerta__premio, .adv-dia--abierta .adv-puerta--consultar:focus-visible .adv-puerta__premio { visibility: visible; opacity: 1; transform: none; }
+.adv-dia--abierta .adv-puerta--consultar:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
 .adv-dia--abriendo .adv-abrir { animation: adv-regalo-activar .3s ease-out both; }
 @keyframes adv-regalo-activar { 0%, 100% { transform: scale(1); } 45% { transform: scale(.97); filter: brightness(1.18) saturate(1.2) drop-shadow(0 0 13px #ffe98a); } }
 .adv-dia--revelada { animation: adv-abrir-puerta .72s ease both; }
@@ -173,6 +179,6 @@
   </div>
 </div>
 {$footer}
-<script src="{$mybb->asset_url}/jscripts/adviento2026.js?v=20261202-3"></script>
+<script src="{$mybb->asset_url}/jscripts/adviento2026.js?v=20261202-4"></script>
 </body>
 </html>

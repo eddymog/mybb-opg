@@ -172,10 +172,11 @@
             return;
         }
         var dia = celda.getAttribute('data-dia');
-        var puerta = document.createElement('div');
-        puerta.className = 'adv-puerta';
-        puerta.tabIndex = -1;
-        puerta.setAttribute('aria-label', 'Casilla ' + dia + ': Abierta');
+        var puerta = document.createElement('button');
+        puerta.type = 'button';
+        puerta.className = 'adv-puerta adv-puerta--consultar';
+        puerta.setAttribute('data-premio', nombre);
+        puerta.setAttribute('aria-label', 'Casilla ' + dia + ': ' + nombre + '. Ver premio');
         puerta.innerHTML = '<span class="adv-puerta__numero" aria-hidden="true"></span>'
             + '<span class="adv-puerta__icono fa fa-gift" aria-hidden="true"></span>'
             + '<span class="adv-puerta__premio"></span>';
@@ -257,6 +258,13 @@
 
     app.querySelectorAll('.adv-form').forEach(function (form) {
         form.addEventListener('submit', reclamar);
+    });
+    app.addEventListener('click', function (event) {
+        var consultar = event.target.closest('.adv-puerta--consultar');
+        if (!consultar || !app.contains(consultar)) {
+            return;
+        }
+        abrirDialogo(consultar.getAttribute('data-premio') || 'Regalo de Adviento', consultar);
     });
     if (cerrarModal) {
         cerrarModal.addEventListener('click', cerrarDialogo);

@@ -61,6 +61,11 @@ ap_prueba('puertas con estado y nombre accesible', strpos($pagina, '$rotulo = \'
     && strpos($pagina, 'adv-puerta__estado') !== false && strpos($pagina, 'data-estado=') !== false);
 ap_prueba('casilla abierta no muestra etiqueta redundante', strpos($pagina, "\$estado !== 'abierta'") !== false
     && strpos($javascript, '<span class="adv-puerta__estado">Abierta</span>') === false);
+ap_prueba('premio abierto puede consultarse sin nueva entrega', strpos($pagina, 'adv-puerta adv-puerta--consultar') !== false
+    && strpos($pagina, 'data-premio="') !== false
+    && strpos($javascript, "event.target.closest('.adv-puerta--consultar')") !== false
+    && strpos($javascript, "abrirDialogo(consultar.getAttribute('data-premio')") !== false
+    && strpos($plantilla, '.adv-puerta--consultar:hover .adv-puerta__premio') !== false);
 ap_prueba('casilla futura comunica bloqueo sin texto visible', strpos($pagina, "\$estado !== 'futura'") !== false
     && strpos($plantilla, '.adv-dia--futura .adv-puerta::after') !== false
     && strpos($plantilla, 'grayscale(.38) saturate(.58) brightness(.72)') !== false);

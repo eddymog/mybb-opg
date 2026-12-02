@@ -136,8 +136,9 @@ for ($dia = 1; $dia <= 31; $dia++) {
         $rotulo .= ': ' . $entregas[$dia]['nombre'];
         $interior .= '<span class="adv-puerta__premio">'
             . opg_adviento2026_escape($entregas[$dia]['nombre']) . '</span>';
-        $contenido = '<div class="adv-puerta" aria-label="' . opg_adviento2026_escape($rotulo) . '">'
-            . $interior . '</div>';
+        $contenido = '<button type="button" class="adv-puerta adv-puerta--consultar" data-premio="'
+            . opg_adviento2026_escape($entregas[$dia]['nombre']) . '" aria-label="'
+            . opg_adviento2026_escape($rotulo . '. Ver premio') . '">' . $interior . '</button>';
     } elseif ($estado === 'disponible') {
         $textoAccion = opg_adviento2026_dia_recuperable($dia)
             && (int)$contexto['dia_actual'] !== $dia ? 'Abrir' : 'Abrir hoy';
