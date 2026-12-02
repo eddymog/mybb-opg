@@ -161,7 +161,7 @@ ad_prueba('la consulta solo agrupa entregas completadas', $estadisticasDb['resum
 ad_prueba('la consulta usa el nombre publico actual y el resumen personal', array(
     $estadisticasDb['clasificacion'][0]['nombre'], $estadisticasDb['personal'],
 ), array('Ana', array(
-    'abiertas' => 3, 'perdidas' => 2, 'asistencia' => 50, 'racha_actual' => 1,
+    'abiertas' => 3, 'perdidas' => 2, 'asistencia' => 0, 'racha_actual' => 1,
     'mejor_racha' => 2, 'posicion' => 2,
 )));
 

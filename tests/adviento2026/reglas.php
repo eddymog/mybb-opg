@@ -67,11 +67,19 @@ ar_prueba('el siguiente cambio apunta a las 06:00', $inicio['siguiente_cambio'],
 
 ar_prueba('dia 31 disponible sin aperturas previas', opg_adviento2026_estado_puerta(31, $ultimo, array()), 'disponible');
 ar_prueba('dia anterior queda perdido', opg_adviento2026_estado_puerta(30, $ultimo, array()), 'perdida');
+ar_prueba('dias 1 y 2 siguen disponibles durante diciembre', array(
+    opg_adviento2026_estado_puerta(1, $ultimo, array()),
+    opg_adviento2026_estado_puerta(2, $ultimo, array()),
+), array('disponible', 'disponible'));
 ar_prueba('una entrega completada abre su puerta', opg_adviento2026_estado_puerta(5, $inicio, array(5 => array('estado' => 'completada'))), 'abierta');
-ar_prueba('un dia futuro permanece bloqueado', opg_adviento2026_estado_puerta(2, $inicio, array()), 'futura');
+ar_prueba('un dia futuro no recuperable permanece bloqueado', opg_adviento2026_estado_puerta(3, $inicio, array()), 'futura');
 ar_prueba('reclamo invalido', opg_adviento2026_validar_reclamo('1foo', $inicio)['code'], 'invalid_day');
 ar_prueba('reclamo antes del evento', opg_adviento2026_validar_reclamo(1, $pendiente)['code'], 'event_inactive');
-ar_prueba('reclamo de otro dia', opg_adviento2026_validar_reclamo(2, $inicio)['code'], 'wrong_day');
+ar_prueba('reclamo de otro dia no recuperable', opg_adviento2026_validar_reclamo(3, $inicio)['code'], 'wrong_day');
+ar_prueba('reclamo recuperable de los dias 1 y 2', array(
+    opg_adviento2026_validar_reclamo(1, $ultimo)['code'],
+    opg_adviento2026_validar_reclamo(2, $ultimo)['code'],
+), array('claim_allowed', 'claim_allowed'));
 ar_prueba('reclamo del dia actual', opg_adviento2026_validar_reclamo(1, $inicio), array(
     'success' => true, 'code' => 'claim_allowed', 'message' => '',
 ));
@@ -102,7 +110,7 @@ ar_prueba('estadisticas cuentan aperturas por dia', array(
     $estadisticas['dias'][1], $estadisticas['dias'][4], $estadisticas['dias'][5], $estadisticas['dias'][31],
 ), array(2, 2, 2, 0));
 ar_prueba('personal no penaliza el dia actual y extiende racha', $estadisticas['personal'], array(
-    'abiertas' => 4, 'perdidas' => 1, 'asistencia' => 75, 'racha_actual' => 2,
+    'abiertas' => 4, 'perdidas' => 1, 'asistencia' => 50, 'racha_actual' => 2,
     'mejor_racha' => 2, 'posicion' => 2,
 ));
 ar_prueba('clasificacion estable por aperturas racha y nombre', $estadisticas['clasificacion'], array(
@@ -126,7 +134,7 @@ ar_prueba('sin aperturas informa ausencias y descarta filas no completadas o fut
     $sinAperturas['resumen'], $sinAperturas['personal'], $sinAperturas['dias'][31],
 ), array(
     array('regalos' => 1, 'participantes' => 1, 'hoy' => 0, 'perfectos' => 0),
-    array('abiertas' => 0, 'perdidas' => 4, 'asistencia' => 0, 'racha_actual' => 0,
+    array('abiertas' => 0, 'perdidas' => 2, 'asistencia' => 0, 'racha_actual' => 0,
         'mejor_racha' => 0, 'posicion' => null),
     0,
 ));

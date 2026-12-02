@@ -122,7 +122,7 @@ $contexto = opg_adviento2026_contexto_fecha();
 $entregas = opg_adviento2026_entregas_completadas($uid);
 $etiquetasEstado = array(
     'abierta' => array('texto' => 'Abierta', 'icono' => 'fa-gift'),
-    'disponible' => array('texto' => 'Disponible hoy', 'icono' => 'fa-star'),
+    'disponible' => array('texto' => 'Disponible', 'icono' => 'fa-star'),
     'perdida' => array('texto' => 'Pasada sin abrir', 'icono' => 'fa-calendar-times-o'),
     'futura' => array('texto' => 'Bloqueada', 'icono' => 'fa-lock'),
 );
@@ -145,11 +145,13 @@ for ($dia = 1; $dia <= 31; $dia++) {
         $contenido = '<div class="adv-puerta" aria-label="' . opg_adviento2026_escape($rotulo) . '">'
             . $interior . '</div>';
     } elseif ($estado === 'disponible') {
+        $textoAccion = opg_adviento2026_dia_recuperable($dia)
+            && (int)$contexto['dia_actual'] !== $dia ? 'Abrir' : 'Abrir hoy';
         $contenido = '<form method="post" class="adv-form"><input type="hidden" name="action" value="reclamar">'
             . '<input type="hidden" name="dia" value="' . $dia . '"><input type="hidden" name="my_post_key" value="'
             . opg_adviento2026_escape($mybb->post_code) . '"><button type="submit" '
             . 'class="btn-op btn-op--primario adv-abrir" aria-label="Abrir la casilla ' . $dia . '">'
-            . $interior . '<span class="adv-abrir__accion">Abrir hoy</span></button></form>';
+            . $interior . '<span class="adv-abrir__accion">' . $textoAccion . '</span></button></form>';
     } else {
         $contenido = '<div class="adv-puerta" aria-label="' . opg_adviento2026_escape($rotulo) . '">'
             . $interior . '</div>';
