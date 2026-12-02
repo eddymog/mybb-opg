@@ -25,9 +25,8 @@ ap_prueba('protege el POST con CSRF', strpos($pagina, 'verify_post_check') !== f
 ap_prueba('recalcula Madrid al reclamar', substr_count($pagina, 'opg_adviento2026_contexto_fecha()') >= 2);
 ap_prueba('valida el dia antes del motor', strpos($pagina, 'opg_adviento2026_validar_reclamo') !== false);
 ap_prueba('consulta una vez las completadas', substr_count($pagina, 'opg_adviento2026_entregas_completadas(') === 1);
-ap_prueba('carga estadisticas para GET y despues de reclamar',
-    substr_count($pagina, 'opg_adviento2026_cargar_estadisticas(') === 2
-    && strpos($pagina, '$resultado[\'code\'] === \'already_claimed\'') !== false);
+ap_prueba('pagina no calcula estadisticas ocultas',
+    strpos($pagina, 'opg_adviento2026_cargar_estadisticas(') === false);
 
 $codigos = array('login_required', 'character_required', 'invalid_csrf', 'event_inactive',
     'invalid_day', 'wrong_day', 'already_claimed', 'claim_pending', 'delivery_failed');
@@ -87,8 +86,7 @@ ap_prueba('lenguaje de Adviento sin referencias de travesia', stripos($pagina, '
     && stripos($plantilla, 'travesia') === false
     && stripos($plantilla, 'tripulacion') === false
     && stripos($plantilla, 'tripulantes') === false
-    && stripos($plantilla, 'camarote') === false
-    && strpos($plantilla, 'Personajes mas constantes') !== false);
+    && stripos($plantilla, 'camarote') === false);
 ap_prueba('movimiento reducido completo', strpos($plantilla, '@media (prefers-reduced-motion: reduce)') !== false
     && strpos($javascript, 'prefers-reduced-motion: reduce') !== false
     && strpos($plantilla, '.adv-abrir::after') !== false);
@@ -117,18 +115,11 @@ ap_prueba('usa exactamente los dos recursos proporcionados', is_file($tablero) &
     && strpos($plantilla, '/images/op/adviento2026/regalo-cerrado.png?v=20261202') !== false);
 ap_prueba('javascript solo revela la respuesta', strpos($javascript, 'payload.data.nombre') !== false
     && strpos($javascript, 'CFD002') === false && strpos($javascript, 'Cofre Dial') === false);
-ap_prueba('muestra resumen personal actividad y ranking',
-    strpos($plantilla, 'id="adv-stat-regalos"') !== false
-    && strpos($plantilla, 'id="adv-personal-racha"') !== false
-    && strpos($plantilla, '{$adviento_actividad_dias}') !== false
-    && strpos($plantilla, '{$adviento_clasificacion}') !== false);
-ap_prueba('ajax actualiza estadisticas sin exponer catalogo',
-    strpos($pagina, "['estadisticas'] = array(") !== false
-    && strpos($javascript, 'actualizarEstadisticas(payload.data.estadisticas)') !== false
-    && strpos($javascript, 'data-barra-dia') !== false);
-ap_prueba('grafico diario describe sus valores de forma accesible',
-    strpos($pagina, "aria-label=\"Dia '") !== false
-    && strpos($javascript, "dia.setAttribute('aria-label'") !== false);
+ap_prueba('no renderiza bloque de estadisticas', strpos($plantilla, 'adv-estadisticas') === false
+    && strpos($plantilla, 'adv-metricas') === false
+    && strpos($plantilla, 'adv-ranking') === false
+    && strpos($plantilla, 'adv-actividad') === false
+    && strpos($javascript, 'actualizarEstadisticas') === false);
 
 echo ($fallos ? 'CON FALLOS' : 'OK') . " Adviento 2026 pagina: {$pruebas} pruebas, {$fallos} fallos\n";
 exit($fallos ? 1 : 0);

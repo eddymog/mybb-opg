@@ -92,17 +92,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $accion === 'reclamar') {
         $validacion = opg_adviento2026_validar_reclamo($diaEntrada, $contextoReclamo);
         if ($validacion['success']) {
             $resultado = opg_adviento2026_entregar($uid, $dia, (string)$mybb->user['username']);
-            if ($resultado['success'] || $resultado['code'] === 'already_claimed') {
-                $estadisticasActualizadas = opg_adviento2026_cargar_estadisticas($uid, $contextoReclamo);
-                $resultado['data']['estadisticas'] = array(
-                    'resumen' => $estadisticasActualizadas['resumen'],
-                    'personal' => $estadisticasActualizadas['personal'],
-                    'dia' => array(
-                        'numero' => $dia,
-                        'aperturas' => $estadisticasActualizadas['dias'][$dia],
-                    ),
-                );
-            }
             $respuesta = opg_adviento2026_respuesta($resultado['success'], $resultado['code'], $resultado['message'],
                 isset($resultado['data']) ? $resultado['data'] : null);
         } else {
@@ -178,45 +167,6 @@ $adviento_progreso = count($entregas);
 $adviento_progreso_porcentaje = (int)round(($adviento_progreso / 31) * 100);
 $adviento_mensaje = $mensaje_adviento !== ''
     ? '<p class="adv-mensaje" role="status">' . opg_adviento2026_escape($mensaje_adviento) . '</p>' : '';
-
-$adviento_estadisticas = opg_adviento2026_cargar_estadisticas($uid, $contexto);
-$resumenEstadisticas = $adviento_estadisticas['resumen'];
-$personalEstadisticas = $adviento_estadisticas['personal'];
-$adviento_total_regalos = (int)$resumenEstadisticas['regalos'];
-$adviento_participantes = (int)$resumenEstadisticas['participantes'];
-$adviento_aperturas_hoy = (int)$resumenEstadisticas['hoy'];
-$adviento_perfectos = (int)$resumenEstadisticas['perfectos'];
-$adviento_personal_abiertas = (int)$personalEstadisticas['abiertas'];
-$adviento_personal_perdidas = (int)$personalEstadisticas['perdidas'];
-$adviento_personal_asistencia = $personalEstadisticas['asistencia'] === null
-    ? 'Todavia sin dias cerrados' : (int)$personalEstadisticas['asistencia'] . '%';
-$adviento_personal_racha = (int)$personalEstadisticas['racha_actual'];
-$adviento_personal_mejor_racha = (int)$personalEstadisticas['mejor_racha'];
-$adviento_personal_posicion = $personalEstadisticas['posicion'] === null
-    ? 'Sin clasificar' : '#' . (int)$personalEstadisticas['posicion'];
-
-$maximoDia = max(1, max($adviento_estadisticas['dias']));
-$adviento_actividad_dias = '';
-foreach ($adviento_estadisticas['dias'] as $numeroDia => $aperturasDia) {
-    $altura = (int)round(((int)$aperturasDia / $maximoDia) * 100);
-    $adviento_actividad_dias .= '<li class="adv-actividad__dia" data-dia-actividad="' . (int)$numeroDia
-        . '" aria-label="Dia ' . (int)$numeroDia . ': ' . (int)$aperturasDia . ' aperturas completadas">'
-        . '<span class="adv-actividad__valor" data-aperturas-dia>' . (int)$aperturasDia . '</span>'
-        . '<span class="adv-actividad__pista"><i data-barra-dia style="height:' . $altura . '%"></i></span>'
-        . '<span class="adv-actividad__numero">' . (int)$numeroDia . '</span></li>';
-}
-
-$adviento_clasificacion = '';
-foreach ($adviento_estadisticas['clasificacion'] as $filaClasificacion) {
-    $adviento_clasificacion .= '<li><span class="adv-ranking__puesto">#' . (int)$filaClasificacion['puesto'] . '</span>'
-        . '<span class="adv-ranking__nombre">' . opg_adviento2026_escape($filaClasificacion['nombre']) . '</span>'
-        . '<strong>' . (int)$filaClasificacion['abiertas'] . '</strong>'
-        . '<span class="adv-ranking__racha"><i class="fa fa-fire" aria-hidden="true"></i> '
-        . (int)$filaClasificacion['mejor_racha'] . '</span></li>';
-}
-if ($adviento_clasificacion === '') {
-    $adviento_clasificacion = '<li class="adv-ranking__vacio">Todavia no hay personajes que hayan abierto regalos.</li>';
-}
 
 eval('$pagina = "' . $templates->get('op_adviento2026') . '";');
 output_page($pagina);

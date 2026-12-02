@@ -82,39 +82,6 @@
 .adv-leyenda span { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; }
 .adv-leyenda .fa { color: var(--adv-oro); }
 .adv-ayuda { margin: 0 20px; padding: 0 0 18px; color: rgba(255,255,255,.68); border-bottom: 1px solid rgba(255,255,255,.12); font-size: 12px; text-align: center; line-height: 1.5; }
-.adv-estadisticas { margin: 0; padding: clamp(22px, 3vw, 34px); color: var(--adv-nieve); background: var(--adv-noche); }
-.adv-estadisticas__cabecera { display: flex; justify-content: space-between; gap: 20px; align-items: end; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.16); }
-.adv-estadisticas__cabecera p { margin: 0 0 4px; color: var(--adv-oro); font-weight: 900; text-transform: uppercase; }
-.adv-estadisticas h2, .adv-estadisticas h3 { margin: 0; color: var(--adv-nieve); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); letter-spacing: 0; text-shadow: 2px 2px 0 #000; }
-.adv-estadisticas h2 { font-size: 26px; }
-.adv-estadisticas h3 { font-size: 17px; }
-.adv-metricas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 20px; border-bottom: 1px solid rgba(255,255,255,.14); }
-.adv-metrica { position: relative; min-width: 0; padding: 4px 18px 18px; border-left: 1px solid rgba(255,255,255,.14); }
-.adv-metrica:first-child { padding-left: 0; border-left: 0; }
-.adv-metrica .fa { position: absolute; top: 6px; right: 18px; color: rgba(246,200,79,.48); font-size: 18px; }
-.adv-metrica strong { display: block; color: var(--adv-oro); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 28px; line-height: 1; letter-spacing: 0; }
-.adv-metrica span { display: block; margin-top: 5px; color: rgba(255,255,255,.68); font-size: 11px; font-weight: 800; }
-.adv-estadisticas__rejilla { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr); gap: 12px; }
-.adv-panel { min-width: 0; padding: 16px; color: var(--adv-nieve); background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.16); border-radius: var(--opg-radio-sm); }
-.adv-panel h3 { color: var(--adv-nieve); text-shadow: none; }
-.adv-personal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; }
-.adv-personal div { min-width: 0; padding: 8px 12px; border-top: 1px solid rgba(255,255,255,.12); border-left: 1px solid rgba(255,255,255,.12); }
-.adv-personal div:nth-child(3n + 1) { border-left: 0; }
-.adv-personal span { display: block; overflow: hidden; color: rgba(255,255,255,.54); font-size: 9px; font-weight: 800; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.adv-personal strong { display: block; margin-top: 3px; overflow-wrap: anywhere; color: var(--adv-nieve); font-size: 15px; }
-.adv-actividad { grid-column: 1 / -1; }
-.adv-actividad__grafico { display: grid; grid-template-columns: repeat(31, minmax(12px, 1fr)); gap: 4px; height: 66px; margin: 12px 0 0; padding: 0; list-style: none; }
-.adv-actividad__dia { display: grid; grid-template-rows: 12px 34px 12px; min-width: 0; align-items: end; text-align: center; }
-.adv-actividad__valor, .adv-actividad__numero { overflow: hidden; color: rgba(255,255,255,.55); font-size: 8px; font-weight: 800; }
-.adv-actividad__pista { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: rgba(255,255,255,.08); border-radius: 2px; }
-.adv-actividad__pista i { position: absolute; right: 0; bottom: 0; left: 0; min-height: 2px; background: var(--adv-oro); transition: height .25s ease; }
-.adv-ranking { margin: 14px 0 0; padding: 0; list-style: none; }
-.adv-ranking li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 28px 42px; gap: 7px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.12); }
-.adv-ranking li:last-child { border-bottom: 0; }
-.adv-ranking__puesto { color: var(--adv-rojo); font-weight: 900; }
-.adv-ranking__nombre { overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.adv-ranking__racha { color: var(--adv-oro); font-size: 12px; }
-.adv-ranking .adv-ranking__vacio { display: block; padding: 14px 0; color: rgba(255,255,255,.56); font-size: 12px; font-style: italic; }
 .adv-modal[hidden] { display: none; }
 .adv-modal { position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; padding: 20px; background: rgba(24,19,31,.82); }
 .adv-modal__panel { position: relative; width: min(520px, 100%); padding: clamp(24px, 6vw, 46px); overflow: hidden; color: var(--adv-tinta); background: var(--adv-nieve); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); box-shadow: 8px 8px 0 var(--opg-tinta); text-align: center; }
@@ -136,11 +103,6 @@
   .adv-puerta__numero { font-size: 27px; }
   .adv-leyenda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
   .adv-ayuda { margin: 0 16px 18px; }
-  .adv-estadisticas { padding: 18px 14px; }
-  .adv-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .adv-estadisticas__rejilla { grid-template-columns: 1fr; }
-  .adv-actividad { grid-column: auto; overflow-x: auto; }
-  .adv-actividad__grafico { width: 560px; }
 }
 @media (max-width: 420px) {
   .adv-resumen { padding: 16px; }
@@ -189,38 +151,6 @@
             <span><i class="fa fa-lock" aria-hidden="true"></i> Futura</span>
           </div>
           <p class="adv-ayuda">Cada casilla es independiente. Como excepcion de lanzamiento, los dias 1 y 2 permanecen disponibles durante todo diciembre; las demas puertas solo se abren en su fecha.</p>
-          <section class="adv-estadisticas" aria-labelledby="adv-estadisticas-titulo">
-            <div class="adv-estadisticas__cabecera">
-              <div><p>La celebracion de diciembre</p><h2 id="adv-estadisticas-titulo">El Adviento en cifras</h2></div>
-            </div>
-            <div class="adv-metricas" aria-label="Resumen comunitario">
-              <div class="adv-metrica"><i class="fa fa-gift" aria-hidden="true"></i><strong id="adv-stat-regalos">{$adviento_total_regalos}</strong><span>Regalos entregados</span></div>
-              <div class="adv-metrica"><i class="fa fa-users" aria-hidden="true"></i><strong id="adv-stat-participantes">{$adviento_participantes}</strong><span>Personajes participantes</span></div>
-              <div class="adv-metrica"><i class="fa fa-calendar-check-o" aria-hidden="true"></i><strong id="adv-stat-hoy">{$adviento_aperturas_hoy}</strong><span>Regalos abiertos hoy</span></div>
-              <div class="adv-metrica"><i class="fa fa-star" aria-hidden="true"></i><strong id="adv-stat-perfectos">{$adviento_perfectos}</strong><span>Calendarios perfectos</span></div>
-            </div>
-            <div class="adv-estadisticas__rejilla">
-              <article class="adv-panel" aria-labelledby="adv-personal-titulo">
-                <h3 id="adv-personal-titulo">Tu calendario de Adviento</h3>
-                <div class="adv-personal">
-                  <div><span>Abiertas</span><strong id="adv-personal-abiertas">{$adviento_personal_abiertas}</strong></div>
-                  <div><span>Pasadas</span><strong id="adv-personal-perdidas">{$adviento_personal_perdidas}</strong></div>
-                  <div><span>Asistencia</span><strong id="adv-personal-asistencia">{$adviento_personal_asistencia}</strong></div>
-                  <div><span>Racha actual</span><strong id="adv-personal-racha">{$adviento_personal_racha}</strong></div>
-                  <div><span>Mejor racha</span><strong id="adv-personal-mejor-racha">{$adviento_personal_mejor_racha}</strong></div>
-                  <div><span>Posicion</span><strong id="adv-personal-posicion">{$adviento_personal_posicion}</strong></div>
-                </div>
-              </article>
-              <article class="adv-panel" aria-labelledby="adv-ranking-titulo">
-                <h3 id="adv-ranking-titulo">Personajes mas constantes</h3>
-                <ol class="adv-ranking">{$adviento_clasificacion}</ol>
-              </article>
-              <article class="adv-panel adv-actividad" aria-labelledby="adv-actividad-titulo">
-                <h3 id="adv-actividad-titulo">Regalos abiertos cada dia</h3>
-                <ol class="adv-actividad__grafico" aria-label="Aperturas completadas por dia">{$adviento_actividad_dias}</ol>
-              </article>
-            </div>
-          </section>
           <div class="adv-video" id="adv-video" hidden>
             <div class="adv-video__panel" role="dialog" aria-modal="true" aria-label="Animacion de apertura del regalo" tabindex="-1">
               <video id="adv-video-reproductor" playsinline preload="auto"></video>
