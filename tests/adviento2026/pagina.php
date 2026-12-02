@@ -3,7 +3,6 @@ $raiz = dirname(__DIR__, 2);
 $pagina = file_get_contents($raiz . '/op/adviento2026.php');
 $plantilla = file_get_contents($raiz . '/templates/One_Piece_Gaiden_Templates/op_adviento2026.html');
 $javascript = file_get_contents($raiz . '/jscripts/adviento2026.js');
-$banner = $raiz . '/images/op/adviento2026/banner.webp';
 $tablero = $raiz . '/images/op/adviento2026/calendario-fondo.png';
 $regalo = $raiz . '/images/op/adviento2026/regalo-cerrado.png';
 
@@ -73,14 +72,15 @@ ap_prueba('efectos limitados y pausables', strpos($javascript, 'visibilitychange
     && strpos($javascript, 'reanudarCelebracion();') !== false
     && strpos($plantilla, '.adv-is-paused .adv-destello') !== false
     && strpos($plantilla, '.adv-is-paused .adv-dia--revelada') !== false);
-ap_prueba('asset local versionado y liviano', is_file($banner) && filesize($banner) < 250 * 1024
-    && strpos($plantilla, '/images/op/adviento2026/banner.webp?v=20261130') !== false
-    && strpos($plantilla, 'i.imgur.com') === false);
+ap_prueba('el tablero sustituye al banner y abre la pagina',
+    strpos($plantilla, 'class="adv-hero"') === false
+    && strpos($plantilla, '/images/op/adviento2026/banner.webp') === false
+    && preg_match('/<main class="thirdBackground[^>]*>\s*<section class="adv-calendario-marco"/', $plantilla) === 1);
 ap_prueba('tablero responsive conserva alineacion y permite desplazamiento',
     strpos($plantilla, '.adv-tablero-scroll') !== false
     && strpos($plantilla, 'overflow-x: auto') !== false
     && strpos($plantilla, 'min-width: 760px') !== false
-    && strpos($plantilla, 'max-width: 1030px') !== false);
+    && strpos($plantilla, 'max-width:1480px') !== false);
 ap_prueba('usa exactamente los dos recursos proporcionados', is_file($tablero) && is_file($regalo)
     && strpos($plantilla, '/images/op/adviento2026/calendario-fondo.png?v=20261202') !== false
     && strpos($plantilla, '/images/op/adviento2026/regalo-cerrado.png?v=20261202') !== false);

@@ -5,50 +5,46 @@
 {$headerinclude}
 <style>
 .adviento2026 {
-  --adv-tinta: #18131f;
-  --adv-verde: #17483b;
-  --adv-verde-profundo: #0e2f28;
-  --adv-rojo: #b52b45;
-  --adv-oro: #f2c14e;
-  --adv-nieve: #fffaf0;
-  --adv-hielo: #dceff2;
+  --adv-tinta: #121722;
+  --adv-noche: #102b3a;
+  --adv-verde: #176353;
+  --adv-verde-profundo: #073a32;
+  --adv-rojo: #a92535;
+  --adv-naranja: #f47a16;
+  --adv-oro: #f6c84f;
+  --adv-nieve: #fff9ed;
+  --adv-hielo: #d9edf0;
+  --adv-pergamino: #f4d99b;
   box-sizing: border-box;
   position: relative;
   width: 100%;
-  max-width: 1030px;
+  max-width: 1480px;
+  padding: 0;
   overflow: hidden;
-  color: var(--adv-tinta);
-  background: var(--adv-verde-profundo);
+  color: var(--adv-nieve);
+  background: var(--adv-noche);
   border: 2px solid var(--opg-tinta);
   border-radius: var(--opg-radio-md);
   box-shadow: var(--opg-sombra-offset);
   font-family: var(--opg-fuente-cuerpo, InterRegular, sans-serif);
 }
 .adviento2026 *, .adviento2026 *::before, .adviento2026 *::after { box-sizing: border-box; }
-.adv-hero { position: relative; min-height: 280px; overflow: hidden; border-bottom: 2px solid var(--opg-tinta); isolation: isolate; }
-.adv-hero__imagen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
-.adv-hero::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(14,47,40,.94) 0%, rgba(14,47,40,.68) 42%, rgba(14,47,40,.12) 72%); }
-.adv-hero__contenido { position: relative; z-index: 3; width: min(680px, 72%); padding: clamp(28px, 5vw, 56px); color: var(--adv-nieve); }
-.adv-hero__ceja { margin: 0 0 var(--opg-espacio-2); color: var(--adv-oro); font-weight: 800; text-transform: uppercase; }
-.adv-hero h1 { margin: 0; color: var(--adv-nieve); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: clamp(36px, 7vw, 64px); line-height: .95; letter-spacing: 0; text-shadow: 3px 3px 0 var(--opg-tinta); }
-.adv-hero__bajada { max-width: 470px; margin: var(--opg-espacio-4) 0 0; font-size: 16px; line-height: 1.5; }
-.adv-hero__fecha { display: inline-flex; align-items: center; gap: var(--opg-espacio-2); margin-top: var(--opg-espacio-4); padding: 7px 10px; color: var(--adv-tinta); background: var(--adv-nieve); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); font-weight: 800; box-shadow: 3px 3px 0 var(--opg-tinta); }
 .adv-nieve { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
-.adv-nieve--marco { top: 260px; bottom: auto; height: 170px; z-index: 2; opacity: .32; }
 .adv-copo { position: absolute; top: -20px; color: var(--adv-nieve); opacity: .8; animation: adv-nevar var(--duracion, 9s) linear infinite; animation-delay: var(--retraso, 0s); transform: translate3d(0,0,0); }
-@keyframes adv-nevar { to { transform: translate3d(var(--deriva, 24px), 330px, 0) rotate(180deg); } }
-.adv-resumen { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--opg-espacio-5); align-items: center; padding: var(--opg-espacio-5); color: var(--adv-nieve); border-bottom: 2px solid var(--opg-tinta); }
+@keyframes adv-nevar { to { transform: translate3d(var(--deriva, 24px), 900px, 0) rotate(180deg); } }
+.adv-resumen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .48fr); gap: var(--opg-espacio-5); align-items: center; padding: clamp(18px, 3vw, 30px); color: var(--adv-nieve); background: var(--adv-verde-profundo); border-top: 3px solid var(--opg-tinta); border-bottom: 3px solid var(--opg-tinta); }
 .adv-resumen__estado { display: flex; align-items: center; gap: var(--opg-espacio-3); min-width: 0; }
 .adv-resumen__estado .fa { display: grid; width: 42px; height: 42px; place-items: center; flex: 0 0 auto; color: var(--adv-tinta); background: var(--adv-oro); border: 2px solid var(--opg-tinta); border-radius: 50%; }
 .adv-resumen__estado strong { display: block; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 20px; letter-spacing: 0; }
-.adv-resumen__estado span { color: var(--adv-hielo); }
+.adv-resumen__estado span { display: block; color: var(--adv-hielo); }
+.adv-resumen__fecha { margin-top: 3px; color: var(--adv-oro) !important; font-size: 12px; font-weight: 800; }
 .adv-progreso { min-width: min(300px, 34vw); }
 .adv-progreso__texto { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-weight: 800; }
-.adv-progreso__pista { height: 12px; overflow: hidden; background: var(--adv-tinta); border: 2px solid var(--opg-tinta); border-radius: 999px; }
-.adv-progreso__barra { display: block; width: {$adviento_progreso_porcentaje}%; height: 100%; background: var(--adv-oro); }
+.adv-progreso__pista { height: 14px; overflow: hidden; background: var(--adv-tinta); border: 2px solid #000; border-radius: 999px; }
+.adv-progreso__barra { display: block; width: {$adviento_progreso_porcentaje}%; height: 100%; background: linear-gradient(90deg, var(--adv-naranja), var(--adv-oro)); }
 .adv-mensaje { margin: var(--opg-espacio-4) var(--opg-espacio-5) 0; padding: 12px 14px; color: var(--adv-tinta); background: var(--adv-hielo); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); font-weight: 700; }
 .adv-mensaje--error { background: #ffe1e4; border-color: var(--opg-rojo-error); }
-.adv-calendario-marco { margin: var(--opg-espacio-5); overflow: hidden; background: #16121d; border: 3px solid var(--opg-tinta); border-radius: var(--opg-radio-md); box-shadow: 7px 8px 0 var(--opg-tinta); }
+.adv-calendario-marco { margin: 0; overflow: hidden; background: var(--adv-noche); border: 0; border-radius: 0; box-shadow: none; }
 .adv-calendario__titulo { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .adv-tablero-scroll { width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-color: var(--adv-oro) var(--adv-tinta); }
 .adv-tablero { position: relative; width: 100%; min-width: 760px; aspect-ratio: 2027 / 1520; overflow: hidden; background: #f0c56e; }
@@ -79,23 +75,24 @@
 @keyframes adv-pulso { to { filter: brightness(1.2); } }
 .adv-dia--revelada { animation: adv-abrir-puerta .72s ease both; }
 @keyframes adv-abrir-puerta { 0% { transform: perspective(500px) rotateY(0); } 55% { transform: perspective(500px) rotateY(-15deg) scale(1.05); filter: brightness(1.35); } 100% { transform: none; } }
-.adv-leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--opg-espacio-3); padding: 12px; color: var(--adv-nieve); background: rgba(24,19,31,.96); border-top: 2px solid var(--opg-tinta); }
+.adv-leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--opg-espacio-3); padding: 12px; color: var(--adv-nieve); background: var(--adv-noche); border-top: 3px solid var(--opg-tinta); }
 .adv-leyenda span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; }
-.adv-leyenda .fa { color: var(--adv-rojo); }
+.adv-leyenda .fa { color: var(--adv-oro); }
 .adv-ayuda { margin: 0 var(--opg-espacio-5) var(--opg-espacio-5); color: var(--adv-nieve); text-align: center; line-height: 1.5; }
-.adv-estadisticas { margin: 0 var(--opg-espacio-5) var(--opg-espacio-5); padding: var(--opg-espacio-5); background: var(--adv-nieve); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); box-shadow: var(--opg-sombra-offset); }
+.adv-estadisticas { margin: 0 var(--opg-espacio-5) var(--opg-espacio-5); padding: var(--opg-espacio-5); color: var(--adv-nieve); background: var(--adv-verde-profundo); border: 2px solid #000; border-radius: var(--opg-radio-md); box-shadow: var(--opg-sombra-offset); }
 .adv-estadisticas__cabecera { display: flex; justify-content: space-between; gap: 20px; align-items: end; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 3px solid var(--adv-rojo); }
-.adv-estadisticas__cabecera p { margin: 0 0 4px; color: var(--adv-rojo); font-weight: 900; text-transform: uppercase; }
-.adv-estadisticas h2, .adv-estadisticas h3 { margin: 0; color: var(--adv-verde-profundo); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); letter-spacing: 0; }
+.adv-estadisticas__cabecera p { margin: 0 0 4px; color: var(--adv-oro); font-weight: 900; text-transform: uppercase; }
+.adv-estadisticas h2, .adv-estadisticas h3 { margin: 0; color: var(--adv-nieve); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); letter-spacing: 0; text-shadow: 2px 2px 0 #000; }
 .adv-estadisticas h2 { font-size: 32px; }
 .adv-estadisticas h3 { font-size: 22px; }
 .adv-estadisticas__cabecera > i { color: var(--adv-oro); font-size: 42px; text-shadow: 2px 2px 0 var(--opg-tinta); }
 .adv-metricas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
-.adv-metrica { min-width: 0; padding: 14px; background: var(--adv-hielo); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); }
+.adv-metrica { min-width: 0; padding: 14px; color: var(--adv-tinta); background: var(--adv-pergamino); border: 2px solid #000; border-radius: var(--opg-radio-sm); }
 .adv-metrica strong { display: block; color: var(--adv-rojo); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 30px; line-height: 1; letter-spacing: 0; }
 .adv-metrica span { display: block; margin-top: 6px; font-size: 12px; font-weight: 800; }
 .adv-estadisticas__rejilla { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr); gap: 16px; }
-.adv-panel { min-width: 0; padding: 16px; background: #fff; border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); }
+.adv-panel { min-width: 0; padding: 16px; color: var(--adv-tinta); background: var(--adv-nieve); border: 2px solid #000; border-radius: var(--opg-radio-sm); }
+.adv-panel h3 { color: var(--adv-verde-profundo); text-shadow: none; }
 .adv-personal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .adv-personal div { padding: 9px; background: var(--adv-hielo); border-left: 4px solid var(--adv-verde); }
 .adv-personal span { display: block; color: #536369; font-size: 11px; font-weight: 800; text-transform: uppercase; }
@@ -107,7 +104,7 @@
 .adv-actividad__pista { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: var(--adv-hielo); border-radius: 2px; }
 .adv-actividad__pista i { position: absolute; right: 0; bottom: 0; left: 0; min-height: 2px; background: var(--adv-verde); transition: height .25s ease; }
 .adv-ranking { margin: 14px 0 0; padding: 0; list-style: none; }
-.adv-ranking li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 28px 42px; gap: 7px; align-items: center; padding: 8px 0; border-bottom: 1px solid #cadadd; }
+.adv-ranking li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 28px 42px; gap: 7px; align-items: center; padding: 8px 0; border-bottom: 1px solid #d9c68f; }
 .adv-ranking li:last-child { border-bottom: 0; }
 .adv-ranking__puesto { color: var(--adv-rojo); font-weight: 900; }
 .adv-ranking__nombre { overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
@@ -124,12 +121,8 @@
 @keyframes adv-estallar { to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(180deg) scale(.3); } }
 .adv-is-paused .adv-copo, .adv-is-paused .adv-destello, .adv-is-paused .adv-abrir, .adv-is-paused .adv-dia--revelada, .adv-is-paused .adv-dia--abriendo .adv-abrir { animation-play-state: paused; }
 @media (max-width: 760px) {
-  .adv-hero { min-height: 250px; }
-  .adv-hero::after { background: rgba(14,47,40,.72); }
-  .adv-hero__contenido { width: 100%; padding: 28px 22px; }
   .adv-resumen { grid-template-columns: 1fr; }
   .adv-progreso { min-width: 0; }
-  .adv-calendario-marco { margin: 14px; }
   .adv-tablero { min-width: 760px; }
   .adv-puerta__numero { font-size: 27px; }
   .adv-leyenda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
@@ -141,11 +134,8 @@
   .adv-actividad__grafico { width: 620px; }
 }
 @media (max-width: 420px) {
-  .adv-hero h1 { font-size: 34px; }
-  .adv-hero__bajada { font-size: 14px; }
   .adv-resumen { padding: 16px; }
   .adv-resumen__estado strong { font-size: 17px; }
-  .adv-calendario-marco { margin: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .adv-copo { display: none; }
@@ -160,23 +150,21 @@
 <div class="indice">
   <div class="mainBackground">
     <div class="secondBackground">
-      <div class="thirdBackground" style="width:100%;max-width:1030px;">
-        <main class="adviento2026 adv-evento--{$adviento_estado_clase}" id="adviento2026">
-          <div class="adv-nieve adv-nieve--marco" data-adv-nieve data-cantidad="10" aria-hidden="true"></div>
-          <header class="adv-hero">
-            <img class="adv-hero__imagen" src="/images/op/adviento2026/banner.webp?v=20261130" alt="Cubierta pirata decorada para una noche de Adviento">
-            <div class="adv-nieve" data-adv-nieve data-cantidad="16" aria-hidden="true"></div>
-            <div class="adv-hero__contenido">
-              <p class="adv-hero__ceja">Una sorpresa cada noche de diciembre</p>
-              <h1>Adviento 2026</h1>
-              <p class="adv-hero__bajada">Abre la casilla del dia en curso. No necesitas haber abierto las anteriores para recibir el regalo de hoy.</p>
-              <span class="adv-hero__fecha"><i class="fa fa-clock-o" aria-hidden="true"></i> Madrid: {$adviento_fecha}</span>
+      <main class="thirdBackground adviento2026 adv-evento--{$adviento_estado_clase}" id="adviento2026" style="width:100%;max-width:1480px;">
+          <section class="adv-calendario-marco" aria-labelledby="adv-calendario-titulo">
+            <h1 class="adv-calendario__titulo" id="adv-calendario-titulo">Calendario de Adviento de diciembre de 2026</h1>
+            <div class="adv-tablero-scroll" tabindex="0" aria-label="Tablero de Adviento. Desplaza horizontalmente para consultar todas las casillas en pantallas pequenas.">
+              <div class="adv-tablero">
+                <img class="adv-tablero__fondo" src="/images/op/adviento2026/calendario-fondo.png?v=20261202" alt="Calendario de Adviento 2026 de One Piece Gaiden">
+                <div class="adv-nieve" data-adv-nieve data-cantidad="18" aria-hidden="true"></div>
+                <ol class="adv-calendario">{$adviento_dias}</ol>
+              </div>
             </div>
-          </header>
+          </section>
           <section class="adv-resumen" aria-label="Estado del calendario">
             <div class="adv-resumen__estado">
               <i class="fa fa-snowflake-o" aria-hidden="true"></i>
-              <div><strong>{$adviento_estado}</strong><span>El dia cambia a las 06:00, hora de Madrid.</span></div>
+              <div><strong>{$adviento_estado}</strong><span>El dia cambia a las 06:00, hora de Madrid.</span><span class="adv-resumen__fecha">Madrid: {$adviento_fecha}</span></div>
             </div>
             <div class="adv-progreso" id="adv-progreso" data-valor="{$adviento_progreso}" aria-label="{$adviento_progreso} de 31 casillas abiertas">
               <div class="adv-progreso__texto"><span>Tu calendario</span><span id="adv-progreso-texto">{$adviento_progreso} de 31</span></div>
@@ -184,21 +172,12 @@
             </div>
           </section>
           <div id="adv-mensajes" aria-live="polite">{$adviento_mensaje}</div>
-          <section class="adv-calendario-marco" aria-labelledby="adv-calendario-titulo">
-            <h2 class="adv-calendario__titulo" id="adv-calendario-titulo">Calendario de diciembre de 2026</h2>
-            <div class="adv-tablero-scroll" tabindex="0" aria-label="Tablero de Adviento. Desplaza horizontalmente para consultar todas las casillas en pantallas pequenas.">
-              <div class="adv-tablero">
-                <img class="adv-tablero__fondo" src="/images/op/adviento2026/calendario-fondo.png?v=20261202" alt="" aria-hidden="true">
-                <ol class="adv-calendario">{$adviento_dias}</ol>
-              </div>
-            </div>
-            <div class="adv-leyenda" aria-label="Leyenda de estados">
-              <span><i class="fa fa-gift" aria-hidden="true"></i> Abierta</span>
-              <span><i class="fa fa-star" aria-hidden="true"></i> Disponible hoy</span>
-              <span><i class="fa fa-calendar-times-o" aria-hidden="true"></i> Pasada sin abrir</span>
-              <span><i class="fa fa-lock" aria-hidden="true"></i> Futura</span>
-            </div>
-          </section>
+          <div class="adv-leyenda" aria-label="Leyenda de estados">
+            <span><i class="fa fa-gift" aria-hidden="true"></i> Abierta</span>
+            <span><i class="fa fa-star" aria-hidden="true"></i> Disponible hoy</span>
+            <span><i class="fa fa-calendar-times-o" aria-hidden="true"></i> Pasada sin abrir</span>
+            <span><i class="fa fa-lock" aria-hidden="true"></i> Futura</span>
+          </div>
           <p class="adv-ayuda">Cada casilla es independiente. Los regalos pasados no se recuperan y las puertas futuras permanecen cerradas hasta su fecha.</p>
           <section class="adv-estadisticas" aria-labelledby="adv-estadisticas-titulo">
             <div class="adv-estadisticas__cabecera">
@@ -242,8 +221,7 @@
               <button type="button" class="btn-op btn-op--primario" id="adv-modal-cerrar">Guardar en el camarote</button>
             </div>
           </div>
-        </main>
-      </div>
+      </main>
     </div>
   </div>
 </div>
