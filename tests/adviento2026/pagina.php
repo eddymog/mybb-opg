@@ -82,6 +82,13 @@ ap_prueba('fallo de video no bloquea la recompensa', strpos($javascript, "addEve
     && strpos($plantilla, 'id="adv-video-reproductor"') !== false);
 ap_prueba('video de apertura mantiene un tamano contenido', strpos($plantilla, 'width: min(620px, 90vw)') !== false
     && strpos($plantilla, 'max-height: 70vh') !== false);
+ap_prueba('lenguaje de Adviento sin referencias de travesia', stripos($pagina, 'travesia') === false
+    && stripos($pagina, 'tripulacion') === false
+    && stripos($plantilla, 'travesia') === false
+    && stripos($plantilla, 'tripulacion') === false
+    && stripos($plantilla, 'tripulantes') === false
+    && stripos($plantilla, 'camarote') === false
+    && strpos($plantilla, 'Personajes mas constantes') !== false);
 ap_prueba('movimiento reducido completo', strpos($plantilla, '@media (prefers-reduced-motion: reduce)') !== false
     && strpos($javascript, 'prefers-reduced-motion: reduce') !== false
     && strpos($plantilla, '.adv-abrir::after') !== false);

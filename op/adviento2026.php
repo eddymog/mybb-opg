@@ -168,8 +168,8 @@ for ($dia = 1; $dia <= 31; $dia++) {
 }
 
 $estadosEvento = array(
-    'pendiente' => 'La travesia comienza el 1 de diciembre',
-    'activo' => 'La casilla de hoy esta lista',
+    'pendiente' => 'El Adviento comienza el 1 de diciembre',
+    'activo' => 'El regalo de hoy te esta esperando',
     'terminado' => 'El calendario ha terminado',
 );
 $adviento_estado = opg_adviento2026_escape($estadosEvento[$contexto['estado_evento']]);
@@ -215,7 +215,7 @@ foreach ($adviento_estadisticas['clasificacion'] as $filaClasificacion) {
         . (int)$filaClasificacion['mejor_racha'] . '</span></li>';
 }
 if ($adviento_clasificacion === '') {
-    $adviento_clasificacion = '<li class="adv-ranking__vacio">La tripulacion todavia no ha abierto regalos.</li>';
+    $adviento_clasificacion = '<li class="adv-ranking__vacio">Todavia no hay personajes que hayan abierto regalos.</li>';
 }
 
 eval('$pagina = "' . $templates->get('op_adviento2026') . '";');
