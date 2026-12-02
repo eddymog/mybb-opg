@@ -139,7 +139,7 @@ for ($dia = 1; $dia <= 31; $dia++) {
     $posicionY = number_format(($posicionesFilas[$fila] / 1520) * 100, 3, '.', '');
     $interior = '<span class="adv-puerta__numero" aria-hidden="true">' . $dia . '</span>'
         . '<span class="adv-puerta__icono fa ' . $etiqueta['icono'] . '" aria-hidden="true"></span>';
-    if ($estado !== 'abierta') {
+    if ($estado !== 'abierta' && $estado !== 'futura') {
         $interior .= '<span class="adv-puerta__estado">'
             . opg_adviento2026_escape($etiqueta['texto']) . '</span>';
     }

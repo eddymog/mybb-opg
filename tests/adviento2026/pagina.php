@@ -60,8 +60,11 @@ ap_prueba('calendario semantico sobre tablero proporcional', strpos($plantilla, 
 ap_prueba('puertas con estado y nombre accesible', strpos($pagina, '$rotulo = \'Casilla \'') !== false
     && strpos($pagina, 'aria-label="') !== false
     && strpos($pagina, 'adv-puerta__estado') !== false && strpos($pagina, 'data-estado=') !== false);
-ap_prueba('casilla abierta no muestra etiqueta redundante', strpos($pagina, "if (\$estado !== 'abierta')") !== false
+ap_prueba('casilla abierta no muestra etiqueta redundante', strpos($pagina, "\$estado !== 'abierta'") !== false
     && strpos($javascript, '<span class="adv-puerta__estado">Abierta</span>') === false);
+ap_prueba('casilla futura comunica bloqueo sin texto visible', strpos($pagina, "\$estado !== 'futura'") !== false
+    && strpos($plantilla, '.adv-dia--futura .adv-puerta::after') !== false
+    && strpos($plantilla, 'grayscale(.38) saturate(.58) brightness(.72)') !== false);
 ap_prueba('accion real evita doble envio', strpos($pagina, 'class="btn-op btn-op--primario adv-abrir"') !== false
     && strpos($javascript, 'button.disabled = true') !== false
     && strpos($javascript, "form.dataset.submitting = 'true'") !== false);

@@ -53,11 +53,14 @@
 .adv-form, .adv-puerta, .adv-abrir { width: 100%; height: 100%; margin: 0; }
 .adv-puerta, .adv-abrir { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 4px; overflow: visible; color: #3a1c0d; background: transparent url('/images/op/adviento2026/regalo-cerrado.png?v=20261202') center / 100% 100% no-repeat; border: 0; border-radius: 8px; box-shadow: none; transition: transform var(--opg-rapido, .2s) ease, filter var(--opg-rapido, .2s) ease; }
 .adv-puerta__numero { position: relative; z-index: 2; margin-top: -2%; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: clamp(18px, 1.2vw, 34px); line-height: 1; letter-spacing: 0; text-shadow: 1px 1px 0 #fff2c5; transition: transform .22s ease, text-shadow .22s ease; }
-.adv-puerta__icono { position: absolute; right: 7%; bottom: 8%; display: grid; width: 22px; height: 22px; place-items: center; color: #fff; background: #42131a; border: 2px solid #f7c940; border-radius: 50%; font-size: 10px; }
+.adv-puerta__icono { position: absolute; z-index: 2; right: 7%; bottom: 8%; display: grid; width: 22px; height: 22px; place-items: center; color: #fff; background: #42131a; border: 2px solid #f7c940; border-radius: 50%; font-size: 10px; }
 .adv-puerta__estado { position: absolute; right: 8%; bottom: 7%; left: 8%; overflow: hidden; color: #fff; font-size: 9px; font-weight: 900; line-height: 1.35; text-align: center; text-overflow: ellipsis; text-shadow: 1px 1px 0 #501018; white-space: nowrap; }
 .adv-puerta__icono + .adv-puerta__estado { padding-right: 24px; }
 .adv-puerta__premio { display: none; }
-.adv-dia--futura .adv-puerta { filter: saturate(.88) brightness(.9); }
+.adv-dia--futura .adv-puerta { overflow: hidden; filter: grayscale(.38) saturate(.58) brightness(.72); }
+.adv-dia--futura .adv-puerta::after { position: absolute; z-index: 1; inset: 0; content: ""; background: rgba(9,27,31,.2); pointer-events: none; }
+.adv-dia--futura .adv-puerta__numero { color: #2c2119; text-shadow: 1px 1px 0 rgba(255,242,197,.7); }
+.adv-dia--futura .adv-puerta__icono { right: 6%; bottom: 7%; width: 28px; height: 28px; color: #fff; background: #123b38; border-color: #f2c14e; box-shadow: 0 2px 0 rgba(0,0,0,.55); font-size: 13px; }
 .adv-dia--perdida .adv-puerta { filter: grayscale(.72) brightness(.72); }
 .adv-abrir { isolation: isolate; overflow: hidden; color: #3a1c0d; cursor: pointer; filter: drop-shadow(0 0 6px rgba(255,228,120,.72)); animation: adv-regalo-disponible 1.8s ease-in-out infinite alternate; }
 .adv-abrir::after { position: absolute; z-index: 1; top: -35%; bottom: -35%; left: -45%; width: 24%; content: ""; background: linear-gradient(90deg, transparent, rgba(255,255,255,.58), transparent); opacity: 0; pointer-events: none; transform: translateX(-150%) rotate(12deg); }
