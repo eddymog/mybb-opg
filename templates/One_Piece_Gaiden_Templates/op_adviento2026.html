@@ -32,15 +32,15 @@
 .adv-nieve { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
 .adv-copo { position: absolute; top: -20px; color: var(--adv-nieve); opacity: .8; animation: adv-nevar var(--duracion, 9s) linear infinite; animation-delay: var(--retraso, 0s); transform: translate3d(0,0,0); }
 @keyframes adv-nevar { to { transform: translate3d(var(--deriva, 24px), 900px, 0) rotate(180deg); } }
-.adv-resumen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .48fr); gap: var(--opg-espacio-5); align-items: center; padding: clamp(18px, 3vw, 30px); color: var(--adv-nieve); background: var(--adv-verde-profundo); border-top: 3px solid var(--opg-tinta); border-bottom: 3px solid var(--opg-tinta); }
+.adv-resumen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, .48fr); gap: var(--opg-espacio-5); align-items: center; padding: clamp(16px, 2.4vw, 24px); color: var(--adv-nieve); background: var(--adv-verde-profundo); border-top: 2px solid var(--opg-tinta); border-bottom: 1px solid rgba(255,255,255,.14); }
 .adv-resumen__estado { display: flex; align-items: center; gap: var(--opg-espacio-3); min-width: 0; }
-.adv-resumen__estado .fa { display: grid; width: 42px; height: 42px; place-items: center; flex: 0 0 auto; color: var(--adv-tinta); background: var(--adv-oro); border: 2px solid var(--opg-tinta); border-radius: 50%; }
-.adv-resumen__estado strong { display: block; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 20px; letter-spacing: 0; }
+.adv-resumen__estado .fa { display: grid; width: 36px; height: 36px; place-items: center; flex: 0 0 auto; color: var(--adv-tinta); background: var(--adv-oro); border-radius: 50%; }
+.adv-resumen__estado strong { display: block; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 18px; letter-spacing: 0; }
 .adv-resumen__estado span { display: block; color: var(--adv-hielo); }
 .adv-resumen__fecha { margin-top: 3px; color: var(--adv-oro) !important; font-size: 12px; font-weight: 800; }
 .adv-progreso { min-width: min(300px, 34vw); }
 .adv-progreso__texto { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-weight: 800; }
-.adv-progreso__pista { height: 14px; overflow: hidden; background: var(--adv-tinta); border: 2px solid #000; border-radius: 999px; }
+.adv-progreso__pista { height: 9px; overflow: hidden; background: rgba(0,0,0,.42); border-radius: 999px; }
 .adv-progreso__barra { display: block; width: {$adviento_progreso_porcentaje}%; height: 100%; background: linear-gradient(90deg, var(--adv-naranja), var(--adv-oro)); }
 .adv-mensaje { margin: var(--opg-espacio-4) var(--opg-espacio-5) 0; padding: 12px 14px; color: var(--adv-tinta); background: var(--adv-hielo); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); font-weight: 700; }
 .adv-mensaje--error { background: #ffe1e4; border-color: var(--opg-rojo-error); }
@@ -75,41 +75,43 @@
 @keyframes adv-pulso { to { filter: brightness(1.2); } }
 .adv-dia--revelada { animation: adv-abrir-puerta .72s ease both; }
 @keyframes adv-abrir-puerta { 0% { transform: perspective(500px) rotateY(0); } 55% { transform: perspective(500px) rotateY(-15deg) scale(1.05); filter: brightness(1.35); } 100% { transform: none; } }
-.adv-leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--opg-espacio-3); padding: 12px; color: var(--adv-nieve); background: var(--adv-noche); border-top: 3px solid var(--opg-tinta); }
-.adv-leyenda span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; }
+.adv-leyenda { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; padding: 16px 20px 8px; color: var(--adv-hielo); background: var(--adv-noche); }
+.adv-leyenda span { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; }
 .adv-leyenda .fa { color: var(--adv-oro); }
-.adv-ayuda { margin: 0 var(--opg-espacio-5) var(--opg-espacio-5); color: var(--adv-nieve); text-align: center; line-height: 1.5; }
-.adv-estadisticas { margin: 0 var(--opg-espacio-5) var(--opg-espacio-5); padding: var(--opg-espacio-5); color: var(--adv-nieve); background: var(--adv-verde-profundo); border: 2px solid #000; border-radius: var(--opg-radio-md); box-shadow: var(--opg-sombra-offset); }
-.adv-estadisticas__cabecera { display: flex; justify-content: space-between; gap: 20px; align-items: end; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 3px solid var(--adv-rojo); }
+.adv-ayuda { margin: 0 20px; padding: 0 0 18px; color: rgba(255,255,255,.68); border-bottom: 1px solid rgba(255,255,255,.12); font-size: 12px; text-align: center; line-height: 1.5; }
+.adv-estadisticas { margin: 0; padding: clamp(22px, 3vw, 34px); color: var(--adv-nieve); background: var(--adv-noche); }
+.adv-estadisticas__cabecera { display: flex; justify-content: space-between; gap: 20px; align-items: end; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.16); }
 .adv-estadisticas__cabecera p { margin: 0 0 4px; color: var(--adv-oro); font-weight: 900; text-transform: uppercase; }
 .adv-estadisticas h2, .adv-estadisticas h3 { margin: 0; color: var(--adv-nieve); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); letter-spacing: 0; text-shadow: 2px 2px 0 #000; }
-.adv-estadisticas h2 { font-size: 32px; }
-.adv-estadisticas h3 { font-size: 22px; }
-.adv-estadisticas__cabecera > i { color: var(--adv-oro); font-size: 42px; text-shadow: 2px 2px 0 var(--opg-tinta); }
-.adv-metricas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
-.adv-metrica { min-width: 0; padding: 14px; color: var(--adv-tinta); background: var(--adv-pergamino); border: 2px solid #000; border-radius: var(--opg-radio-sm); }
-.adv-metrica strong { display: block; color: var(--adv-rojo); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 30px; line-height: 1; letter-spacing: 0; }
-.adv-metrica span { display: block; margin-top: 6px; font-size: 12px; font-weight: 800; }
-.adv-estadisticas__rejilla { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr); gap: 16px; }
-.adv-panel { min-width: 0; padding: 16px; color: var(--adv-tinta); background: var(--adv-nieve); border: 2px solid #000; border-radius: var(--opg-radio-sm); }
-.adv-panel h3 { color: var(--adv-verde-profundo); text-shadow: none; }
-.adv-personal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-.adv-personal div { padding: 9px; background: var(--adv-hielo); border-left: 4px solid var(--adv-verde); }
-.adv-personal span { display: block; color: #536369; font-size: 11px; font-weight: 800; text-transform: uppercase; }
-.adv-personal strong { display: block; margin-top: 3px; font-size: 17px; }
+.adv-estadisticas h2 { font-size: 26px; }
+.adv-estadisticas h3 { font-size: 17px; }
+.adv-metricas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 20px; border-bottom: 1px solid rgba(255,255,255,.14); }
+.adv-metrica { position: relative; min-width: 0; padding: 4px 18px 18px; border-left: 1px solid rgba(255,255,255,.14); }
+.adv-metrica:first-child { padding-left: 0; border-left: 0; }
+.adv-metrica .fa { position: absolute; top: 6px; right: 18px; color: rgba(246,200,79,.48); font-size: 18px; }
+.adv-metrica strong { display: block; color: var(--adv-oro); font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 28px; line-height: 1; letter-spacing: 0; }
+.adv-metrica span { display: block; margin-top: 5px; color: rgba(255,255,255,.68); font-size: 11px; font-weight: 800; }
+.adv-estadisticas__rejilla { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(260px, .85fr); gap: 12px; }
+.adv-panel { min-width: 0; padding: 16px; color: var(--adv-nieve); background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.16); border-radius: var(--opg-radio-sm); }
+.adv-panel h3 { color: var(--adv-nieve); text-shadow: none; }
+.adv-personal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; }
+.adv-personal div { min-width: 0; padding: 8px 12px; border-top: 1px solid rgba(255,255,255,.12); border-left: 1px solid rgba(255,255,255,.12); }
+.adv-personal div:nth-child(3n + 1) { border-left: 0; }
+.adv-personal span { display: block; overflow: hidden; color: rgba(255,255,255,.54); font-size: 9px; font-weight: 800; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.adv-personal strong { display: block; margin-top: 3px; overflow-wrap: anywhere; color: var(--adv-nieve); font-size: 15px; }
 .adv-actividad { grid-column: 1 / -1; }
-.adv-actividad__grafico { display: grid; grid-template-columns: repeat(31, minmax(7px, 1fr)); gap: 3px; height: 150px; margin: 16px 0 0; padding: 0; list-style: none; }
-.adv-actividad__dia { display: grid; grid-template-rows: 16px minmax(70px, 1fr) 16px; min-width: 0; align-items: end; text-align: center; }
-.adv-actividad__valor, .adv-actividad__numero { overflow: hidden; font-size: 9px; font-weight: 800; }
-.adv-actividad__pista { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: var(--adv-hielo); border-radius: 2px; }
-.adv-actividad__pista i { position: absolute; right: 0; bottom: 0; left: 0; min-height: 2px; background: var(--adv-verde); transition: height .25s ease; }
+.adv-actividad__grafico { display: grid; grid-template-columns: repeat(31, minmax(12px, 1fr)); gap: 4px; height: 66px; margin: 12px 0 0; padding: 0; list-style: none; }
+.adv-actividad__dia { display: grid; grid-template-rows: 12px 34px 12px; min-width: 0; align-items: end; text-align: center; }
+.adv-actividad__valor, .adv-actividad__numero { overflow: hidden; color: rgba(255,255,255,.55); font-size: 8px; font-weight: 800; }
+.adv-actividad__pista { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; background: rgba(255,255,255,.08); border-radius: 2px; }
+.adv-actividad__pista i { position: absolute; right: 0; bottom: 0; left: 0; min-height: 2px; background: var(--adv-oro); transition: height .25s ease; }
 .adv-ranking { margin: 14px 0 0; padding: 0; list-style: none; }
-.adv-ranking li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 28px 42px; gap: 7px; align-items: center; padding: 8px 0; border-bottom: 1px solid #d9c68f; }
+.adv-ranking li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 28px 42px; gap: 7px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.12); }
 .adv-ranking li:last-child { border-bottom: 0; }
 .adv-ranking__puesto { color: var(--adv-rojo); font-weight: 900; }
 .adv-ranking__nombre { overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
-.adv-ranking__racha { color: #7b5a12; font-size: 12px; }
-.adv-ranking .adv-ranking__vacio { display: block; color: #536369; font-style: italic; }
+.adv-ranking__racha { color: var(--adv-oro); font-size: 12px; }
+.adv-ranking .adv-ranking__vacio { display: block; padding: 14px 0; color: rgba(255,255,255,.56); font-size: 12px; font-style: italic; }
 .adv-modal[hidden] { display: none; }
 .adv-modal { position: fixed; inset: 0; z-index: 99999; display: grid; place-items: center; padding: 20px; background: rgba(24,19,31,.82); }
 .adv-modal__panel { position: relative; width: min(520px, 100%); padding: clamp(24px, 6vw, 46px); overflow: hidden; color: var(--adv-tinta); background: var(--adv-nieve); border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); box-shadow: 8px 8px 0 var(--opg-tinta); text-align: center; }
@@ -127,11 +129,11 @@
   .adv-puerta__numero { font-size: 27px; }
   .adv-leyenda { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
   .adv-ayuda { margin: 0 16px 18px; }
-  .adv-estadisticas { margin: 0 14px 18px; padding: 14px; }
+  .adv-estadisticas { padding: 18px 14px; }
   .adv-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .adv-estadisticas__rejilla { grid-template-columns: 1fr; }
   .adv-actividad { grid-column: auto; overflow-x: auto; }
-  .adv-actividad__grafico { width: 620px; }
+  .adv-actividad__grafico { width: 560px; }
 }
 @media (max-width: 420px) {
   .adv-resumen { padding: 16px; }
@@ -163,7 +165,7 @@
           </section>
           <section class="adv-resumen" aria-label="Estado del calendario">
             <div class="adv-resumen__estado">
-              <i class="fa fa-snowflake-o" aria-hidden="true"></i>
+              <i class="fa fa-gift" aria-hidden="true"></i>
               <div><strong>{$adviento_estado}</strong><span>El dia cambia a las 06:00, hora de Madrid.</span><span class="adv-resumen__fecha">Madrid: {$adviento_fecha}</span></div>
             </div>
             <div class="adv-progreso" id="adv-progreso" data-valor="{$adviento_progreso}" aria-label="{$adviento_progreso} de 31 casillas abiertas">
@@ -182,13 +184,12 @@
           <section class="adv-estadisticas" aria-labelledby="adv-estadisticas-titulo">
             <div class="adv-estadisticas__cabecera">
               <div><p>La travesia de la tripulacion</p><h2 id="adv-estadisticas-titulo">Estadisticas de Adviento</h2></div>
-              <i class="fa fa-compass" aria-hidden="true"></i>
             </div>
             <div class="adv-metricas" aria-label="Resumen comunitario">
-              <div class="adv-metrica"><strong id="adv-stat-regalos">{$adviento_total_regalos}</strong><span>Regalos entregados</span></div>
-              <div class="adv-metrica"><strong id="adv-stat-participantes">{$adviento_participantes}</strong><span>Tripulantes</span></div>
-              <div class="adv-metrica"><strong id="adv-stat-hoy">{$adviento_aperturas_hoy}</strong><span>Aperturas de hoy</span></div>
-              <div class="adv-metrica"><strong id="adv-stat-perfectos">{$adviento_perfectos}</strong><span>Calendarios perfectos</span></div>
+              <div class="adv-metrica"><i class="fa fa-gift" aria-hidden="true"></i><strong id="adv-stat-regalos">{$adviento_total_regalos}</strong><span>Regalos entregados</span></div>
+              <div class="adv-metrica"><i class="fa fa-users" aria-hidden="true"></i><strong id="adv-stat-participantes">{$adviento_participantes}</strong><span>Participantes</span></div>
+              <div class="adv-metrica"><i class="fa fa-calendar-check-o" aria-hidden="true"></i><strong id="adv-stat-hoy">{$adviento_aperturas_hoy}</strong><span>Aperturas de hoy</span></div>
+              <div class="adv-metrica"><i class="fa fa-star" aria-hidden="true"></i><strong id="adv-stat-perfectos">{$adviento_perfectos}</strong><span>Calendarios perfectos</span></div>
             </div>
             <div class="adv-estadisticas__rejilla">
               <article class="adv-panel" aria-labelledby="adv-personal-titulo">
