@@ -4,7 +4,8 @@ $pagina = file_get_contents($raiz . '/op/adviento2026.php');
 $plantilla = file_get_contents($raiz . '/templates/One_Piece_Gaiden_Templates/op_adviento2026.html');
 $javascript = file_get_contents($raiz . '/jscripts/adviento2026.js');
 $banner = $raiz . '/images/op/adviento2026/banner.webp';
-$pergamino = $raiz . '/images/op/adviento2026/pergamino-navideno.webp';
+$tablero = $raiz . '/images/op/adviento2026/calendario-fondo.png';
+$regalo = $raiz . '/images/op/adviento2026/regalo-cerrado.png';
 
 $fallos = 0;
 $pruebas = 0;
@@ -51,10 +52,9 @@ ap_prueba('plantilla MyBB completa', strpos($plantilla, '{$headerinclude}') !== 
     && strpos($plantilla, '{$header}') !== false && strpos($plantilla, '{$footer}') !== false);
 ap_prueba('marco habitual de op', strpos($plantilla, 'mainBackground') !== false
     && strpos($plantilla, 'secondBackground') !== false && strpos($plantilla, 'thirdBackground') !== false);
-ap_prueba('calendario semantico y semana completa', strpos($plantilla, '<ol class="adv-semana"') !== false
-    && strpos($plantilla, '<ol class="adv-calendario"') !== false
-    && strpos($plantilla, '<abbr title="Lunes">L</abbr>') !== false
-    && strpos($pagina, 'adv-dia-vacio') !== false);
+ap_prueba('calendario semantico sobre tablero proporcional', strpos($plantilla, '<ol class="adv-calendario"') !== false
+    && strpos($plantilla, 'aspect-ratio: 2027 / 1520') !== false
+    && strpos($pagina, '--adv-x:') !== false && strpos($pagina, '--adv-y:') !== false);
 ap_prueba('puertas con estado y nombre accesible', strpos($pagina, '$rotulo = \'Casilla \'') !== false
     && strpos($pagina, 'aria-label="') !== false
     && strpos($pagina, 'adv-puerta__estado') !== false && strpos($pagina, 'data-estado=') !== false);
@@ -76,12 +76,14 @@ ap_prueba('efectos limitados y pausables', strpos($javascript, 'visibilitychange
 ap_prueba('asset local versionado y liviano', is_file($banner) && filesize($banner) < 250 * 1024
     && strpos($plantilla, '/images/op/adviento2026/banner.webp?v=20261130') !== false
     && strpos($plantilla, 'i.imgur.com') === false);
-ap_prueba('responsive sin ancho fijo del calendario', strpos($plantilla, 'grid-template-columns: repeat(7, minmax(0, 1fr))') !== false
-    && strpos($plantilla, 'grid-template-columns: repeat(4, minmax(0, 1fr))') !== false
+ap_prueba('tablero responsive conserva alineacion y permite desplazamiento',
+    strpos($plantilla, '.adv-tablero-scroll') !== false
+    && strpos($plantilla, 'overflow-x: auto') !== false
+    && strpos($plantilla, 'min-width: 760px') !== false
     && strpos($plantilla, 'max-width: 1030px') !== false);
-ap_prueba('tablero ilustrado local sin texto incrustado', is_file($pergamino)
-    && filesize($pergamino) < 300 * 1024
-    && strpos($plantilla, '/images/op/adviento2026/pergamino-navideno.webp?v=20261201') !== false);
+ap_prueba('usa exactamente los dos recursos proporcionados', is_file($tablero) && is_file($regalo)
+    && strpos($plantilla, '/images/op/adviento2026/calendario-fondo.png?v=20261202') !== false
+    && strpos($plantilla, '/images/op/adviento2026/regalo-cerrado.png?v=20261202') !== false);
 ap_prueba('javascript solo revela la respuesta', strpos($javascript, 'payload.data.nombre') !== false
     && strpos($javascript, 'CFD002') === false && strpos($javascript, 'Cofre Dial') === false);
 ap_prueba('muestra resumen personal actividad y ranking',

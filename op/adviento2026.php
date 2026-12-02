@@ -126,15 +126,20 @@ $etiquetasEstado = array(
     'perdida' => array('texto' => 'Pasada sin abrir', 'icono' => 'fa-calendar-times-o'),
     'futura' => array('texto' => 'Bloqueada', 'icono' => 'fa-lock'),
 );
-$adviento_dias = '<li class="adv-dia-vacio" aria-hidden="true"></li>';
+$adviento_dias = '';
 for ($dia = 1; $dia <= 31; $dia++) {
     $estado = opg_adviento2026_estado_puerta($dia, $contexto, $entregas);
     $etiqueta = $etiquetasEstado[$estado];
     $rotulo = 'Casilla ' . $dia . ': ' . $etiqueta['texto'];
+    $fila = $dia <= 28 ? intdiv($dia - 1, 7) : 4;
+    $columna = $dia <= 28 ? ($dia - 1) % 7 : $dia - 27;
+    $posicionX = number_format(3.55 + ($columna * 13.29), 2, '.', '');
+    $posicionY = number_format(33.49 + ($fila * 11.12), 2, '.', '');
     $interior = '<span class="adv-puerta__numero" aria-hidden="true">' . $dia . '</span>'
         . '<span class="adv-puerta__icono fa ' . $etiqueta['icono'] . '" aria-hidden="true"></span>'
         . '<span class="adv-puerta__estado">' . opg_adviento2026_escape($etiqueta['texto']) . '</span>';
     if ($estado === 'abierta') {
+        $rotulo .= ': ' . $entregas[$dia]['nombre'];
         $interior .= '<span class="adv-puerta__premio">'
             . opg_adviento2026_escape($entregas[$dia]['nombre']) . '</span>';
         $contenido = '<div class="adv-puerta" aria-label="' . opg_adviento2026_escape($rotulo) . '">'
@@ -150,7 +155,8 @@ for ($dia = 1; $dia <= 31; $dia++) {
             . $interior . '</div>';
     }
     $adviento_dias .= '<li class="adv-dia adv-dia--' . opg_adviento2026_escape($estado)
-        . '" data-dia="' . $dia . '" data-estado="' . opg_adviento2026_escape($estado) . '">'
+        . '" data-dia="' . $dia . '" data-estado="' . opg_adviento2026_escape($estado)
+        . '" style="--adv-x:' . $posicionX . '%;--adv-y:' . $posicionY . '%">'
         . $contenido . '</li>';
 }
 
