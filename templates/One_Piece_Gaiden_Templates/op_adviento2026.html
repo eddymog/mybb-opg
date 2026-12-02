@@ -37,7 +37,6 @@
 .adv-resumen__estado .fa { display: grid; width: 36px; height: 36px; place-items: center; flex: 0 0 auto; color: var(--adv-tinta); background: var(--adv-oro); border-radius: 50%; }
 .adv-resumen__estado strong { display: block; font-family: var(--opg-fuente-titular, moonGetHeavy, Arial, sans-serif); font-size: 18px; letter-spacing: 0; }
 .adv-resumen__estado span { display: block; color: var(--adv-hielo); }
-.adv-resumen__fecha { margin-top: 3px; color: var(--adv-oro) !important; font-size: 12px; font-weight: 800; }
 .adv-progreso { min-width: min(300px, 34vw); }
 .adv-progreso__texto { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-weight: 800; }
 .adv-progreso__pista { height: 9px; overflow: hidden; background: rgba(0,0,0,.42); border-radius: 999px; }
@@ -166,7 +165,7 @@
           <section class="adv-resumen" aria-label="Estado del calendario">
             <div class="adv-resumen__estado">
               <i class="fa fa-gift" aria-hidden="true"></i>
-              <div><strong>{$adviento_estado}</strong><span>El dia cambia a las 06:00, hora de Madrid.</span><span class="adv-resumen__fecha">Madrid: {$adviento_fecha}</span></div>
+              <div><strong>{$adviento_estado}</strong><span>El dia cambia a las 06:00, hora de Madrid.</span></div>
             </div>
             <div class="adv-progreso" id="adv-progreso" data-valor="{$adviento_progreso}" aria-label="{$adviento_progreso} de 31 casillas abiertas">
               <div class="adv-progreso__texto"><span>Tu calendario</span><span id="adv-progreso-texto">{$adviento_progreso} de 31</span></div>

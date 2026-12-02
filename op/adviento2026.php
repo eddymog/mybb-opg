@@ -169,8 +169,6 @@ $estadosEvento = array(
 );
 $adviento_estado = opg_adviento2026_escape($estadosEvento[$contexto['estado_evento']]);
 $adviento_estado_clase = opg_adviento2026_escape($contexto['estado_evento']);
-$adviento_fecha = opg_adviento2026_escape((new DateTimeImmutable('@' . $contexto['ahora']))
-    ->setTimezone(new DateTimeZone('Europe/Madrid'))->format('d/m/Y H:i'));
 $adviento_progreso = count($entregas);
 $adviento_progreso_porcentaje = (int)round(($adviento_progreso / 31) * 100);
 $adviento_mensaje = $mensaje_adviento !== ''
