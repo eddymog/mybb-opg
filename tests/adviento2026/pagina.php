@@ -53,7 +53,10 @@ ap_prueba('marco habitual de op', strpos($plantilla, 'mainBackground') !== false
     && strpos($plantilla, 'secondBackground') !== false && strpos($plantilla, 'thirdBackground') !== false);
 ap_prueba('calendario semantico sobre tablero proporcional', strpos($plantilla, '<ol class="adv-calendario"') !== false
     && strpos($plantilla, 'aspect-ratio: 2027 / 1520') !== false
-    && strpos($pagina, '--adv-x:') !== false && strpos($pagina, '--adv-y:') !== false);
+    && strpos($pagina, '--adv-x:') !== false && strpos($pagina, '--adv-y:') !== false
+    && strpos($pagina, '$posicionesColumnas = array(70, 342, 613, 885, 1157, 1428, 1700)') !== false
+    && strpos($pagina, '$posicionesFilas = array(510, 677, 844, 1010, 1176)') !== false
+    && strpos($plantilla, 'width: 12.68%') !== false);
 ap_prueba('puertas con estado y nombre accesible', strpos($pagina, '$rotulo = \'Casilla \'') !== false
     && strpos($pagina, 'aria-label="') !== false
     && strpos($pagina, 'adv-puerta__estado') !== false && strpos($pagina, 'data-estado=') !== false);

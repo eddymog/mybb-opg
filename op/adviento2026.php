@@ -127,14 +127,16 @@ $etiquetasEstado = array(
     'futura' => array('texto' => 'Bloqueada', 'icono' => 'fa-lock'),
 );
 $adviento_dias = '';
+$posicionesColumnas = array(70, 342, 613, 885, 1157, 1428, 1700);
+$posicionesFilas = array(510, 677, 844, 1010, 1176);
 for ($dia = 1; $dia <= 31; $dia++) {
     $estado = opg_adviento2026_estado_puerta($dia, $contexto, $entregas);
     $etiqueta = $etiquetasEstado[$estado];
     $rotulo = 'Casilla ' . $dia . ': ' . $etiqueta['texto'];
     $fila = $dia <= 28 ? intdiv($dia - 1, 7) : 4;
     $columna = $dia <= 28 ? ($dia - 1) % 7 : $dia - 27;
-    $posicionX = number_format(3.55 + ($columna * 13.29), 2, '.', '');
-    $posicionY = number_format(33.49 + ($fila * 11.12), 2, '.', '');
+    $posicionX = number_format(($posicionesColumnas[$columna] / 2027) * 100, 3, '.', '');
+    $posicionY = number_format(($posicionesFilas[$fila] / 1520) * 100, 3, '.', '');
     $interior = '<span class="adv-puerta__numero" aria-hidden="true">' . $dia . '</span>'
         . '<span class="adv-puerta__icono fa ' . $etiqueta['icono'] . '" aria-hidden="true"></span>'
         . '<span class="adv-puerta__estado">' . opg_adviento2026_escape($etiqueta['texto']) . '</span>';
