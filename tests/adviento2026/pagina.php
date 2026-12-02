@@ -80,6 +80,8 @@ ap_prueba('video aleatorio precede al premio', strpos($javascript, "'/images/op/
 ap_prueba('fallo de video no bloquea la recompensa', strpos($javascript, "addEventListener('error', terminarVideoApertura)") !== false
     && strpos($javascript, 'videoApertura.play().catch(terminarVideoApertura)') !== false
     && strpos($plantilla, 'id="adv-video-reproductor"') !== false);
+ap_prueba('video de apertura mantiene un tamano contenido', strpos($plantilla, 'width: min(620px, 90vw)') !== false
+    && strpos($plantilla, 'max-height: 70vh') !== false);
 ap_prueba('movimiento reducido completo', strpos($plantilla, '@media (prefers-reduced-motion: reduce)') !== false
     && strpos($javascript, 'prefers-reduced-motion: reduce') !== false
     && strpos($plantilla, '.adv-abrir::after') !== false);
