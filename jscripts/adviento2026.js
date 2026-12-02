@@ -123,7 +123,6 @@
         puerta.setAttribute('aria-label', 'Casilla ' + dia + ': Abierta');
         puerta.innerHTML = '<span class="adv-puerta__numero" aria-hidden="true"></span>'
             + '<span class="adv-puerta__icono fa fa-gift" aria-hidden="true"></span>'
-            + '<span class="adv-puerta__estado">Abierta</span>'
             + '<span class="adv-puerta__premio"></span>';
         puerta.querySelector('.adv-puerta__numero').textContent = dia;
         puerta.querySelector('.adv-puerta__premio').textContent = nombre;

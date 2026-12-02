@@ -138,8 +138,11 @@ for ($dia = 1; $dia <= 31; $dia++) {
     $posicionX = number_format(($posicionesColumnas[$columna] / 2027) * 100, 3, '.', '');
     $posicionY = number_format(($posicionesFilas[$fila] / 1520) * 100, 3, '.', '');
     $interior = '<span class="adv-puerta__numero" aria-hidden="true">' . $dia . '</span>'
-        . '<span class="adv-puerta__icono fa ' . $etiqueta['icono'] . '" aria-hidden="true"></span>'
-        . '<span class="adv-puerta__estado">' . opg_adviento2026_escape($etiqueta['texto']) . '</span>';
+        . '<span class="adv-puerta__icono fa ' . $etiqueta['icono'] . '" aria-hidden="true"></span>';
+    if ($estado !== 'abierta') {
+        $interior .= '<span class="adv-puerta__estado">'
+            . opg_adviento2026_escape($etiqueta['texto']) . '</span>';
+    }
     if ($estado === 'abierta') {
         $rotulo .= ': ' . $entregas[$dia]['nombre'];
         $interior .= '<span class="adv-puerta__premio">'

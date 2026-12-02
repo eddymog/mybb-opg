@@ -60,6 +60,8 @@ ap_prueba('calendario semantico sobre tablero proporcional', strpos($plantilla, 
 ap_prueba('puertas con estado y nombre accesible', strpos($pagina, '$rotulo = \'Casilla \'') !== false
     && strpos($pagina, 'aria-label="') !== false
     && strpos($pagina, 'adv-puerta__estado') !== false && strpos($pagina, 'data-estado=') !== false);
+ap_prueba('casilla abierta no muestra etiqueta redundante', strpos($pagina, "if (\$estado !== 'abierta')") !== false
+    && strpos($javascript, '<span class="adv-puerta__estado">Abierta</span>') === false);
 ap_prueba('accion real evita doble envio', strpos($pagina, 'class="btn-op btn-op--primario adv-abrir"') !== false
     && strpos($javascript, 'button.disabled = true') !== false
     && strpos($javascript, "form.dataset.submitting = 'true'") !== false);
@@ -68,7 +70,8 @@ ap_prueba('dialogo accesible y foco gestionado', strpos($plantilla, 'role="dialo
     && strpos($javascript, "event.key === 'Escape'") !== false
     && strpos($javascript, 'devolverFoco') !== false);
 ap_prueba('movimiento reducido completo', strpos($plantilla, '@media (prefers-reduced-motion: reduce)') !== false
-    && strpos($javascript, 'prefers-reduced-motion: reduce') !== false);
+    && strpos($javascript, 'prefers-reduced-motion: reduce') !== false
+    && strpos($plantilla, '.adv-abrir::after') !== false);
 ap_prueba('efectos limitados y pausables', strpos($javascript, 'visibilitychange') !== false
     && strpos($javascript, 'crearNieve') !== false && strpos($javascript, 'limpiarCelebracion') !== false
     && strpos($javascript, 'pausarCelebracion();') !== false
