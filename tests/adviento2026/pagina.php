@@ -69,6 +69,14 @@ ap_prueba('dialogo accesible y foco gestionado', strpos($plantilla, 'role="dialo
     && strpos($plantilla, 'aria-modal="true"') !== false
     && strpos($javascript, "event.key === 'Escape'") !== false
     && strpos($javascript, 'devolverFoco') !== false);
+ap_prueba('video aleatorio precede al premio', strpos($javascript, "'/images/op/adviento2026/adviento1.mp4'") !== false
+    && strpos($javascript, "'/images/op/adviento2026/adviento2.mp4'") !== false
+    && strpos($javascript, 'Math.floor(Math.random() * videosApertura.length)') !== false
+    && strpos($javascript, 'mostrarVideoApertura(nombre, puertaAbierta || celda)') !== false
+    && strpos($javascript, "addEventListener('ended', terminarVideoApertura)") !== false);
+ap_prueba('fallo de video no bloquea la recompensa', strpos($javascript, "addEventListener('error', terminarVideoApertura)") !== false
+    && strpos($javascript, 'videoApertura.play().catch(terminarVideoApertura)') !== false
+    && strpos($plantilla, 'id="adv-video-reproductor"') !== false);
 ap_prueba('movimiento reducido completo', strpos($plantilla, '@media (prefers-reduced-motion: reduce)') !== false
     && strpos($javascript, 'prefers-reduced-motion: reduce') !== false
     && strpos($plantilla, '.adv-abrir::after') !== false);

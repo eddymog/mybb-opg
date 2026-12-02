@@ -11,6 +11,9 @@
     var panelModal = modal ? modal.querySelector('[role="dialog"]') : null;
     var cerrarModal = document.getElementById('adv-modal-cerrar');
     var premioModal = document.getElementById('adv-modal-premio');
+    var videoOverlay = document.getElementById('adv-video');
+    var videoPanel = videoOverlay ? videoOverlay.querySelector('[role="dialog"]') : null;
+    var videoApertura = document.getElementById('adv-video-reproductor');
     var mensajes = document.getElementById('adv-mensajes');
     var celebracion = document.getElementById('adv-celebracion');
     var progreso = document.getElementById('adv-progreso');
@@ -18,6 +21,11 @@
     var progresoBarra = document.getElementById('adv-progreso-barra');
     var devolverFoco = null;
     var temporizadorCelebracion = null;
+    var recompensaPendiente = null;
+    var videosApertura = [
+        '/images/op/adviento2026/adviento1.mp4',
+        '/images/op/adviento2026/adviento2.mp4'
+    ];
 
     function crearNieve(contenedor, cantidad) {
         if (!contenedor || reducir) {
@@ -97,6 +105,50 @@
             devolverFoco.focus();
         }
         devolverFoco = null;
+    }
+
+    function terminarVideoApertura() {
+        if ((!videoOverlay || videoOverlay.hidden) && !recompensaPendiente) {
+            return;
+        }
+        if (videoApertura) {
+            videoApertura.pause();
+            videoApertura.removeAttribute('src');
+            videoApertura.removeAttribute('controls');
+            videoApertura.muted = false;
+            videoApertura.load();
+        }
+        if (videoOverlay) {
+            videoOverlay.hidden = true;
+        }
+        var recompensa = recompensaPendiente;
+        recompensaPendiente = null;
+        if (recompensa) {
+            abrirDialogo(recompensa.nombre, recompensa.origen);
+        } else {
+            document.body.style.overflow = '';
+        }
+    }
+
+    function mostrarVideoApertura(nombre, origen) {
+        if (!videoOverlay || !videoPanel || !videoApertura || !videosApertura.length) {
+            abrirDialogo(nombre, origen);
+            return;
+        }
+        recompensaPendiente = {nombre: nombre, origen: origen};
+        var indice = Math.floor(Math.random() * videosApertura.length);
+        videoApertura.src = videosApertura[indice];
+        videoOverlay.hidden = false;
+        document.body.style.overflow = 'hidden';
+        videoPanel.focus();
+        var intento = videoApertura.play();
+        if (intento && intento.catch) {
+            intento.catch(function () {
+                videoApertura.muted = true;
+                videoApertura.controls = true;
+                videoApertura.play().catch(terminarVideoApertura);
+            });
+        }
     }
 
     function anunciar(texto, error) {
@@ -233,7 +285,7 @@
             actualizarProgreso();
             actualizarEstadisticas(payload.data.estadisticas);
             anunciar(payload.message || 'Casilla abierta correctamente.', false);
-            abrirDialogo(nombre, puertaAbierta || celda);
+            mostrarVideoApertura(nombre, puertaAbierta || celda);
         }).catch(function (error) {
             form.dataset.submitting = 'false';
             button.disabled = false;
@@ -254,7 +306,18 @@
     if (cerrarModal) {
         cerrarModal.addEventListener('click', cerrarDialogo);
     }
+    if (videoApertura) {
+        videoApertura.addEventListener('ended', terminarVideoApertura);
+        videoApertura.addEventListener('error', terminarVideoApertura);
+    }
     document.addEventListener('keydown', function (event) {
+        if (videoOverlay && !videoOverlay.hidden) {
+            if (event.key === 'Tab') {
+                event.preventDefault();
+                videoPanel.focus();
+            }
+            return;
+        }
         if (!modal || modal.hidden) {
             return;
         }
