@@ -786,8 +786,8 @@ Hallazgos de los cuatro documentos que no forman parte de esta funcionalidad. El
 | #48 | Cerrada. Migración de índices `docs/214_historial_objetos_indices.sql` ejecutada en producción (2026-12-10, 21:02 Madrid). |
 | #49 | Cerrada. Pintado de entradas (`objetos_historial_vista.php`). |
 | #50 | Cerrada. Página pública `op/historial_objetos.php` publicada. Plantilla `op_historial_objetos` creada con un INSERT único (tid 2457, sid 2, versión 1836) porque `template_sync` no crea plantillas. Reversión: `DELETE FROM mybb_templates WHERE tid=2457` y redirigir la página. |
-| #51 | En revisión al escribir esto (enlaces desde catálogo y técnicas). |
+| #51 | Cerrada y desplegada: tarjeta arriba en el catálogo, ancla `objetos.php#ID` con resaltado y enlace desde el historial de técnicas (plantillas importadas por `template_sync`). |
 | #52 | Esta documentación: guía en `docs/112_Operacion_HistorialObjetos.md`. |
-| #53 | En revisión (zona horaria en el historial de técnicas). |
+| #53 | Cerrada y desplegada: el historial de técnicas agrupa los días con `my_date()` (zona del foro). |
 
 Pasos ya hechos en producción: migración de índices ejecutada y plantilla `op_historial_objetos` creada. La evidencia de cada criterio de 112-R sección 14 está en los comentarios de cierre de las issues cerradas.
