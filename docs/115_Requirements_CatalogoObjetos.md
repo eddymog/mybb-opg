@@ -1,6 +1,6 @@
 # Requisitos: Catálogo unificado de objetos
 
-> Estado: **borrador del PM, revisión 2** (2026-12-10). Decididas por el usuario: D-3 (A), D-5 y D-9 (dejar como está) y D-6 (A). D-1 y D-2 tienen una propuesta nueva basada en datos (sección 12.1), pendiente de confirmar. Ver la sección 12.
+> Estado: **revisión 3, decisiones tomadas por el usuario el 2026-12-10** (sección 12). D-4 aplica la recomendación del PM (48 por página) salvo que el usuario diga otra cosa; D-8 es una comprobación técnica del Developer.
 > Documentos relacionados: [112_Requirements_HistorialObjetos.md](112_Requirements_HistorialObjetos.md) (historial público de objetos, ya publicado), [112_Reglas_HistorialObjetos.md](112_Reglas_HistorialObjetos.md) (vías de obtención, sección 2.2), [314_ImplementationPlan_HistorialObjetos.md](314_ImplementationPlan_HistorialObjetos.md) (decisiones de transparencia, sección 0), [style.md](style.md), issue #34 (filtrar en el servidor).
 
 ## 1. Propósito
@@ -76,12 +76,12 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
 1. La página `/op/objetos.php` muestra todos los objetos de catálogo a cualquier visitante, con o sin sesión, incluidos los `invisible=1` (decisión del usuario).
 2. El listado se agrupa por categoría y subcategoría en el orden de hoy (categoría, subcategoría, tier, nombre), salvo que el visor elija otro orden (requisito 16).
 3. Cada objeto del listado muestra, sin necesidad de abrirlo: imagen, nombre, tier con su color de rareza, subcategoría y precio de tienda si lo tiene.
-4. Los objetos no listados (`invisible=1`) llevan una marca con icono y texto, nunca solo color (depende de D-2).
-5. Las creaciones únicas llevan una marca propia ("Creación única") (depende de D-3).
+4. Cada objeto lleva, si aplica, una **etiqueta de origen** con icono y texto (nunca solo color), calculada con sus datos y no con `invisible` (D-1 y D-2, sección 12.1): "Creación única" (id que empieza por número), "Material de fabricación" (categoría Materiales, subcategoría Partes), "Mercado negro" (su única vía es el mercado negro) y "Recompensa o evento" (sin vía conocida). Un objeto sin ninguna de estas condiciones no lleva etiqueta.
+5. Las creaciones únicas se muestran como cualquier objeto, con la etiqueta "Creación única" del requisito 4 (D-3 A). No se indica el creador en esta fase.
 6. Para el visor con sesión, cada objeto que tiene su personaje lleva la marca "Lo tienes", y una copia propia de ese objeto lleva "Tienes una copia" (misma regla que el historial de objetos, D-7 A).
 7. El staff ve en cada objeto un enlace "Editar" a `op/staff/objetos_modificar.php?objeto_id=ID`, como hoy. Nadie más lo ve.
 8. `objetos.php#ID` desplaza la página al objeto y lo resalta (comportamiento actual de la #51). Si el objeto no está en la página actual por los filtros o la paginación, la página lo localiza: sin filtros activos, abre la página que lo contiene.
-9. Los objetos excluidos hoy a mano en el código (`LLST001`, `NEKA` y los que empiezan por `CFF010`) siguen excluidos, pero la lista vive en una constante documentada, no repartida por el código (depende de D-5).
+9. Los objetos excluidos hoy a mano en el código (`LLST001`, `NEKA` y los que empiezan por `CFF010`) siguen excluidos (D-5), pero la lista vive en una constante documentada, no repartida por el código. La categoría Transportes sigue sin pintarse, como hoy (D-9).
 
 ## 6. Requisitos funcionales: buscador, filtros, orden y paginación
 
@@ -91,7 +91,7 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
     - Tier (uno o un rango).
     - Rareza (color, `imagen_id`).
     - Vía de obtención: Tienda, Fabricación, Mercado negro, Sin vía conocida.
-    - Listado: Todos, Solo listados, Solo no listados (depende de D-2).
+    - Origen: las cuatro etiquetas del requisito 4 y "Sin etiqueta".
     - Oficio que lo fabrica (Herrero, etc.).
     - "Mis objetos" (solo con sesión).
     - Comerciable (se puede intercambiar).
@@ -100,19 +100,19 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
 14. Los filtros activos se muestran como chips que se quitan uno a uno, más "Limpiar todos".
 15. Junto a cada opción de filtro se indica cuántos objetos quedarían (por ejemplo "Armas (126)"), calculado sobre la búsqueda y los demás filtros activos.
 16. Orden: por categoría (por defecto), por nombre, por tier, por precio de tienda (ascendente y descendente), por más recientes (fecha de alta).
-17. Paginación de 48 objetos por página (depende de D-4), que conserva búsqueda, filtros y orden. Con la agrupación por categoría, un grupo puede continuar en la página siguiente y lo indica.
+17. Paginación de 48 objetos por página (D-4, recomendación aplicada), que conserva búsqueda, filtros y orden. Con la agrupación por categoría, un grupo puede continuar en la página siguiente y lo indica.
 18. Estados con texto claro: catálogo vacío para los filtros ("Ningún objeto coincide con estos filtros." y botón "Limpiar filtros"), "Mis objetos" sin coincidencias, "Mis objetos" sin sesión (invita a iniciar sesión) y error de lectura.
 19. Un resumen encima del listado indica cuántos objetos hay ("Mostrando 1 a 48 de 1.198 objetos").
 
 ## 7. Requisitos funcionales: ficha del objeto
 
-20. Pulsar, tocar o activar con el teclado un objeto abre su ficha completa. Sin JavaScript, la ficha está disponible igualmente (por ejemplo, desplegada en la página o en un enlace propio) (depende de D-6).
+20. Pulsar, tocar o activar con el teclado un objeto despliega su ficha completa dentro del listado, sin cambiar de página (D-6 A). Funciona sin JavaScript (por ejemplo con `details`/`summary`) y mantiene `objetos.php#ID`.
 21. La ficha muestra todos los campos públicos con las etiquetas que entiende el jugador (las de 112-GD, ya usadas en el historial): nombre, id, categoría, subcategoría, tier, rareza, descripción, requisitos de uso, escalado, daño, efecto, bloqueo, alcance, espacios, valor en berries, si se puede intercambiar y si se puede personalizar.
 22. Los campos reservados (`fusion_tipo`, `engastes`) solo aparecen para el staff, con la marca "Solo staff".
 23. **Cómo conseguirlo.** La ficha lista cada vía de obtención que aplica, con sus datos:
     - **Tienda:** si `exclusivo=0` y `tier <= 3`. Precio en berries.
     - **Fabricación:** si `oficio` no está vacío. Oficio, nivel de oficio, coste de fabricación (`berriesCrafteo`), tiempo (en horas y minutos), puntos para desbloquear la receta (`desbloquear`). Si la receta es exclusiva (`crafteo_usuarios` no vacío), indica quién puede fabricarlo con **nombres de personaje** (coherente con D-9 B del historial); si no, "Cualquier personaje con el oficio y nivel indicados".
-    - **Mercado negro:** si `negro=1` y tier entre 1 y 5. Precio en el mercado negro (`negro_berries`; 9.999.999 se muestra "Sin precio fijado"). Público, coherente con U-2 C del historial (depende de D-7).
+    - **Mercado negro:** si `negro=1` y tier entre 1 y 5. Precio en el mercado negro (`negro_berries`; 9.999.999 se muestra "Sin precio fijado"). Público para todos, coherente con U-2 C del historial (D-7 A).
     - **Sin vía conocida:** si no aplica ninguna, el texto "No se puede conseguir por las vías habituales (recompensa, evento o creación única)."
 24. Si la fabricación necesita materiales y esos datos existen en la base de datos, se listan; si no existen como datos, la ficha no los inventa (depende de D-8).
 25. La ficha incluye "Ver historial", que enlaza a `/op/historial_objetos.php` filtrado por ese objeto. Si el objeto no tiene ningún cambio registrado, el enlace sigue funcionando y el historial muestra su estado vacío.
@@ -121,7 +121,7 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
 
 ## 8. Página antigua de objetos únicos
 
-28. `/op/objetos_unicos.php` deja de pintar su propio listado. Responde con una redirección 301 a `/op/objetos.php` con el filtro de "No listados" activo (depende de D-1).
+28. `/op/objetos_unicos.php` deja de pintar su propio listado y responde con una redirección 301 a `/op/objetos.php` (D-1).
 29. La plantilla `op_objetos_unicos` queda sin uso; no se borra de la base de datos en esta fase.
 30. Los enlaces conocidos a `objetos_unicos.php` (header, guías del asistente PunkRecords) se actualizan o quedan cubiertos por la redirección.
 
@@ -163,7 +163,7 @@ El usuario no sabe con qué intención se marcó cada objeto como invisible. Los
 
 Conclusión: `invisible` no significa "secreto"; se usaba para no saturar el catálogo (materiales y creaciones de jugadores) y para apartar lo del mercado negro y las recompensas especiales.
 
-**Propuesta del PM para D-1 y D-2 (sustituye a las opciones de la tabla):** todos los objetos se muestran mezclados en sus categorías y cada uno lleva una **etiqueta de origen** calculada con sus datos, no con `invisible`: "Creación única" (id numérico), "Material de fabricación" (categoría Materiales, subcategoría Partes), "Mercado negro" (solo vía mercado negro), "Recompensa o evento" (sin vía conocida). Un filtro "Origen" permite ver cada grupo. `objetos_unicos.php` redirige (301) al catálogo. Pendiente de confirmar por el usuario.
+**Decisión del usuario para D-1 y D-2 (2026-12-10, sustituye a las opciones de la tabla):** todos los objetos se muestran mezclados en sus categorías y cada uno lleva una **etiqueta de origen** calculada con sus datos, no con `invisible`: "Creación única" (id numérico), "Material de fabricación" (categoría Materiales, subcategoría Partes), "Mercado negro" (solo vía mercado negro), "Recompensa o evento" (sin vía conocida). Un filtro "Origen" permite ver cada grupo. `objetos_unicos.php` redirige (301) al catálogo.
 
 Hallazgo para una fase futura: como el id de una creación única empieza por el UID del creador, se podría mostrar "Creado por X" (D-3 B), si el usuario lo quiere más adelante.
 
@@ -178,13 +178,13 @@ Hallazgo para una fase futura: como el id de una creación única empieza por el
 | D-4 | Tamaño de página | 24, 48 o 96 objetos. | **48**. |
 | D-5 | Objetos excluidos a mano (`LLST001`, `NEKA`, `CFF010...`) | A: siguen excluidos (lista en una constante). B: se muestran también. | **Decidido: siguen excluidos, como hoy** (2026-12-10). |
 | D-6 | Cómo se abre la ficha | A: se despliega dentro del listado (sin cambiar de página). B: ventana superpuesta (modal). C: página propia por objeto. | **Decidido: A** (2026-12-10). |
-| D-7 | Mercado negro en la ficha | A: público, como en el historial (U-2 C). B: solo para quien tiene acceso al mercado negro. | **A**, por coherencia con el historial. |
+| D-7 | Mercado negro en la ficha | A: público, como en el historial (U-2 C). B: solo para quien tiene acceso al mercado negro. | **Decidido: A** (2026-12-10). |
 | D-8 | Materiales de fabricación | Pregunta técnica: si existen como datos (por ejemplo en `op/crafteo.php`), se muestran; si no, quedan fuera. | Lo comprueba el Developer en el diseño. |
 | D-9 | Transportes (barcos del catálogo, hoy 0 visibles) | A: se muestran como una categoría más. B: fuera del catálogo. | **Decidido: como hoy, Transportes no se pinta** (2026-12-10). |
 
 ## 13. Criterios de aceptación
 
-- [ ] Un visitante sin sesión ve en `/op/objetos.php` los 1.198 objetos de catálogo (menos los excluidos por D-5), incluidos los invisibles, con su marca.
+- [ ] Un visitante sin sesión ve en `/op/objetos.php` todos los objetos de catálogo (menos los excluidos por D-5 y Transportes), incluidos los invisibles, cada uno con su etiqueta de origen si aplica.
 - [ ] La página no contiene el catálogo en JSON: el HTML de una página de resultados pesa menos de 150 KB sin imágenes.
 - [ ] Buscar por nombre, por id actual o anterior y por texto del efecto encuentra el objeto.
 - [ ] Cada filtro funciona solo y combinado, vive en la URL y un valor manipulado se restablece con aviso.
@@ -192,7 +192,7 @@ Hallazgo para una fase futura: como el id de una creación única empieza por el
 - [ ] "Ver historial" lleva al historial de objetos filtrado por ese objeto.
 - [ ] "Lo tienes" aparece solo con sesión y solo en los objetos del personaje.
 - [ ] `objetos.php#ID` lleva al objeto y lo resalta.
-- [ ] `/op/objetos_unicos.php` redirige según D-1.
+- [ ] `/op/objetos_unicos.php` redirige (301) a `/op/objetos.php`.
 - [ ] El HTML de un visitante no contiene `fusion_tipo`, `engastes`, razón ni UID del staff, ni UID de `crafteo_usuarios`.
 - [ ] Como máximo 6 consultas por visita.
 - [ ] Funciona a 320 px sin desbordamiento, con foco visible y objetivos de 44 px.
@@ -200,7 +200,6 @@ Hallazgo para una fase futura: como el id de una creación única empieza por el
 
 ## 14. Pasos acoplados previstos para el usuario
 
-- Validar las decisiones D-1 a D-9.
 - Probablemente, una plantilla nueva o muy cambiada (`op_objetos`): como ya existe en la base de datos, `template_sync` la actualiza al subirla. Si hace falta una plantilla nueva, se crea antes con su fila en `mybb_templates` (ver AGENTS.md).
 - Posible migración de índices para los filtros.
 - Capturas para la revisión visual.
