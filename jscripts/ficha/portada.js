@@ -267,6 +267,32 @@
 
   // ── Akuma modal ───────────────────────────────────────────────
 
+  // Página pública de la akuma, abierta directamente en su ficha (op/akumas.php lee ?akuma=)
+  function akumaUrl(id) {
+    return '/op/akumas.php?akuma=' + encodeURIComponent(id);
+  }
+
+  // akumaId viene de la plantilla op_personaje; si aún no está subida, no existe
+  function akumaIdActual() {
+    return (typeof akumaId !== 'undefined' && akumaId) ? akumaId : '';
+  }
+
+  // Etiqueta "ID" del modal: enlaza a la página de la akuma. La etiqueta mide 88px,
+  // así que la letra se reduce con IDs largos (p. ej. shiku_shiku) para que quepa.
+  function akumaIdBadgeHtml() {
+    var id = akumaIdActual();
+    if (!id) return 'ID: N/A';
+    var texto = $('<div>').text(id).html();
+    var fontSize = Math.max(7, Math.min(11, Math.floor(88 / (0.62 * (id.length + 4)))));
+    return '<a href="' + akumaUrl(id) + '" target="_blank" rel="noopener" title="Ver en la lista de Akumas" style="color:inherit;text-decoration:underline;font-size:' + fontSize + 'px;">ID: ' + texto + '</a>';
+  }
+
+  function openAkumaPagina() {
+    var id = akumaIdActual();
+    if (!id) { openAkumaModal(); return; }
+    window.open(akumaUrl(id), '_blank', 'noopener');
+  }
+
   function openAkumaModal() {
     if (!hasAkuma || !akumaNombre || akumaNombre === '') return;
     var modal = document.getElementById('akumaModal');
@@ -309,7 +335,7 @@
     var dominiosHtml = (akumaDominios && akumaDominios !== '') ? `<div class="akuma-descripcion-background-libro" style="background:${frutaGradient};margin-top:15px;"><div class="akuma-descripcion-titulo-libro">Dominios</div></div><div class="akuma-descripcion-libro">${akumaDominios}</div>` : '';
     var pasivasHtml  = (akumaPasivas  && akumaPasivas  !== '') ? `<div class="akuma-descripcion-background-libro" style="background:${frutaGradient};margin-top:15px;"><div class="akuma-descripcion-titulo-libro">Pasivas</div></div><div class="akuma-descripcion-libro">${akumaPasivas}</div>` : '';
 
-    modal.innerHTML = `<div class="modal-content akuma-libro-modal"><span class="close" onclick="closeAkumaModal()" style="color:white;float:right;font-size:28px;font-weight:bold;position:absolute;right:20px;top:10px;z-index:1001;cursor:pointer;">&times;</span><div class="modal-body akuma-libro-body"><div class="akuma-libro-left"><div class="akuma-id-badge">ID: ${(akumaNombre ? akumaNombre.substring(0,3).toUpperCase() : 'N/A')}</div><div class="akuma-nombre-libro">${akumaNombre}</div><div class="akuma-subnombre-libro">${akumaSubnombre || ''}</div><div class="akuma-tipo-tier-libro" style="background:${frutaGradient};"><div class="akuma-tipo-tier-text"><span class="akuma-tipo">${akumaCategoria}</span> | Tier <span class="akuma-tier">${akumaTier}</span></div></div><div class="akuma-imagen-libro-container"><img class="akuma-imagen-libro" src="${akumaImagen}" alt="${akumaNombre}"></div></div><div class="akuma-libro-right"><div id="npc_info_akuma" class="npc-info-akuma" style="margin-top:-140px;"></div><div class="akuma-descripcion-background-libro" style="background:${frutaGradient};"><div class="akuma-descripcion-titulo-libro">Descripción</div></div><div class="akuma-descripcion-libro" style="max-height:107px;">${akumaDescripcion || 'Sin descripción disponible'}</div><div class="akuma-descripcion-background-libro" style="background:${frutaGradient};margin-top:0px;"><div class="akuma-descripcion-titulo-libro">Control de Akuma</div></div><div class="akuma-control-container" style="padding:0px 70px;border-radius:5px;margin-top:5px;">${nivelesDesbloqueados}${siguienteNivelHtml}</div>${dominiosHtml}${pasivasHtml}</div></div></div>`;
+    modal.innerHTML = `<div class="modal-content akuma-libro-modal"><span class="close" onclick="closeAkumaModal()" style="color:white;float:right;font-size:28px;font-weight:bold;position:absolute;right:20px;top:10px;z-index:1001;cursor:pointer;">&times;</span><div class="modal-body akuma-libro-body"><div class="akuma-libro-left"><div class="akuma-id-badge">${akumaIdBadgeHtml()}</div><div class="akuma-nombre-libro">${akumaNombre}</div><div class="akuma-subnombre-libro">${akumaSubnombre || ''}</div><div class="akuma-tipo-tier-libro" style="background:${frutaGradient};"><div class="akuma-tipo-tier-text"><span class="akuma-tipo">${akumaCategoria}</span> | Tier <span class="akuma-tier">${akumaTier}</span></div></div><div class="akuma-imagen-libro-container"><img class="akuma-imagen-libro" src="${akumaImagen}" alt="${akumaNombre}"></div></div><div class="akuma-libro-right"><div id="npc_info_akuma" class="npc-info-akuma" style="margin-top:-140px;"></div><div class="akuma-descripcion-background-libro" style="background:${frutaGradient};"><div class="akuma-descripcion-titulo-libro">Descripción</div></div><div class="akuma-descripcion-libro" style="max-height:107px;">${akumaDescripcion || 'Sin descripción disponible'}</div><div class="akuma-descripcion-background-libro" style="background:${frutaGradient};margin-top:0px;"><div class="akuma-descripcion-titulo-libro">Control de Akuma</div></div><div class="akuma-control-container" style="padding:0px 70px;border-radius:5px;margin-top:5px;">${nivelesDesbloqueados}${siguienteNivelHtml}</div>${dominiosHtml}${pasivasHtml}</div></div></div>`;
     modal.style.display = 'block';
     modal.onclick = function (e) { if (e.target === modal) modal.style.display = 'none'; };
   }
@@ -438,6 +464,8 @@
   w.openHistorialModal       = openHistorialModal;
   w.closeHistorialModal      = closeHistorialModal;
   w.openAkumaModal           = openAkumaModal;
+  w.openAkumaPagina          = openAkumaPagina;
+  w.akumaIdActual            = akumaIdActual;
   w.desbloquearControlAkuma  = desbloquearControlAkuma;
   w.closeAkumaModal          = closeAkumaModal;
   w.openWantedModal          = openWantedModal;

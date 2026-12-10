@@ -853,7 +853,6 @@ function clickAkuma(id) {
 								` + nombre_npc + `
 							</div>
 							<div style="display: flex;margin-top: 8px;">
-								<div style=""><a href="/member.php?action=profile&uid=` + akumas[id].uid + `"><button style="width: 120px;height: 43px;font-size: 18px;margin-right:7px;" class="button-op-custom">Perfil</button></a></div>
 								<div style=""><a href="/op/ficha.php?uid=` + akumas[id].uid + `"><button style="width: 120px;height: 43px;font-size: 18px;" class="button-op-custom">Ficha</button></a></div>
 							</div>
 						</div>
@@ -882,6 +881,15 @@ function togglePasivas() {
     $('#frutaDominioContent').hide(); // Oculta el contenido de Dominio
     $('#frutaPasivasContent').slideToggle(); // Muestra u oculta el contenido de Pasivas
 }
+
+// Enlace directo: /op/akumas.php?akuma=<akuma_id> abre la ficha de esa akuma
+(function() {
+    var akumaParam = new URLSearchParams(window.location.search).get('akuma');
+    if (!akumaParam) return;
+    for (var i = 0; i < akumas.length; i++) {
+        if (akumas[i].akuma_id === akumaParam) { clickAkuma(i); return; }
+    }
+})();
 
 $(window).click(function(e) {
 	if (event.target == modal) {

@@ -373,12 +373,16 @@
     // 19. Akuma espacio HTML (una sola vez)
     if (hasAkuma) {
       $('#akuma_espacio').html(
-        '<div style="width:100%;background:url(/images/op/uploads/Libro%20Akuma%20_One_Piece_Gaiden_Foro_Rol.webp);background-repeat:no-repeat;background-size:cover;border:2px solid black;padding:10px 0;height:280px;border-radius:8px;" class="bbox">' +
+        '<div style="position:relative;width:100%;background:url(/images/op/uploads/Libro%20Akuma%20_One_Piece_Gaiden_Foro_Rol.webp);background-repeat:no-repeat;background-size:cover;border:2px solid black;padding:10px 0;height:280px;border-radius:8px;" class="bbox">' +
         '<div style="text-align:center;font-size:17px;color:Black;font-family:moonGetHeavy;margin-top:0px;margin-bottom:5px;text-shadow:2px 2px 1px white;">' + akumaNombre + '</div>' +
         '<div style="text-align:center;font-size:13px;color:white;font-family:moonGetHeavy;font-style:italic;margin-bottom:5px;text-shadow:1px 1px 1px black;">' + akumaSubnombre + '</div>' +
         '<div id="frutaTipoTier" style="text-align:center;background:linear-gradient(90deg,rgba(0,116,143,0) 0%,rgb(81,25,106) 20%,rgb(35,5,46) 50%,rgb(81,25,106) 80%,rgba(0,116,143,0) 100%);margin-top:8px;">' +
         '<div style="font-family:moonGetHeavy;color:white;font-size:12px;margin:auto;text-shadow:2px 2px 1px black;letter-spacing:2px;"><span id="frutaTipo">' + akumaCategoria + '</span> | Tier <span id="frutaTier">' + akumaTier + '</span></div></div>' +
-        '<div style="text-align:center;margin-top:-8px;"><img src="' + akumaImagen + '" style="width:200px;height:200px;box-shadow:0px 0px 0px rgba(0,0,0,0);border-radius:0px;"></div></div>'
+        '<div style="text-align:center;margin-top:-8px;"><img src="' + akumaImagen + '" style="width:200px;height:200px;box-shadow:0px 0px 0px rgba(0,0,0,0);border-radius:0px;"></div>' +
+        ((is_owner || g_is_staff) && akumaIdActual()
+          ? '<button type="button" id="akuma_control_btn" title="Ver y desbloquear Control de Akuma" style="position:absolute;right:8px;bottom:8px;background:#ff7b00;color:white;border:1px solid black;border-radius:3px;padding:3px 8px;font-family:moonGetHeavy;font-size:10px;cursor:pointer;">Control</button>'
+          : '') +
+        '</div>'
       );
     } else if (hasFullHaki) {
       $('#akuma_espacio').html(
@@ -397,7 +401,12 @@
       var akumaEspacio = document.getElementById('akuma_espacio');
       if (akumaEspacio) {
         akumaEspacio.style.cursor = 'pointer';
-        akumaEspacio.onclick = function (event) { event.stopPropagation(); openAkumaModal(); };
+        akumaEspacio.title   = 'Ver la akuma en la lista de Akumas';
+        akumaEspacio.onclick = function (event) {
+          event.stopPropagation();
+          if (event.target && event.target.id === 'akuma_control_btn') { openAkumaModal(); return; }
+          openAkumaPagina();
+        };
         akumaEspacio.addEventListener('mouseenter', function () {
           this.style.filter    = 'brightness(1.1) drop-shadow(0px 0px 8px rgba(255,126,0,0.8))';
           this.style.transform = 'scale(1.02)';
