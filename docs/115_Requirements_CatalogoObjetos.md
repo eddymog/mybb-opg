@@ -34,7 +34,7 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
 
 ## 2. Principios
 
-- **Un solo catálogo.** Una página, una plantilla y una librería. `objetos_unicos.php` deja de existir como página propia (depende de D-1).
+- **Un solo catálogo.** Una página, una plantilla y una librería. `objetos_unicos.php` deja de existir como página propia y redirige al catálogo (D-1).
 - **Transparencia.** Todo lo que está en el catálogo se ve, salvo los campos reservados del staff (`fusion_tipo`, `engastes`), igual que en el historial.
 - **El servidor decide.** Filtrar, buscar, ordenar y paginar ocurre en PHP. El navegador recibe HTML ya pintado, nunca el catálogo completo en JSON.
 - **Funciona sin JavaScript.** El buscador y los filtros son un formulario `GET`; el JavaScript solo mejora (abrir fichas, recordar el scroll).
@@ -52,7 +52,7 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
 - Marca "Lo tienes" para el visitante con sesión.
 - Enlace "Ver historial" de cada objeto al historial de objetos filtrado por ese objeto.
 - Marca visible para los objetos que no están listados en el catálogo clásico (invisibles).
-- Destino de la URL antigua `/op/objetos_unicos.php` (depende de D-1).
+- Redirección de la URL antigua `/op/objetos_unicos.php` al catálogo (D-1).
 - Enlace de edición para el staff, como hoy.
 
 ### 3.2 Fuera de alcance (primera fase)
