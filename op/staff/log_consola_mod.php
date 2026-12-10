@@ -12,6 +12,7 @@ define('THIS_SCRIPT', 'log_consola_mod.php');
 require_once "./../../global.php";
 require_once "./../functions/op_functions.php";
 require_once MYBB_ROOT . 'inc/plugins/lib/tecnicas_cambios.php';
+require_once MYBB_ROOT . 'inc/plugins/lib/objetos_cambios.php';
 
 global $templates, $mybb, $db;
 $uid = (int)$mybb->user['uid'];
@@ -52,6 +53,10 @@ while ($l = $db->fetch_array($query_log)) {
     $cambio_tecnica = opg_tecnicas_interpretar_log($detalle_log);
     if ($cambio_tecnica && $cambio_tecnica['formato'] === 'estructurado') {
         $detalle_log = opg_tecnicas_cambio_a_texto($cambio_tecnica);
+    }
+    $texto_objeto = opg_objetos_log_a_texto($l['log']);
+    if ($texto_objeto !== '') {
+        $detalle_log = $texto_objeto;
     }
     $logs .= '<div class="log-fila">'
         . '<div class="log-cabecera">'
