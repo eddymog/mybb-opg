@@ -1,6 +1,6 @@
 # Requisitos: Catálogo unificado de objetos
 
-> Estado: **borrador del PM, revisión 1** (2026-12-10). Pendiente de las decisiones del usuario marcadas como **(depende de D-n)** en la sección 12.
+> Estado: **borrador del PM, revisión 2** (2026-12-10). Decididas por el usuario: D-3 (A), D-5 y D-9 (dejar como está) y D-6 (A). D-1 y D-2 tienen una propuesta nueva basada en datos (sección 12.1), pendiente de confirmar. Ver la sección 12.
 > Documentos relacionados: [112_Requirements_HistorialObjetos.md](112_Requirements_HistorialObjetos.md) (historial público de objetos, ya publicado), [112_Reglas_HistorialObjetos.md](112_Reglas_HistorialObjetos.md) (vías de obtención, sección 2.2), [314_ImplementationPlan_HistorialObjetos.md](314_ImplementationPlan_HistorialObjetos.md) (decisiones de transparencia, sección 0), [style.md](style.md), issue #34 (filtrar en el servidor).
 
 ## 1. Propósito
@@ -149,17 +149,38 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
 
 ## 12. Decisiones del usuario
 
+### 12.1 Qué son los invisibles (calibración en producción, 2026-12-10)
+
+El usuario no sabe con qué intención se marcó cada objeto como invisible. Los datos muestran que la marca mezcla cinco grupos distintos:
+
+| Grupo | Objetos | Qué son | En algún inventario |
+|---|---|---|---|
+| Creación única | 223 | Inventos de jugadores: el id empieza por el UID del creador y el código de su oficio (`261INV305`, `74MED201`, `310ING301`) | 16 |
+| Material de fabricación | 221 | "Partes de..." T1 a T5: 131 se venden en la tienda y 90 se fabrican | 5 |
+| Mercado negro | 108 | Solo los vende el mercado negro | 58 |
+| Sin vía conocida | 118 | Wazamono (55), armas "BAD" defensivas, tickets de evento, Akuma no Mi, equipo MT | 48 |
+| Receta exclusiva | 5 | Objetos personalizados (Den Den Mushi, barcos de prueba) | 2 |
+
+Conclusión: `invisible` no significa "secreto"; se usaba para no saturar el catálogo (materiales y creaciones de jugadores) y para apartar lo del mercado negro y las recompensas especiales.
+
+**Propuesta del PM para D-1 y D-2 (sustituye a las opciones de la tabla):** todos los objetos se muestran mezclados en sus categorías y cada uno lleva una **etiqueta de origen** calculada con sus datos, no con `invisible`: "Creación única" (id numérico), "Material de fabricación" (categoría Materiales, subcategoría Partes), "Mercado negro" (solo vía mercado negro), "Recompensa o evento" (sin vía conocida). Un filtro "Origen" permite ver cada grupo. `objetos_unicos.php` redirige (301) al catálogo. Pendiente de confirmar por el usuario.
+
+Hallazgo para una fase futura: como el id de una creación única empieza por el UID del creador, se podría mostrar "Creado por X" (D-3 B), si el usuario lo quiere más adelante.
+
+### 12.2 Tabla de decisiones
+
+
 | ID | Decisión | Opciones | Recomendación del PM |
 |---|---|---|---|
 | D-1 | Qué pasa con `/op/objetos_unicos.php` | A: redirección 301 al catálogo con el filtro "No listados". B: redirección al catálogo sin filtro. C: borrarla. | **A**: no rompe enlaces viejos y lleva a lo mismo que se veía. |
 | D-2 | Cómo se presentan los invisibles | A: mezclados con el resto, con una marca "No listado" y un filtro. B: en una sección aparte al final de cada categoría. C: ocultos por defecto, con un filtro para verlos. | **A**: es lo más simple de usar y coherente con la transparencia. |
-| D-3 | Creaciones únicas de personaje (id numérico) | A: se muestran como cualquier objeto, con la marca "Creación única". B: además, se indica de qué personaje es si se sabe. C: no se muestran. | **A** (B solo si el dato existe de forma fiable). |
+| D-3 | Creaciones únicas de personaje (id numérico) | A: se muestran como cualquier objeto, con la marca "Creación única". B: además, se indica de qué personaje es si se sabe. C: no se muestran. | **Decidido: A** (2026-12-10). B queda para una fase futura. |
 | D-4 | Tamaño de página | 24, 48 o 96 objetos. | **48**. |
-| D-5 | Objetos excluidos a mano (`LLST001`, `NEKA`, `CFF010...`) | A: siguen excluidos (lista en una constante). B: se muestran también. | **A**, salvo que el usuario sepa que ya no hace falta. |
-| D-6 | Cómo se abre la ficha | A: se despliega dentro del listado (sin cambiar de página). B: ventana superpuesta (modal). C: página propia por objeto. | **A**: funciona sin JavaScript y en móvil, y mantiene `#ID`. |
+| D-5 | Objetos excluidos a mano (`LLST001`, `NEKA`, `CFF010...`) | A: siguen excluidos (lista en una constante). B: se muestran también. | **Decidido: siguen excluidos, como hoy** (2026-12-10). |
+| D-6 | Cómo se abre la ficha | A: se despliega dentro del listado (sin cambiar de página). B: ventana superpuesta (modal). C: página propia por objeto. | **Decidido: A** (2026-12-10). |
 | D-7 | Mercado negro en la ficha | A: público, como en el historial (U-2 C). B: solo para quien tiene acceso al mercado negro. | **A**, por coherencia con el historial. |
 | D-8 | Materiales de fabricación | Pregunta técnica: si existen como datos (por ejemplo en `op/crafteo.php`), se muestran; si no, quedan fuera. | Lo comprueba el Developer en el diseño. |
-| D-9 | Transportes (barcos del catálogo, hoy 0 visibles) | A: se muestran como una categoría más. B: fuera del catálogo. | **A**, si hay datos. |
+| D-9 | Transportes (barcos del catálogo, hoy 0 visibles) | A: se muestran como una categoría más. B: fuera del catálogo. | **Decidido: como hoy, Transportes no se pinta** (2026-12-10). |
 
 ## 13. Criterios de aceptación
 
