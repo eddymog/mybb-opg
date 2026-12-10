@@ -282,6 +282,11 @@ $ret_a['tiempo'] = '2024-03-11 09:00:00';
 $hra = html($ret_a, $STA, array('ficha' => $ficha_ok));
 p('antiguo retirada (staff): texto, sin tabla, ficha ni enlace', array(tiene($hra, 'Registro antiguo · Retirada'), tiene($hra, 'Registro antiguo: se retiró un elemento con este ID. El registro no guarda más datos.'),
     tiene($hra, '<table'), tiene($hra, 'ho-ficha'), tiene($hra, 'objetos.php#'), tiene($hra, 'Antes'), tiene($hra, 'Ahora'), tiene($hra, 'ho-entrada--solo-staff')), array(true, true, false, false, false, false, false, true));
+p('antiguo alta: pie dice Creado por', tiene($hcr, 'Creado por Gretta'), true);
+p('antiguo retirada: pie dice Retirado por', tiene($hra, 'Retirado por Gretta'), true);
+p('antiguo actualización: pie dice Actualizado por', tiene($ha15, 'Actualizado por Xavi'), true);
+p('columnas por clase y sin style en línea', array(tiene($hcr, '<col class="ho-col-campo"><col class="ho-col-valor">'), tiene($h, '<col class="ho-col-campo"><col class="ho-col-antes"><col class="ho-col-ahora">'),
+    tiene($h, 'style="'), tiene($hcr, 'style="'), tiene($hl, 'style="')), array(true, true, false, false, false));
 $sin_tiempo = $a15;
 $sin_tiempo['tiempo'] = '';
 p('antiguo sin tiempo: fecha no conservada y sin time', array(tiene(html($sin_tiempo, $VIS), 'Fecha no conservada'), tiene(html($sin_tiempo, $VIS), '<time')), array(true, false));

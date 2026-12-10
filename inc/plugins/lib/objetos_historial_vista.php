@@ -542,9 +542,9 @@ function opg_objetos_vh_tabla($filas, $ctx, $dos, $caption, $titulo_valor, $con_
     $cols = $dos ? 2 : 3;
     $html = '<table class="ho-tabla' . ($dos ? ' ho-tabla--alta' : '') . '"><caption class="ho-oculto">' . opg_objetos_vh_h($caption) . '</caption>';
     $html .= $dos
-        ? '<colgroup><col style="width:32%"><col style="width:68%"></colgroup><thead><tr><th scope="col">Campo</th><th scope="col">'
+        ? '<colgroup><col class="ho-col-campo"><col class="ho-col-valor"></colgroup><thead><tr><th scope="col">Campo</th><th scope="col">'
             . opg_objetos_vh_h($titulo_valor) . '</th></tr></thead>'
-        : '<colgroup><col style="width:28%"><col style="width:36%"><col style="width:36%"></colgroup><thead><tr><th scope="col">Campo</th>'
+        : '<colgroup><col class="ho-col-campo"><col class="ho-col-antes"><col class="ho-col-ahora"></colgroup><thead><tr><th scope="col">Campo</th>'
             . '<th scope="col">Antes</th><th scope="col">Ahora</th></tr></thead>';
     $grupo_actual = null;
     foreach ($filas as $f) {
@@ -880,7 +880,8 @@ function opg_objetos_vh_entrada($v, $ctx = array())
     $cuerpo .= opg_objetos_vh_lineas($v);
 
     // Pie.
-    $verbo = array('alta' => 'Creado por', 'retirada' => 'Retirado por', 'renombrado' => 'Renombrado por');
+    $verbo = array('alta' => 'Creado por', 'retirada' => 'Retirado por', 'renombrado' => 'Renombrado por',
+        'antiguo_alta' => 'Creado por', 'antiguo_retirada' => 'Retirado por');
     $autor = isset($v['autor']) ? trim((string) $v['autor']) : '';
     $pie_autor = $autor !== ''
         ? (isset($verbo[$tipo]) ? $verbo[$tipo] : 'Actualizado por') . ' ' . opg_objetos_vh_h($autor)
