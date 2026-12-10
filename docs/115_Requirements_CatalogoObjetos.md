@@ -113,8 +113,10 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
     - **Tienda:** si `exclusivo=0` y `tier <= 3`. Precio en berries.
     - **Fabricación:** si `oficio` no está vacío. Oficio, nivel de oficio, coste de fabricación (`berriesCrafteo`), tiempo (en horas y minutos), puntos para desbloquear la receta (`desbloquear`). Si la receta es exclusiva (`crafteo_usuarios` no vacío), indica quién puede fabricarlo con **nombres de personaje** (coherente con D-9 B del historial); si no, "Cualquier personaje con el oficio y nivel indicados".
     - **Mercado negro:** si `negro=1` y tier entre 1 y 5. Precio en el mercado negro (`negro_berries`; 9.999.999 se muestra "Sin precio fijado"). Público para todos, coherente con U-2 C del historial (D-7 A).
-    - **Sin vía conocida:** si no aplica ninguna, el texto "No se puede conseguir por las vías habituales (recompensa, evento o creación única)."
-24. Si la fabricación necesita materiales y esos datos existen en la base de datos, se listan; si no existen como datos, la ficha no los inventa (depende de D-8).
+    - **Creación única** (id que empieza por número): "Creación única: solo la puede fabricar su creador." Si el objeto es comerciable, añade "Se puede conseguir por intercambio." (D-12). Esta vía sustituye a las anteriores para las creaciones únicas.
+    - **Sin vía conocida:** si no aplica ninguna, el texto "No se puede conseguir por las vías habituales (recompensa o evento)."
+    La regla de la tienda (`exclusivo=0` y `tier <= 3`) está confirmada por el usuario (D-11).
+24. Si la relación entre materiales y objetos existe en la base de datos (D-8, lo comprueba el Developer en el diseño), se muestra en los dos sentidos: en la ficha de un objeto fabricable, "Materiales necesarios"; en la ficha de un material, "Se usa para fabricar: ..." con enlaces a esos objetos (D-13). Si el dato no existe, la ficha no lo inventa y el requisito queda para otra fase.
 25. La ficha incluye "Ver historial", que enlaza a `/op/historial_objetos.php` filtrado por ese objeto. Si el objeto no tiene ningún cambio registrado, el enlace sigue funcionando y el historial muestra su estado vacío.
 26. Para el visor con sesión, la ficha indica si lo tiene y cuántas copias propias tiene.
 27. Todo texto del objeto se escapa; las imágenes con URL peligrosa (`javascript:`, `//`) no se pintan y se usa el icono de la categoría, igual que en el historial.
@@ -181,6 +183,10 @@ Hallazgo para una fase futura: como el id de una creación única empieza por el
 | D-7 | Mercado negro en la ficha | A: público, como en el historial (U-2 C). B: solo para quien tiene acceso al mercado negro. | **Decidido: A** (2026-12-10). |
 | D-8 | Materiales de fabricación | Pregunta técnica: si existen como datos (por ejemplo en `op/crafteo.php`), se muestran; si no, quedan fuera. | Lo comprueba el Developer en el diseño. |
 | D-9 | Transportes (barcos del catálogo, hoy 0 visibles) | A: se muestran como una categoría más. B: fuera del catálogo. | **Decidido: como hoy, Transportes no se pinta** (2026-12-10). |
+| D-10 | Objetos que parecen de prueba o internos (armas "BAD ... defensiva", "Steam Raft testing", barcos con códigos) | A: ocultarlos. B: mostrarlos. | **Decidido: B, se muestran todos** (2026-12-10), con su etiqueta de origen. |
+| D-11 | Regla de la tienda | `exclusivo=0` y `tier <= 3` | **Confirmada por el usuario** (2026-12-10). |
+| D-12 | "Cómo conseguirlo" de una creación única | A: "solo la puede fabricar su creador" (más "se puede conseguir por intercambio" si es comerciable). B: "por intercambio". | **Decidido: A** (2026-12-10). |
+| D-13 | Materiales: "Se usa para fabricar" | A: mostrarlo si el dato existe. B: no hace falta. | **Decidido: A** (2026-12-10), sujeto a D-8. |
 
 ## 13. Criterios de aceptación
 
