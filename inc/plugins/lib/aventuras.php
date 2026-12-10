@@ -264,6 +264,51 @@ function opg_av_autonarrada_disponibilidad($fid, $timestamp = null)
         'peticion_sin_publicar' => $sin_publicar ? (int) $sin_publicar['peticion_id'] : 0, 'motivo' => $motivo);
 }
 
+/** Inicio de la semana siguiente de crónicas (lunes 06:00, hora de Madrid) a partir del inicio de la actual. */
+function opg_av_autonarrada_semana_siguiente($semana_inicio)
+{
+    $fecha = new DateTime('@' . (int) $semana_inicio);
+    $fecha->setTimezone(new DateTimeZone('Europe/Madrid'));
+    $fecha->modify('+7 days')->setTime(6, 0, 0);
+    return (int) $fecha->format('U');
+}
+
+/**
+ * Explicación para el usuario de por qué no puede pedir una crónica autonarrada (cupo semanal usado o crónica sin
+ * publicar), a partir del resultado de opg_av_autonarrada_disponibilidad(). Devuelve una lista de frases en texto plano,
+ * vacía si está disponible o si el nivel del personaje queda fuera del rango.
+ * Función pura: no consulta la base de datos.
+ */
+function opg_av_autonarrada_explicacion($disp)
+{
+    if (!is_array($disp) || !empty($disp['disponible'])) {
+        return array();
+    }
+    // Fuera del rango de nivel no se explica nada: la opción nunca fue para ese personaje y el aviso sería ruido permanente.
+    $nivel = isset($disp['nivel']) ? (int) $disp['nivel'] : 0;
+    if ($nivel < 1 || $nivel > OPG_AV_AUTO_NIVEL_MAX) {
+        return array();
+    }
+    $lineas = array();
+    $semana = !empty($disp['peticion_semana']) ? (int) $disp['peticion_semana'] : 0;
+    $sin_publicar = !empty($disp['peticion_sin_publicar']) ? (int) $disp['peticion_sin_publicar'] : 0;
+    if ($semana) {
+        $siguiente = new DateTime('@' . opg_av_autonarrada_semana_siguiente($disp['semana_inicio']));
+        $siguiente->setTimezone(new DateTimeZone('Europe/Madrid'));
+        $lineas[] = 'Ya solicitaste tu crónica autonarrada de esta semana (solicitud #' . $semana . '). Solo se puede pedir una por semana:'
+            . ' podrás pedir la siguiente a partir del lunes ' . $siguiente->format('d/m/Y') . ' a las 06:00 (hora de España).';
+    }
+    if ($sin_publicar) {
+        $lineas[] = $sin_publicar === $semana
+            ? 'Además, esa crónica todavía no está publicada: publícala antes de pedir otra. La encontrarás en Mis aventuras.'
+            : 'Tienes una crónica autonarrada sin publicar (solicitud #' . $sin_publicar . '). Publícala antes de pedir otra; la encontrarás en Mis aventuras.';
+    }
+    if (!$lineas && isset($disp['motivo']) && $disp['motivo'] !== '') {
+        $lineas[] = (string) $disp['motivo'];
+    }
+    return $lineas;
+}
+
 /** Recorta y valida un texto libre. Devuelve array(texto, error|null). */
 function opg_av_texto($valor, $maximo, $nombre, $obligatorio = false)
 {

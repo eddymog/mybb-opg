@@ -331,6 +331,16 @@ function opg_av_v_form_solicitud($f, $modo = 'crear', $id_av = 0, $errores = arr
             . '</fieldset>';
     } else {
         $html .= '<input type="hidden" name="tipo" value="normal">';
+        // Sin la opción, el usuario no sabía por qué no aparecía: se explica el motivo (cupo semanal o crónica sin publicar).
+        $explicacion = !$edicion ? opg_av_autonarrada_explicacion($disp_auto) : array();
+        if ($explicacion) {
+            $html .= '<div class="ta-auto-reglas ta-auto-no-disponible" role="note" style="display:block"><strong>'
+                . '<i class="fa-solid fa-feather-pointed" aria-hidden="true"></i> Crónica autonarrada no disponible ahora</strong>';
+            foreach ($explicacion as $linea) {
+                $html .= '<span>' . opg_av_h($linea) . '</span>';
+            }
+            $html .= '</div>';
+        }
     }
 
     if ($puede_elegir_auto || ($edicion && $tipo === OPG_AV_TIPO_AUTONARRADA)) {

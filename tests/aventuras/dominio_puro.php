@@ -244,5 +244,30 @@ prueba('historial: experiencia con decimales (newpoints)', opg_ent_texto_histori
 prueba('historial: sin ceros de más', array(opg_ent_num_historial('100.00'), opg_ent_num_historial(87.5), opg_ent_num_historial(0), opg_ent_num_historial('14217.580')), array('100', '87.5', '0', '14217.58'));
 prueba('historial: lo lee la misma expresión que usa la ficha (portada.js)', preg_match('/Nikas:\s*(-?\d+)->(-?\d+)\s*\((-?\d+)\)/', opg_ent_texto_historial('Nikas', 10, 15, 1, 2), $mh) ? array($mh[1], $mh[2], $mh[3]) : null, array('10', '15', '5'));
 
+// ── Crónica autonarrada: explicación cuando no se puede pedir ───────────────
+// Semana que empieza el lunes 23/03/2026 06:00 en Madrid (CET); la siguiente cae ya en horario de verano (CEST).
+$sem = opg_av_semana_madrid(1774418400); // miércoles 25/03/2026
+$base = array('disponible' => false, 'nivel' => 5, 'semana_inicio' => $sem, 'peticion_semana' => 0, 'peticion_sin_publicar' => 0, 'motivo' => '');
+prueba('autonarrada: semana siguiente es el lunes 06:00 de Madrid aunque cambie la hora', gmdate('Y-m-d H:i', opg_av_autonarrada_semana_siguiente($sem)), '2026-03-30 04:00');
+prueba('autonarrada: disponible no explica nada', opg_av_autonarrada_explicacion(array_merge($base, array('disponible' => true))), array());
+prueba('autonarrada: sin datos no explica nada', opg_av_autonarrada_explicacion(null), array());
+prueba('autonarrada: nivel fuera de rango no explica nada', opg_av_autonarrada_explicacion(array_merge($base, array('nivel' => 20, 'motivo' => 'x'))), array());
+prueba('autonarrada: cupo semanal usado', opg_av_autonarrada_explicacion(array_merge($base, array('peticion_semana' => 42, 'motivo' => 'x'))),
+    array('Ya solicitaste tu crónica autonarrada de esta semana (solicitud #42). Solo se puede pedir una por semana: podrás pedir la siguiente a partir del lunes 30/03/2026 a las 06:00 (hora de España).'));
+prueba('autonarrada: crónica anterior sin publicar', opg_av_autonarrada_explicacion(array_merge($base, array('peticion_sin_publicar' => 7, 'motivo' => 'x'))),
+    array('Tienes una crónica autonarrada sin publicar (solicitud #7). Publícala antes de pedir otra; la encontrarás en Mis aventuras.'));
+$exp_misma = opg_av_autonarrada_explicacion(array_merge($base, array('peticion_semana' => 42, 'peticion_sin_publicar' => 42, 'motivo' => 'x')));
+prueba('autonarrada: la de esta semana sin publicar da dos frases sin repetir el número', array(count($exp_misma), strpos($exp_misma[1], '#') === false), array(2, true));
+$exp_dos = opg_av_autonarrada_explicacion(array_merge($base, array('peticion_semana' => 42, 'peticion_sin_publicar' => 7, 'motivo' => 'x')));
+prueba('autonarrada: cupo usado y otra sin publicar', array(count($exp_dos), strpos($exp_dos[1], '#7') !== false), array(2, true));
+prueba('autonarrada: motivo desconocido se muestra tal cual', opg_av_autonarrada_explicacion(array_merge($base, array('motivo' => 'Otro motivo.'))), array('Otro motivo.'));
+
+$form_bloq = opg_av_v_form_solicitud(array_merge(opg_av_form_vacio(), array('autonarrada_disponibilidad' => array_merge($base, array('peticion_semana' => 42, 'motivo' => 'x')))));
+prueba('formulario: sin opción de autonarrada pero con el aviso', array(strpos($form_bloq, 'ta-tipo-auto') === false, strpos($form_bloq, 'ta-auto-no-disponible') !== false, strpos($form_bloq, 'solicitud #42') !== false), array(true, true, true));
+$form_libre = opg_av_v_form_solicitud(array_merge(opg_av_form_vacio(), array('autonarrada_disponibilidad' => array_merge($base, array('disponible' => true)))));
+prueba('formulario: disponible muestra la opción y no el aviso', array(strpos($form_libre, 'ta-tipo-auto') !== false, strpos($form_libre, 'ta-auto-no-disponible') === false), array(true, true));
+$form_nivel = opg_av_v_form_solicitud(array_merge(opg_av_form_vacio(), array('autonarrada_disponibilidad' => array_merge($base, array('nivel' => 30, 'motivo' => 'x')))));
+prueba('formulario: nivel alto no muestra ni opción ni aviso', array(strpos($form_nivel, 'ta-tipo-auto') === false, strpos($form_nivel, 'ta-auto-no-disponible') === false), array(true, true));
+
 echo ($fallos === 0 ? 'OK' : 'CON FALLOS') . ": $total pruebas, $fallos fallos\n";
 exit($fallos === 0 ? 0 : 1);
