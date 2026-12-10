@@ -178,10 +178,10 @@ suyo mediante gestión debe generar una notificación para ese usuario.**
 
 ### 5.5 Retención
 
-28. Se conservan como máximo **90 días** de notificaciones por usuario y un
-    máximo de **500** filas por usuario; lo más antiguo se elimina primero. Esto
-    incluye las no leídas: una notificación sin leer también se elimina al
-    cumplir los 90 días.
+28. Las notificaciones son **permanentes** (decisión del 2026-12-10): no se borran
+    por antigüedad ni por número. La tarea conserva el código de los límites
+    (90 días y 500 filas por usuario en la versión original), desactivado con
+    las constantes a 0.
 29. La limpieza se ejecuta en una tarea programada (la tarea de mantenimiento
     ya existente del Tablón es un buen sitio), nunca durante una petición de usuario.
 
@@ -330,7 +330,7 @@ foráneas, como en el resto del proyecto. La creación se entrega en un
 - [x] Las notificaciones del Tablón de aventuras se ven en la página global con su
       fecha y su estado originales.
 - [x] El contador se autorepara si se altera manualmente.
-- [x] La tarea de limpieza respeta 90 días y 500 filas por usuario.
+- [x] La tarea de limpieza respeta 90 días y 500 filas por usuario (sustituido el 2026-12-10: las notificaciones son permanentes y la tarea no borra nada).
 - [x] La página funciona en móvil, con modo oscuro y sin desbordamiento horizontal.
 
 Comprobados uno por uno en la issue #16 (ver la tabla con la issue que cumple cada criterio en `108_Operacion_Notificaciones.md`, apartado 10). El último (móvil y modo oscuro) está cumplido por revisión de la hoja de estilos y queda pendiente de una comprobación visual en navegador y móvil.
@@ -367,8 +367,8 @@ Decisiones tomadas:
    aparte y no generan notificaciones. Un miembro del staff solo recibe
    notificaciones como usuario normal (por ejemplo, si participa en una aventura).
 
-7. **Retención:** 90 días y 500 filas por usuario, ajustables con constantes. Las
-   no leídas también se eliminan al cumplirse el plazo.
+7. **Retención:** las notificaciones son permanentes (2026-12-10). Antes eran 90
+   días y 500 filas por usuario; las constantes siguen existiendo y valen 0.
 
 8. **Agrupación de publicaciones de la Bitácora:** las publicaciones nuevas en
    un tema seguido se agrupan en una sola notificación por tema y destinatario

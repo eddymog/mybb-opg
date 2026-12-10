@@ -154,8 +154,10 @@ No hace falta borrar ni recrear la fila del contador.
 
 Pasos, en este orden:
 
-1. Borra las notificaciones de más de 90 días, leídas o no, en lotes de 1.000 por clave primaria (tope de 500 lotes por ejecución).
-2. Deja como máximo 500 filas por usuario: borra primero las leídas más antiguas y, si no basta, las no leídas más antiguas (tope de 2.000 usuarios por ejecución).
+Desde el 2026-12-10 las notificaciones son permanentes: las constantes `OPG_NOTIF_RETENCION_DIAS` y `OPG_NOTIF_MAX_POR_USUARIO` valen 0 y los pasos 1 y 2 no se ejecutan.
+
+1. (Desactivado) Borra las notificaciones de más de 90 días, leídas o no, en lotes de 1.000 por clave primaria (tope de 500 lotes por ejecución).
+2. (Desactivado) Deja como máximo 500 filas por usuario: borra primero las leídas más antiguas y, si no basta, las no leídas más antiguas (tope de 2.000 usuarios por ejecución).
 3. Reconcilia el contador de los usuarios afectados por los pasos 1 y 2.
 4. Reconcilia los contadores con más de 24 horas (o sin fila) de los usuarios que recibieron un aviso en los últimos 7 días (tope de 5.000 por ejecución).
 
