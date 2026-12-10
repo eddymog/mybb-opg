@@ -56,18 +56,32 @@ function ct_url($parametros)
     return '/op/historial_tecnicas.php' . ($query !== '' ? '?' . str_replace('&', '&amp;', $query) : '');
 }
 
-function ct_fecha_grupo($fecha_sql)
+// <ct_fechas>
+/** Formatea con la zona del foro (my_date) y cae a date() si MyBB no está cargado. */
+function ct_my_date($formato, $ts)
 {
-    $marca = strtotime($fecha_sql);
-    $dia = date('Y-m-d', $marca);
-    if ($dia === date('Y-m-d')) {
+    return function_exists('my_date') ? my_date($formato, $ts) : date($formato, $ts);
+}
+
+/** Día (Y-m-d) en la zona del foro, el mismo criterio con el que se pintan la fecha y la hora. */
+function ct_dia_foro($fecha_sql)
+{
+    return ct_my_date('Y-m-d', strtotime($fecha_sql));
+}
+
+function ct_fecha_grupo($fecha_sql, $ahora = null)
+{
+    $ahora = $ahora === null ? TIME_NOW : $ahora;
+    $dia = ct_dia_foro($fecha_sql);
+    if ($dia === ct_my_date('Y-m-d', $ahora)) {
         return 'Hoy';
     }
-    if ($dia === date('Y-m-d', TIME_NOW - 86400)) {
+    if ($dia === ct_my_date('Y-m-d', $ahora - 86400)) {
         return 'Ayer';
     }
-    return my_date('d/m/Y', $marca);
+    return ct_my_date('d/m/Y', strtotime($fecha_sql));
 }
+// </ct_fechas>
 
 $q = trim($mybb->get_input('q', MyBB::INPUT_STRING));
 $q = function_exists('mb_substr') ? mb_substr($q, 0, 120, 'UTF-8') : substr($q, 0, 120);
@@ -206,7 +220,7 @@ $cambios_tecnicas_filas = '';
 $ultimo_dia = '';
 foreach ($entradas_pagina as $entrada) {
     $actual = $entrada['actual'];
-    $dia = date('Y-m-d', strtotime($entrada['tiempo']));
+    $dia = ct_dia_foro($entrada['tiempo']);
     if ($dia !== $ultimo_dia) {
         $ultimo_dia = $dia;
         $cambios_tecnicas_filas .= '<h2 class="ct-grupo-fecha"><span>' . ct_h(ct_fecha_grupo($entrada['tiempo'])) . '</span></h2>';
