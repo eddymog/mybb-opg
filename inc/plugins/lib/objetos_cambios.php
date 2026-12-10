@@ -528,8 +528,8 @@ function opg_objetos_registro_cerrar($db, $audit_id, $antes, $id_objeto, $meta =
 
 /**
  * Interpreta un log. Para un registro estructurado válido devuelve el modelo común (214-DP 6.4); para cualquier
- * otra cosa (sin marca, JSON roto, versión distinta de 1, claves ausentes o de tipo inesperado) devuelve null,
- * sin avisos de PHP. Los formatos antiguos llegan en #46.
+ * otra cosa con la marca (JSON roto, versión distinta de 1, claves ausentes o de tipo inesperado) devuelve null,
+ * sin avisos de PHP. Un log sin la marca se prueba contra los formatos antiguos (opg_objetos_interpretar_antiguo).
  *
  * $username_columna (opcional): usuario de la columna `username`; con él se calcula autor_consistente.
  */
@@ -540,7 +540,7 @@ function opg_objetos_interpretar_log($log, $username_columna = null)
     }
     $log = trim($log);
     if (strncmp($log, OPG_OBJETOS_CAMBIO_MARCA, strlen(OPG_OBJETOS_CAMBIO_MARCA)) !== 0) {
-        return null;
+        return opg_objetos_interpretar_antiguo($log, $username_columna);
     }
     $d = json_decode(substr($log, strlen(OPG_OBJETOS_CAMBIO_MARCA)), true);
     if (!is_array($d) || !isset($d['v']) || $d['v'] !== 1) {
@@ -675,4 +675,366 @@ function opg_objetos_log_a_texto($log)
 {
     $modelo = opg_objetos_interpretar_log($log);
     return $modelo ? opg_objetos_cambio_a_texto($modelo) : '';
+}
+
+// ── Registros antiguos (#46) ──────────────────────────────────────────────────────────────────────
+
+/** Modelo común (214-DP 6.4) de un registro antiguo; los campos propios de cada formato se pasan en $extra. */
+function opg_objetos_modelo_antiguo($extra, $username_columna)
+{
+    $modelo = array(
+        'audit_id' => 0, 'tiempo' => '', 'username' => $username_columna === null ? '' : (string) $username_columna,
+        'formato' => 'legacy', 'accion' => 'actualizacion', 'estado' => 'confirmado',
+        'id_objeto' => 0, 'objeto_id_antes' => '', 'objeto_id' => '',
+        'nombre' => '', 'origen' => '', 'autor' => '',
+        'vis_antes' => null, 'vis_despues' => null,
+        'despues' => array(), 'antes' => array(), 'cambios' => array(),
+        'valores' => array(), 'estado_tras' => array(), 'dudoso' => false,
+        'autor_consistente' => true,
+    );
+    return array_merge($modelo, $extra);
+}
+
+/**
+ * Interpreta un log sin la marca nueva (los 430 registros antiguos, 214-DP 5.1). Devuelve null si no encaja en
+ * ninguno de los formatos conocidos. Solo recibe el texto del log: nunca la razón ni el staff. No aplica
+ * stripslashes (MySQL ya consumió las barras al guardar, QA-22).
+ */
+function opg_objetos_interpretar_antiguo($log, $username_columna = null)
+{
+    if (!is_string($log)) {
+        return null;
+    }
+    $log = trim($log);
+
+    // 1. Alta de objetos_crear.php.
+    if (strncmp($log, 'Nuevo objeto creado de objeto ID', 32) === 0) {
+        if (preg_match('/^Nuevo objeto creado de objeto ID\s+(\S+)\s+\((.*?)\)\.\s*\nEl nuevo objeto posee:\s*\n(.*)$/su', $log, $m) !== 1) {
+            return null;
+        }
+        $cuerpo = $m[3];
+        $valores = array();
+        // calidad y unidades se leen pero se descartan: nunca existieron en el formulario.
+        $guardados = array('nombre', 'categoria', 'dano', 'berries', 'cantidadMaxima', 'imagen');
+        $vistos = 0;
+        while ($cuerpo !== '') {
+            if (preg_match('/^descripcion=(.*)$/su', $cuerpo, $d) === 1) {
+                $valores['descripcion'] = $d[1];
+                $vistos++;
+                break;
+            }
+            if (preg_match('/^(oid|nombre|categoria|calidad|dano|berries|cantidadMaxima|unidades|imagen)=([^\r\n]*)(?:\r\n|\n|\r|$)/u', $cuerpo, $l) !== 1) {
+                // Línea que no encaja: se salta hasta el siguiente salto de línea.
+                $cuerpo = ltrim(substr($cuerpo, strcspn($cuerpo, "\r\n")), "\r\n");
+                continue;
+            }
+            $cuerpo = substr($cuerpo, strlen($l[0]));
+            $v = $l[2];
+            if (substr($v, -1) === ',') {
+                $v = substr($v, 0, -1);
+            }
+            $vistos++;
+            if (in_array($l[1], $guardados, true)) {
+                $valores[$l[1]] = $v;
+            }
+        }
+        if ($vistos === 0) {
+            return null;
+        }
+        return opg_objetos_modelo_antiguo(array(
+            'accion' => 'alta', 'origen' => 'objetos_crear',
+            'objeto_id' => $m[1], 'nombre' => isset($valores['nombre']) ? $valores['nombre'] : '',
+            'despues' => $valores, 'valores' => $valores,
+        ), $username_columna);
+    }
+
+    // 2. Alta o edición de objetos_modificar.php.
+    if (strncmp($log, 'Objeto', 6) === 0) {
+        if (preg_match('/^Objeto\s+(\S+)\s+\((creado|modificado) por (.*?)\):\s*nombre=(.*), categoria=(.*?), subcategoria=(.*)\.\s*$/su', $log, $m) !== 1) {
+            return null;
+        }
+        $tras = array('nombre' => $m[4], 'categoria' => $m[5], 'subcategoria' => $m[6]);
+        $autor = trim($m[3]);
+        return opg_objetos_modelo_antiguo(array(
+            'accion' => $m[2] === 'creado' ? 'alta' : 'actualizacion', 'origen' => 'objetos_modificar',
+            'objeto_id' => $m[1], 'nombre' => $m[4], 'autor' => $autor,
+            'estado_tras' => $tras,
+            'valores' => $m[2] === 'creado' ? $tras : array(),
+            'autor_consistente' => $username_columna === null ? true : strcasecmp(trim((string) $username_columna), $autor) === 0,
+        ), $username_columna);
+    }
+
+    // 3. Retirada antigua: el mismo texto que usan algunas técnicas, por eso va marcada como dudosa (solo staff).
+    if (strncmp($log, 'Remover técnica ID', strlen('Remover técnica ID')) === 0) {
+        if (preg_match('/^Remover técnica ID\s+(\S+)\s+\((.*)\)\. Nuevo ID de la técnica: BORR\1\. Tipo: borrada\.\s*$/su', $log, $m) !== 1) {
+            return null;
+        }
+        return opg_objetos_modelo_antiguo(array(
+            'accion' => 'retirada', 'origen' => 'objetos_crear',
+            'objeto_id_antes' => $m[1], 'objeto_id' => 'BORR' . $m[1], 'dudoso' => true,
+        ), $username_columna);
+    }
+
+    return null;
+}
+
+// ── Renombres y mapa de alias (#46) ───────────────────────────────────────────────────────────────
+
+/**
+ * Lee la cabecera de un registro estructurado de renombre o retirada confirmado (214-DP 3.2). Acepta el orden de
+ * claves del diseño y el que escribe hoy la librería (el estado va después del autor, así que una cabecera cortada
+ * antes de él no se acepta); con el log completo no importa el orden. Devuelve array(accion, id, objeto_id_antes, objeto_id) o null.
+ */
+function opg_objetos_leer_cabecera($texto)
+{
+    if (!is_string($texto)) {
+        return null;
+    }
+    $cad = '"(?:[^"\\\\]|\\\\.)*"';
+    $ini = '/^' . preg_quote(OPG_OBJETOS_CAMBIO_MARCA, '/') . '\{"v":1,"accion":"(renombrado|retirada)",';
+    $texto = ltrim($texto);
+    $antes = $despues = $id = $accion = null;
+    // Orden del diseño (214-DP 3.2): accion, estado, id, ids, origen.
+    $re_a = $ini . '"estado":"confirmado","id":(\d+),"objeto_id_antes":(' . $cad . '),"objeto_id":(' . $cad . '),"origen":"/';
+    // Orden con el que escribe hoy opg_objetos_cambio_construir: accion, id, ids, nombre, origen, autor, estado.
+    $re_b = $ini . '"id":(\d+),"objeto_id_antes":(' . $cad . '),"objeto_id":(' . $cad . '),"nombre":' . $cad . ',"origen":' . $cad . ',"autor":' . $cad . ',"estado":"confirmado",/';
+    if (preg_match($re_a, $texto, $m) === 1 || preg_match($re_b, $texto, $m) === 1) {
+        $accion = $m[1];
+        $id = (int) $m[2];
+        $antes = json_decode($m[3], true);
+        $despues = json_decode($m[4], true);
+    } else {
+        // Último recurso, independiente del orden de claves: el log completo (no una cabecera cortada).
+        $d = strncmp($texto, OPG_OBJETOS_CAMBIO_MARCA, strlen(OPG_OBJETOS_CAMBIO_MARCA)) === 0
+            ? json_decode(substr($texto, strlen(OPG_OBJETOS_CAMBIO_MARCA)), true) : null;
+        if (!is_array($d) || !isset($d['v'], $d['accion'], $d['estado'], $d['id'], $d['objeto_id_antes'], $d['objeto_id'])
+            || $d['v'] !== 1 || $d['estado'] !== 'confirmado' || !in_array($d['accion'], array('renombrado', 'retirada'), true)
+            || !is_int($d['id'])) {
+            return null;
+        }
+        $accion = $d['accion'];
+        $id = $d['id'];
+        $antes = $d['objeto_id_antes'];
+        $despues = $d['objeto_id'];
+    }
+    if (!is_string($antes) || !is_string($despues) || trim($antes) === '' || trim($despues) === '') {
+        return null;
+    }
+    return array('accion' => $accion, 'id' => $id, 'objeto_id_antes' => $antes, 'objeto_id' => $despues);
+}
+
+/** Convierte una fecha (entero, número en texto o 'Y-m-d H:i:s') a entero; null si no se entiende. */
+function opg_objetos_tiempo_entero($t)
+{
+    if (is_int($t)) {
+        return $t;
+    }
+    if (!is_string($t) || trim($t) === '') {
+        return null;
+    }
+    if (ctype_digit(trim($t))) {
+        return (int) trim($t);
+    }
+    $v = strtotime($t);
+    return $v === false ? null : $v;
+}
+
+/**
+ * Mapa de alias a partir de las filas de la consulta de renombres (Q2: id, tiempo y cabecera, o log completo).
+ * Solo cuentan los registros estructurados confirmados de renombre y retirada; el resto de filas se ignora.
+ * No lee razón ni staff.
+ *
+ * Devuelve array(
+ *   'por_antes' => clave normalizada del id viejo => lista (por audit_id) de array(id, audit_id, tiempo, objeto_id_antes, objeto_id),
+ *   'por_id'    => id interno => lista ordenada de los ids que tuvo el objeto.
+ * )
+ */
+function opg_objetos_alias_construir($filas)
+{
+    $mapa = array('por_antes' => array(), 'por_id' => array());
+    if (!is_array($filas)) {
+        return $mapa;
+    }
+    $entradas = array();
+    foreach ($filas as $f) {
+        if (!is_array($f) || !isset($f['id'])) {
+            continue;
+        }
+        $texto = isset($f['cabecera']) ? $f['cabecera'] : (isset($f['log']) ? $f['log'] : null);
+        $c = opg_objetos_leer_cabecera($texto);
+        if ($c === null || opg_objetos_clave_id($c['objeto_id_antes']) === opg_objetos_clave_id($c['objeto_id'])) {
+            continue;
+        }
+        $audit = (int) $f['id'];
+        $entradas[$audit] = array('id' => $c['id'], 'audit_id' => $audit, 'tiempo' => isset($f['tiempo']) ? $f['tiempo'] : '',
+            'objeto_id_antes' => $c['objeto_id_antes'], 'objeto_id' => $c['objeto_id']);
+    }
+    ksort($entradas);
+    foreach ($entradas as $e) {
+        $mapa['por_antes'][opg_objetos_clave_id($e['objeto_id_antes'])][] = $e;
+        if (!isset($mapa['por_id'][$e['id']])) {
+            $mapa['por_id'][$e['id']] = array($e['objeto_id_antes']);
+        }
+        $mapa['por_id'][$e['id']][] = $e['objeto_id'];
+    }
+    return $mapa;
+}
+
+/** Máximo de saltos al seguir una cadena de renombres. */
+const OPG_OBJETOS_ALIAS_MAX_SALTOS = 20;
+
+/**
+ * Sigue la cadena de renombres de un id viejo. $tiempo_ref (fecha del registro antiguo o de la copia) solo se usa
+ * cuando un id tiene varias entradas (id reutilizado, QA-12): se elige la de renombre posterior a esa fecha más
+ * cercana a ella; sin fecha, o con empate entre destinos distintos, queda sin resolver. Un ciclo o una cadena de
+ * más de 20 saltos también queda sin resolver.
+ *
+ * Devuelve array('estado' => sin_alias|resuelto|ambiguo|ciclo|largo, 'objeto_id' => ?string, 'id_objeto' => ?int, 'saltos' => int).
+ * Solo 'resuelto' trae destino.
+ */
+function opg_objetos_alias_resolver($mapa, $objeto_id, $tiempo_ref = null)
+{
+    $res = function ($estado, $dest = null, $id = null, $saltos = 0) {
+        return array('estado' => $estado, 'objeto_id' => $dest, 'id_objeto' => $id, 'saltos' => $saltos);
+    };
+    if (!is_array($mapa) || !isset($mapa['por_antes']) || !is_array($mapa['por_antes'])) {
+        return $res('sin_alias');
+    }
+    $actual = opg_objetos_clave_id($objeto_id);
+    $ref = opg_objetos_tiempo_entero($tiempo_ref);
+    $visitados = array($actual => true);
+    $saltos = 0;
+    $destino = null;
+    $id_destino = null;
+    while (true) {
+        if (empty($mapa['por_antes'][$actual])) {
+            return $saltos === 0 ? $res('sin_alias') : $res('resuelto', $destino, $id_destino, $saltos);
+        }
+        $entradas = $mapa['por_antes'][$actual];
+        if (count($entradas) === 1) {
+            $elegida = $entradas[0];
+        } else {
+            $mejor = array();
+            $mejor_t = null;
+            foreach ($entradas as $e) {
+                $t = opg_objetos_tiempo_entero($e['tiempo']);
+                if ($ref === null) {
+                    $mejor[] = $e;
+                } elseif ($t !== null && $t >= $ref) {
+                    if ($mejor_t === null || $t < $mejor_t) {
+                        $mejor_t = $t;
+                        $mejor = array($e);
+                    } elseif ($t === $mejor_t) {
+                        $mejor[] = $e;
+                    }
+                }
+            }
+            $destinos = array();
+            foreach ($mejor as $e) {
+                $destinos[opg_objetos_clave_id($e['objeto_id'])] = $e;
+            }
+            if (count($destinos) !== 1) {
+                return $res('ambiguo', null, null, $saltos);
+            }
+            $elegida = reset($destinos);
+        }
+        $saltos++;
+        if ($saltos > OPG_OBJETOS_ALIAS_MAX_SALTOS) {
+            return $res('largo', null, null, $saltos);
+        }
+        $destino = $elegida['objeto_id'];
+        $id_destino = $elegida['id'];
+        $siguiente = opg_objetos_clave_id($destino);
+        if (isset($visitados[$siguiente])) {
+            return $res('ciclo', null, null, $saltos);
+        }
+        $visitados[$siguiente] = true;
+        $t = opg_objetos_tiempo_entero($elegida['tiempo']);
+        if ($t !== null) {
+            $ref = $t;
+        }
+        $actual = $siguiente;
+    }
+}
+
+/**
+ * Une un registro antiguo (modelo de opg_objetos_interpretar_antiguo, con 'tiempo' ya puesto por el llamador) con
+ * su objeto actual (214-DP 5.2). $filas_actuales: filas de mybb_op_objetos (como Q3: al menos id y objeto_id).
+ * Primero el mapa de alias (con la fecha del registro); si no hay alias, las filas con ese objeto_id. Con alias
+ * dudoso, o resuelto pero sin fila viva, queda sin objeto (solo staff); no se vuelve al id viejo.
+ *
+ * Devuelve array('estado' => resuelto|sin_objeto, 'via' => alias|objeto_id|null, 'filas' => lista, 'alias' => estado del alias).
+ */
+function opg_objetos_resolver_antiguo($modelo, $mapa, $filas_actuales)
+{
+    $vacio = array('estado' => 'sin_objeto', 'via' => null, 'filas' => array(), 'alias' => 'sin_alias');
+    if (!is_array($modelo) || !isset($modelo['objeto_id']) || !is_array($filas_actuales)) {
+        return $vacio;
+    }
+    $tiempo = isset($modelo['tiempo']) ? $modelo['tiempo'] : null;
+    $alias = opg_objetos_alias_resolver($mapa, $modelo['objeto_id'], $tiempo);
+    $vacio['alias'] = $alias['estado'];
+    if ($alias['estado'] === 'sin_alias') {
+        $clave = opg_objetos_clave_id($modelo['objeto_id']);
+        $via = 'objeto_id';
+    } elseif ($alias['estado'] === 'resuelto') {
+        $clave = opg_objetos_clave_id($alias['objeto_id']);
+        $via = 'alias';
+    } else {
+        return $vacio;
+    }
+    $filas = array();
+    foreach ($filas_actuales as $f) {
+        if (is_array($f) && isset($f['objeto_id']) && opg_objetos_clave_id($f['objeto_id']) === $clave) {
+            $filas[] = $f;
+        }
+    }
+    if (!$filas) {
+        $vacio['via'] = $via;
+        return $vacio;
+    }
+    return array('estado' => 'resuelto', 'via' => $via, 'filas' => $filas, 'alias' => $alias['estado']);
+}
+
+// ── Base de una copia (#46) ───────────────────────────────────────────────────────────────────────
+
+/** Prefijo (id del objeto base) del id de una copia: BASE-uid-n o BASE-n. null si no tiene ese patrón. */
+function opg_objetos_copia_prefijo($objeto_id)
+{
+    $id = trim((string) $objeto_id);
+    if (preg_match('/^(.+)-\d+-\d+$/u', $id, $m) === 1 || preg_match('/^(.+)-\d+$/u', $id, $m) === 1) {
+        return $m[1];
+    }
+    return null;
+}
+
+/**
+ * Objeto base de una copia, siguiendo los renombres (112-GD 5.4.3). El llamador ya sabe que es una copia
+ * (custom = 1 en la base: un id como BARCO-2 con custom = 0 no es una copia, QA-26).
+ * Si el prefijo existe hoy como objeto de catálogo (custom = 0), gana esa fila; si no, el mapa de alias
+ * ($fecha_copia = fecha_creacion de la copia, para ids reutilizados); si no, sin base.
+ *
+ * Devuelve null si el id no tiene patrón de copia, o array('prefijo', 'base_objeto_id' (?string), 'base_id' (?int),
+ * 'via' (catalogo|alias|null)).
+ */
+function opg_objetos_copia_base($objeto_id, $mapa, $filas_catalogo, $fecha_copia = null)
+{
+    $prefijo = opg_objetos_copia_prefijo($objeto_id);
+    if ($prefijo === null) {
+        return null;
+    }
+    $clave = opg_objetos_clave_id($prefijo);
+    if (is_array($filas_catalogo)) {
+        foreach ($filas_catalogo as $f) {
+            if (is_array($f) && isset($f['objeto_id']) && empty($f['custom']) && opg_objetos_clave_id($f['objeto_id']) === $clave) {
+                return array('prefijo' => $prefijo, 'base_objeto_id' => (string) $f['objeto_id'],
+                    'base_id' => isset($f['id']) ? (int) $f['id'] : null, 'via' => 'catalogo');
+            }
+        }
+    }
+    $alias = opg_objetos_alias_resolver($mapa, $prefijo, $fecha_copia);
+    if ($alias['estado'] === 'resuelto') {
+        return array('prefijo' => $prefijo, 'base_objeto_id' => $alias['objeto_id'], 'base_id' => $alias['id_objeto'], 'via' => 'alias');
+    }
+    return array('prefijo' => $prefijo, 'base_objeto_id' => null, 'base_id' => null, 'via' => null);
 }
