@@ -323,8 +323,7 @@ function opg_rec_nivel_narrador($ficha)
  * Devuelve las cantidades, los incrementos de ficha (relativos, como hoy), la
  * experiencia para mybb_users y el texto del log.
  */
-/** $con_cofre: solo el narrador principal recibe los cofres; los demás narradores cobran el resto sin cofre. */
-function opg_rec_calcular_narrador($ficha, $porcentaje, $tier, $exp_mensual_actual, $con_cofre = true)
+function opg_rec_calcular_narrador($ficha, $porcentaje, $tier, $exp_mensual_actual)
 {
     list($nivel, $conocido) = opg_rec_nivel_narrador($ficha);
     $base = OPG_REC_NARRADOR[$nivel][$tier];
@@ -355,8 +354,8 @@ function opg_rec_calcular_narrador($ficha, $porcentaje, $tier, $exp_mensual_actu
         'excedente' => (int) $excedente,
         'kuros' => $kuros,
         'nikas' => $nikas,
-        'cofre' => $con_cofre ? $base['cofre'] : '',
-        'cofre_cantidad' => $con_cofre ? (int) $base['cofre_cantidad'] : 0,
+        'cofre' => $base['cofre'],
+        'cofre_cantidad' => (int) $base['cofre_cantidad'],
         'exp_mensual_antes' => $exp_mensual_actual,
         'exp_mensual_despues' => $exp_mensual_actual + $exp_a_entregar,
         'sets_ficha' => $sets,
@@ -584,9 +583,7 @@ function opg_rec_mensaje_resumen($datos)
                 $m .= "[*][b]Exp mensual:[/b] " . $c['exp_mensual_despues'] . " / " . OPG_REC_EXP_NARRADOR_MENSUAL . "\n";
             }
             $m .= "[*][b]Nikas:[/b] +{$c['nikas']} NK\n";
-            if (!empty($c['cofre_cantidad'])) {
-                $m .= "[*][b]Cofres:[/b] {$c['cofre_cantidad']}x {$c['cofre']}\n";
-            }
+            $m .= "[*][b]Cofres:[/b] {$c['cofre_cantidad']}x {$c['cofre']}\n";
             $m .= "[/list]\n\n";
             $m .= "[b]Bonificaciones:[/b]\n";
             $m .= "[list]\n";
