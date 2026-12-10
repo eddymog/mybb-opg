@@ -174,8 +174,8 @@ Hallazgo para una fase futura: como el id de una creación única empieza por el
 
 | ID | Decisión | Opciones | Recomendación del PM |
 |---|---|---|---|
-| D-1 | Qué pasa con `/op/objetos_unicos.php` | A: redirección 301 al catálogo con el filtro "No listados". B: redirección al catálogo sin filtro. C: borrarla. | **A**: no rompe enlaces viejos y lleva a lo mismo que se veía. |
-| D-2 | Cómo se presentan los invisibles | A: mezclados con el resto, con una marca "No listado" y un filtro. B: en una sección aparte al final de cada categoría. C: ocultos por defecto, con un filtro para verlos. | **A**: es lo más simple de usar y coherente con la transparencia. |
+| D-1 | Qué pasa con `/op/objetos_unicos.php` | A: redirección 301 al catálogo con el filtro "No listados". B: redirección al catálogo sin filtro. C: borrarla. | **Decidido: B**, redirección 301 sin filtro (sección 12.1; ya no existe el concepto "No listados"). |
+| D-2 | Cómo se presentan los invisibles | (sustituida por la sección 12.1) | **Decidido:** mezclados en sus categorías con etiqueta de origen y filtro "Origen". |
 | D-3 | Creaciones únicas de personaje (id numérico) | A: se muestran como cualquier objeto, con la marca "Creación única". B: además, se indica de qué personaje es si se sabe. C: no se muestran. | **Decidido: A** (2026-12-10). B queda para una fase futura. |
 | D-4 | Tamaño de página | 24, 48 o 96 objetos. | **48**. |
 | D-5 | Objetos excluidos a mano (`LLST001`, `NEKA`, `CFF010...`) | A: siguen excluidos (lista en una constante). B: se muestran también. | **Decidido: siguen excluidos, como hoy** (2026-12-10). |
