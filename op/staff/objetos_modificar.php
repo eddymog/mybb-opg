@@ -190,9 +190,86 @@ function objetos_guardar($db, $campos, $objeto_id_old, $objeto_id_new, $meta)
 }
 // </objetos_guardar>
 
+// ── Retirada con historial (#45) ─────────────────────────────────────────────
+// Retirar un objeto = renombrarlo a BORR + su ID y pasarlo a la categoria "borrada" (como hacia
+// objetos_crear.php). Se localiza por id interno; el registro se abre antes y se cierra despues.
+// No toca mybb_op_inventario. Vive entre marcadores para que tests/objetos/retirar_db.php la ejecute.
+
+// <objetos_retirar>
+/** Comprueba que se puede retirar. Devuelve array('err' => texto) o array('fila' => fila, 'destino' => 'BORR...'). */
+function objetos_retirar_validar($db, $id_interno)
+{
+    $fila = (int) $id_interno > 0 ? opg_objetos_registro_fila($db, (int) $id_interno) : null;
+    if ($fila === null) {
+        return array('err' => 'No se ha encontrado el objeto que se quería retirar.');
+    }
+    $categoria = strtolower(trim((string) $fila['categoria']));
+    if (strncmp(opg_objetos_clave_id(trim((string) $fila['objeto_id'])), 'BORR', 4) === 0 || $categoria === 'borrada') {
+        return array('err' => 'Este objeto ya está retirado (su ID empieza por BORR). No se ha cambiado nada.');
+    }
+    $destino = 'BORR' . $fila['objeto_id'];
+    if (opg_objetos_id_ocupado($db, $destino, (int) $fila['id'])) {
+        return array('err' => 'Ya existe un objeto retirado con el ID ' . htmlspecialchars($destino, ENT_QUOTES, 'UTF-8') . '; cambia antes ese ID.');
+    }
+    return array('fila' => $fila, 'destino' => $destino);
+}
+
+function objetos_retirar($db, $id_interno, $meta)
+{
+    $v = objetos_retirar_validar($db, $id_interno);
+    if (isset($v['err'])) {
+        return array('tipo' => 'err', 'texto' => $v['err']);
+    }
+    $fila = $v['fila'];
+    $destino = $v['destino'];
+
+    $aud = opg_objetos_registro_abrir($db, $fila, array('objeto_id' => $destino, 'categoria' => 'borrada'), $meta);
+    if ($aud <= 0) {
+        return array('tipo' => 'err', 'texto' => 'No se pudo registrar el cambio; no se ha guardado nada.');
+    }
+    $db->query("UPDATE `mybb_op_objetos` SET `objeto_id`='" . $db->escape_string($destino) . "', `categoria`='borrada' WHERE `id`=" . (int) $fila['id']
+        . " AND `objeto_id`='" . $db->escape_string($fila['objeto_id']) . "'");
+    opg_objetos_registro_cerrar($db, $aud, $fila, (int) $fila['id']);
+
+    return array('tipo' => 'ok', 'texto' => 'Objeto «' . htmlspecialchars((string) $fila['nombre'], ENT_QUOTES, 'UTF-8') . '» retirado. Ahora figura como '
+        . htmlspecialchars($destino, ENT_QUOTES, 'UTF-8') . ' en la categoría «borrada».');
+}
+// </objetos_retirar>
+
 // ── POST: crear/modificar ────────────────────────────────────────────────────
 
-if ($mybb->request_method == 'post') {
+$retirar_confirmar = '';
+
+// ── POST: retirar (dos pasos: sin confirmar=1 solo se muestra el aviso y no se escribe nada) ──
+if ($mybb->request_method == 'post' && $mybb->get_input('accion', MyBB::INPUT_STRING) === 'retirar') {
+    verify_post_check($mybb->get_input('my_post_key'));
+
+    $id_interno = $mybb->get_input('id_interno', MyBB::INPUT_INT);
+    $objeto_id_actual = trim($mybb->get_input('objeto_id', MyBB::INPUT_STRING));
+    $v = objetos_retirar_validar($db, $id_interno);
+
+    if (isset($v['err'])) {
+        $resultado = array('tipo' => 'err', 'texto' => $v['err']);
+    } elseif ($mybb->get_input('confirmar', MyBB::INPUT_INT) !== 1) {
+        $resultado = null;
+        $retirar_confirmar = '1'; // sigue al formulario de abajo, que pinta la confirmacion
+    } else {
+        $resultado = objetos_retirar($db, $id_interno, array(
+            'origen'   => 'objetos_modificar',
+            'uid'      => $uid,
+            'username' => (string) $mybb->user['username'],
+        ));
+    }
+
+    if ($resultado !== null) {
+        my_setcookie(OBJETOS_MSG_COOKIE, base64_encode(json_encode(array('tipo' => $resultado['tipo'], 'texto' => $resultado['texto']))), 15, true);
+        $destino_url = $resultado['tipo'] === 'ok' ? 'BORR' . $v['fila']['objeto_id'] : $objeto_id_actual;
+        header('Location: ' . objetos_url($destino_url));
+        exit;
+    }
+}
+
+if ($mybb->request_method == 'post' && $retirar_confirmar === '') {
     verify_post_check($mybb->get_input('my_post_key'));
 
     $objeto_id_old = trim($mybb->get_input('objeto_id_old', MyBB::INPUT_STRING));
@@ -256,6 +333,15 @@ if ($objeto_id !== '') {
     $objeto = $db->fetch_array($db->query("SELECT * FROM `mybb_op_objetos` WHERE objeto_id='" . $db->escape_string($objeto_id) . "'"));
 }
 
+if ($retirar_confirmar === '1') {
+    // El segundo paso trabaja sobre el id interno recibido (puede haber IDs duplicados heredados).
+    $fila_retirar = opg_objetos_registro_fila($db, $mybb->get_input('id_interno', MyBB::INPUT_INT));
+    if ($fila_retirar !== null) {
+        $objeto = $db->fetch_array($db->query("SELECT * FROM `mybb_op_objetos` WHERE id=" . (int) $fila_retirar['id']));
+        $objeto_id = (string) $objeto['objeto_id'];
+    }
+}
+
 // $objeto_esc: mismos campos, ya escapados con htmlspecialchars para pintar en
 // el template (value="{$objeto_esc['x']}"). El original interpolaba {$objeto['x']}
 // crudo — un nombre/descripción con comillas rompía el atributo o inyectaba HTML.
@@ -265,6 +351,26 @@ foreach ($OBJETOS_CAMPOS_FORM as $campo) {
     $objeto_esc[$campo] = htmlspecialchars($objeto ? (string) $objeto[$campo] : '', ENT_QUOTES, 'UTF-8');
 }
 $objeto_id_esc = htmlspecialchars($objeto_id, ENT_QUOTES, 'UTF-8');
+
+// Bloque "Retirar objeto" (#45): el boton solo al editar un objeto que existe y no esta retirado.
+$retirar_boton = '';
+$retirar_id_interno = 0;
+$retirar_id_esc = '';
+$retirar_url_cancelar = '';
+if ($objeto) {
+    $retirar_id_interno = (int) $objeto['id'];
+    $retirar_id_esc = htmlspecialchars((string) $objeto['objeto_id'], ENT_QUOTES, 'UTF-8');
+    $retirar_url_cancelar = htmlspecialchars(objetos_url((string) $objeto['objeto_id']), ENT_QUOTES, 'UTF-8');
+    $ya_retirado = strncmp(opg_objetos_clave_id(trim((string) $objeto['objeto_id'])), 'BORR', 4) === 0
+        || strtolower(trim((string) $objeto['categoria'])) === 'borrada';
+    if ($ya_retirado) {
+        $retirar_confirmar = '';
+    } elseif ($retirar_confirmar === '') {
+        $retirar_boton = '1';
+    }
+} else {
+    $retirar_confirmar = '';
+}
 
 eval("\$page = \"".$templates->get("staff_objetos_modificar")."\";");
 output_page($page);
