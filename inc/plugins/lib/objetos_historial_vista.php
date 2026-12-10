@@ -2,6 +2,10 @@
 /**
  * HTML del historial público de objetos (#49, 214-UI secciones 3, 6 y 7 con las resoluciones del UI Designer).
  *
+ * (Desde #50 el final del archivo, a partir de "Página pública", añade la lógica de op/historial_objetos.php: parámetros,
+ * filtros, chips, paginación, estados y las dos funciones que leen de la base de datos, que reciben $db como argumento.
+ * Lo anterior sigue siendo puro.)
+ *
  * Librería pura (sin base de datos, sin sesión, sin globales): recibe las vistas ya filtradas que produce
  * opg_objetos_hist_vista() (objetos_cambios.php, #47) y devuelve el HTML de cada entrada: cabecera, aviso de
  * copia, ficha compacta del objeto, bloque propio del tipo (tabla, comparaciones, bandas), "Qué cambia para ti" y
@@ -1146,11 +1150,20 @@ function opg_objetos_vh_accion_de_tipo($tipo)
 /**
  * Elemento filtrable: la vista (ya filtrada para el visor) más lo que necesita la página. $obj: id interno del
  * objeto de la entrada (0 si no se resolvió); $fila: fila actual del catálogo o null; $nombres: uid => nombre de
- * personaje, para que la búsqueda encuentre los nombres de `crafteo_usuarios`.
+ * personaje, para que la búsqueda encuentre los nombres de `crafteo_usuarios`. $ids_objeto: todos los id que ha tenido el
+ * objeto (mapa de alias, consulta sin periodo): así el historial de un objeto renombrado es uno solo aunque el
+ * renombre quede fuera del periodo.
  */
-function opg_objetos_vh_item($v, $obj = 0, $fila = null, $nombres = array())
+function opg_objetos_vh_item($v, $obj = 0, $fila = null, $nombres = array(), $ids_objeto = array())
 {
     $texto = opg_objetos_hist_texto_busqueda($v);
+    $alias = $v['alias'];
+    foreach ($ids_objeto as $a) {
+        if (is_string($a) && $a !== '' && !in_array($a, $alias, true)) {
+            $alias[] = $a;
+            $texto .= "\n" . $a;
+        }
+    }
     if ($nombres) {
         foreach (opg_objetos_vh_uids_necesarios(array($v)) as $u) {
             if (isset($nombres[$u]) && trim((string) $nombres[$u]) !== '') {
@@ -1165,7 +1178,7 @@ function opg_objetos_vh_item($v, $obj = 0, $fila = null, $nombres = array())
         && isset($fila['subcategoria'])) {
         $sub = trim((string) $fila['subcategoria']);
     }
-    return array('v' => $v, 'obj' => (int) $obj, 'fila' => is_array($fila) ? $fila : null, 'texto' => $texto,
+    return array('v' => $v, 'obj' => (int) $obj, 'fila' => is_array($fila) ? $fila : null, 'texto' => $texto, 'alias' => $alias,
         'cat' => isset($cab['categoria']) ? trim((string) $cab['categoria']) : '', 'subcat' => $sub,
         'tier' => isset($cab['tier']) ? trim((string) $cab['tier']) : '');
 }
@@ -1196,7 +1209,7 @@ function opg_objetos_vh_filtrar($items, $f, $ignorar = array())
     if ($q !== '') {
         foreach ($items as $it) {
             if ($it['obj'] > 0 && !isset($ids_q[$it['obj']])) {
-                foreach ($it['v']['alias'] as $a) {
+                foreach ($it['alias'] as $a) {
                     if (mb_stripos((string) $a, $q, 0, 'UTF-8') !== false) {
                         $ids_q[$it['obj']] = true;
                         break;
@@ -1864,7 +1877,7 @@ function opg_objetos_vh_construir($db, $entrada, $sesion, $ahora)
     }
     $items = array();
     foreach ($vistas as $x) {
-        $items[] = opg_objetos_vh_item($x[0], $x[1], $x[2], $nombres);
+        $items[] = opg_objetos_vh_item($x[0], $x[1], $x[2], $nombres, $x[1] > 0 && isset($r['mapa']['por_id'][$x[1]]) ? $r['mapa']['por_id'][$x[1]] : array());
     }
     $total_periodo = count($items);
 

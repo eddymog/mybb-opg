@@ -285,6 +285,11 @@ $h = opg_objetos_vh_html_subcategorias($op['subcategorias'], 'Escudos');
 p('opciones: optgroup y selección', array(tiene($h, '<optgroup label="Armas">'), tiene($h, '<option value="Escudos" selected>Escudos</option>')), array(true, true));
 p('opciones: un valor elegido fuera de la lista se conserva escapado', tiene(opg_objetos_vh_html_opciones(array('1' => 'Tier 1'), '"><x', 'Todos'), '<option value="&quot;&gt;&lt;x" selected>'), true);
 
+// Historial único de un objeto renombrado cuyo renombre queda fuera del periodo: los id del mapa de alias cuentan.
+$solo_nuevo = array(opg_objetos_vh_item($items[0]['v'], 5123, null, array(), array('KAT000', 'KAT001')), opg_objetos_vh_item($items[3]['v'], 6001));
+p('buscar: id anterior que solo está en el mapa de alias', ids(opg_objetos_vh_filtrar($solo_nuevo, f(array('q' => 'kat000')))), array(100));
+p('buscar: el id extra no se repite en los alias', $solo_nuevo[0]['alias'], array('KAT001', 'KAT000'));
+
 if ($fallos > 0) {
     echo "FALLOS: {$fallos} de {$total}\n";
     exit(1);
