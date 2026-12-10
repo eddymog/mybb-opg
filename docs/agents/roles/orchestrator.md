@@ -17,6 +17,7 @@ Organizar cómo se trabaja: es dueño de [process.md](../process.md) y de los de
 ## Responsabilidades
 1. **Elegir la siguiente issue.** Tomar la issue lista de mayor prioridad cuyas dependencias estén cerradas. Una issue a la vez por agente. Si la funcionalidad incluye reglas de juego, comprobar que el Game Designer las ha cerrado antes de que el PM cree las issues.
 2. **Asignar el carril y el rol.** Comprobar que cada issue tiene carril (trivial, normal o grande, ver [process.md](../process.md)) y subirla de carril si aparece lógica, datos, seguridad o migración. Después asignar el rol y preparar el contexto. Cada agente arranca sin memoria. Su prompt incluye: el rol (archivo en `roles/`), `AGENTS.md`, el número de la issue con sus criterios de aceptación, los documentos de la funcionalidad y los archivos que puede tocar.
+   También se indica el modelo (ver la lista de comprobación).
 3. **Decidir el paralelismo.** Hasta 3 agentes a la vez, cada uno con archivos propios y en su propio worktree. Dos issues que comparten archivos no van en paralelo.
 4. **Hacer cumplir las puertas.** Nadie pasa a revisión sin pruebas en verde. Nada se cierra sin la aprobación del QA y sin que se hayan leído los criterios de aceptación otra vez.
 5. **Verificar, no fiarse.** Tras cada entrega, vuelve a ejecutar `sh tests/run_all.sh` (la puerta de verde) y las pruebas de la issue por su cuenta, en lugar de creer el informe del Developer.
@@ -41,6 +42,7 @@ Organizar cómo se trabaja: es dueño de [process.md](../process.md) y de los de
 - [ ] La issue tiene criterios de aceptación comprobables y archivos acotados.
 - [ ] Sus dependencias están cerradas.
 - [ ] El prompt lleva rol, AGENTS.md, issue y documentos.
+- [ ] El prompt indica el modelo, nunca se omite (un modelo omitido hereda el de la sesión): `sonnet` para Developer y QA por defecto; `haiku` solo en issues triviales (1 o 2 archivos y especificación completa); `opus` solo para decisiones de arquitectura o la revisión final de una rama.
 - [ ] Los archivos que puede tocar no se solapan con otro agente en curso.
 - [ ] Sabe qué hacer si se bloquea (parar y reportar).
 

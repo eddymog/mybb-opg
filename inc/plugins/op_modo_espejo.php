@@ -2,7 +2,7 @@
 /**
  * OPG - Modo espejo.
  *
- * Permite a FID 315 (y solo a esa cuenta) reflejar la sesion de cualquier
+ * Permite a FID 10 (y solo a esa cuenta) reflejar la sesion de cualquier
  * usuario para debug, sin tocar su contrasena ni su loginkey, y sin crear
  * ningun vinculo persistente en la base de datos. Todo el estado vive en
  * cookies (ver docs/200_DesignPlan_ModoEspejo.md).
@@ -12,7 +12,7 @@ if (!defined('IN_MYBB')) {
     die('Direct access not allowed.');
 }
 
-define('OP_MODO_ESPEJO_ADMIN_UID', 315);
+define('OP_MODO_ESPEJO_ADMIN_UID', 10);
 define('OP_MODO_ESPEJO_TTL', 7200);
 define('OP_MODO_ESPEJO_COOKIE_RETORNO', 'modo_espejo_retorno');
 define('OP_MODO_ESPEJO_COOKIE_ACTIVO', 'modo_espejo_activo');

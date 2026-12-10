@@ -2,7 +2,7 @@
 /**
  * Staff - Modo espejo.
  *
- * Exclusivo de FID 315: permite reflejar la sesion de cualquier usuario
+ * Exclusivo de FID 10: permite reflejar la sesion de cualquier usuario
  * para debug, sin tocar su contrasena. Ver docs/100_Requirements_ModoEspejo.md,
  * docs/200_DesignPlan_ModoEspejo.md y docs/300_ImplementationPlan_ModoEspejo.md.
  */

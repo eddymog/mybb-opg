@@ -200,7 +200,7 @@ if ($intercambio == 'true' && ($berries != '' && intval($berries) >= 0) ) {
                 $objeto_nombre = $objeto_actual['nombre'];
                 $objeto_subcategoria = strtolower($objeto_actual['subcategoria'] ?? '');
 
-                if ($objeto_comerciable < 1 && ($objeto_tier <= 5 || $objeto_subcategoria === 'AKUMA NO MI')) {
+                if ($objeto_comerciable < 1 && ($objeto_tier <= 5 || $objeto_subcategoria === 'akuma no mi')) {
                     $has_objeto_r = false;
                     $has_objeto_u = false;
         
