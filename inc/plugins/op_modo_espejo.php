@@ -2,7 +2,7 @@
 /**
  * OPG - Modo espejo.
  *
- * Permite a FID 10 (y solo a esa cuenta) reflejar la sesion de cualquier
+ * Permite a las cuentas de OP_MODO_ESPEJO_ADMIN_UIDS (y solo a ellas) reflejar la sesion de cualquier
  * usuario para debug, sin tocar su contrasena ni su loginkey, y sin crear
  * ningun vinculo persistente en la base de datos. Todo el estado vive en
  * cookies (ver docs/200_DesignPlan_ModoEspejo.md).
@@ -12,7 +12,8 @@ if (!defined('IN_MYBB')) {
     die('Direct access not allowed.');
 }
 
-define('OP_MODO_ESPEJO_ADMIN_UID', 10);
+// Cuentas que pueden usar el modo espejo.
+define('OP_MODO_ESPEJO_ADMIN_UIDS', '315,850');
 define('OP_MODO_ESPEJO_TTL', 7200);
 define('OP_MODO_ESPEJO_COOKIE_RETORNO', 'modo_espejo_retorno');
 define('OP_MODO_ESPEJO_COOKIE_ACTIVO', 'modo_espejo_activo');
@@ -24,13 +25,22 @@ function op_modo_espejo_info()
 {
     return array(
         'name' => 'OPG - Modo espejo',
-        'description' => 'Permite a FID 315 reflejar la sesion de cualquier usuario para debug, sin tocar contrasenas.',
+        'description' => 'Permite a las cuentas autorizadas (FID 315 y 850) reflejar la sesion de cualquier usuario para debug, sin tocar contrasenas.',
         'website' => '',
-        'author' => 'OPG',
+        'author' => 'Cascabelles',
         'authorsite' => '',
         'version' => '1.0',
         'compatibility' => '18*',
     );
+}
+
+/**
+ * True si el uid puede usar el modo espejo.
+ */
+function op_modo_espejo_es_admin($uid)
+{
+    $uid = (int) $uid;
+    return $uid > 0 && in_array($uid, array_map('intval', explode(',', OP_MODO_ESPEJO_ADMIN_UIDS)), true);
 }
 
 function op_modo_espejo_activate() {}
@@ -39,7 +49,7 @@ function op_modo_espejo_deactivate() {}
 /**
  * Parsea y valida el formato de la cookie de retorno:
  * "<uid_admin>_<loginkey_admin>|<expira_ts>". Devuelve null si el formato
- * es invalido o si el uid embebido no es el de la cuenta administradora
+ * es invalido o si el uid embebido no es de una cuenta autorizada
  * — nunca confia en el contenido crudo de la cookie.
  */
 function op_modo_espejo_parsear_retorno($valor)
@@ -51,11 +61,12 @@ function op_modo_espejo_parsear_retorno($valor)
     list($mybbuserOriginal, $expiraTs) = explode('|', $valor, 2);
     list($adminUid, $adminLoginkey) = array_pad(explode('_', $mybbuserOriginal, 2), 2, '');
 
-    if ((int) $adminUid !== OP_MODO_ESPEJO_ADMIN_UID || $adminLoginkey === '') {
+    if (!op_modo_espejo_es_admin($adminUid) || $adminLoginkey === '') {
         return null;
     }
 
     return array(
+        'admin_uid' => (int) $adminUid,
         'mybbuser_original' => $mybbuserOriginal,
         'admin_loginkey' => $adminLoginkey,
         'expira_ts' => (int) $expiraTs,
@@ -68,12 +79,16 @@ function op_modo_espejo_parsear_retorno($valor)
  * desde que se activo el modo espejo, este chequeo falla y no se restaura
  * una sesion invalida.
  */
-function op_modo_espejo_loginkey_admin_valido($adminLoginkey)
+function op_modo_espejo_loginkey_admin_valido($adminUid, $adminLoginkey)
 {
     global $db;
 
+    if (!op_modo_espejo_es_admin($adminUid)) {
+        return false;
+    }
+
     $admin = $db->fetch_array($db->simple_select(
-        'users', 'loginkey', "uid='" . OP_MODO_ESPEJO_ADMIN_UID . "'", array('limit' => 1)
+        'users', 'loginkey', "uid='" . (int) $adminUid . "'", array('limit' => 1)
     ));
 
     return $admin && hash_equals((string) $admin['loginkey'], (string) $adminLoginkey);
@@ -133,7 +148,7 @@ function op_modo_espejo_forzar_retorno($retorno)
     my_unsetcookie(OP_MODO_ESPEJO_COOKIE_RETORNO);
     my_unsetcookie(OP_MODO_ESPEJO_COOKIE_ACTIVO);
 
-    if (op_modo_espejo_loginkey_admin_valido($retorno['admin_loginkey'])) {
+    if (op_modo_espejo_loginkey_admin_valido($retorno['admin_uid'], $retorno['admin_loginkey'])) {
         my_setcookie('mybbuser', $retorno['mybbuser_original'], 0, true);
     } else {
         my_unsetcookie('mybbuser'); // sesion de origen ya no es valida
