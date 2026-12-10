@@ -58,6 +58,111 @@ function get_obj_from_query($query) {
     return $obj;
 }
 
+// ─── Máscara de NPC oficial: [personajenpc=NPC_ID] ──────────────────────────
+// Un mensaje con este código se muestra como el NPC del registro (postbit_ficha.php),
+// y los [ficha] / [recursos] escritos DESPUÉS del código usan los datos del NPC.
+// Sólo vale si el autor del mensaje es staff o narrador y el NPC existe y es oficial
+// (no '<uid>-NPC…' ni '<uid>-PET…'). Se comprueba también al publicar (postbit_ficha.php).
+
+/** ¿Puede este usuario usar [personajenpc]? */
+function op_npc_mascara_puede_usar($uid)
+{
+    static $cache = array();
+    $uid = (int) $uid;
+    if ($uid <= 0) return false;
+    if (!array_key_exists($uid, $cache)) {
+        $cache[$uid] = is_staff($uid) || is_narra($uid);
+    }
+    return $cache[$uid];
+}
+
+/**
+ * Busca el código en un mensaje: el texto [personajenpc=ID] o, si otro plugin ya lo
+ * sustituyó, su marca data-personajenpc="ID". Devuelve array(id, posición) o null.
+ */
+function op_npc_mascara_buscar($message)
+{
+    if (preg_match('/\[personajenpc=([A-Za-z0-9_\-]{1,60})\]|data-personajenpc="([A-Za-z0-9_\-]{1,60})"/i', (string) $message, $m, PREG_OFFSET_CAPTURE)) {
+        $id = (isset($m[1]) && $m[1][1] >= 0 && $m[1][0] !== '') ? $m[1][0] : $m[2][0];
+        return array($id, $m[0][1]);
+    }
+    return null;
+}
+
+/** Datos del NPC oficial (con los campos ocultos '???' ya enmascarados) o null si no existe o no es oficial. */
+function op_npc_mascara_npc($npc_id)
+{
+    global $db;
+    static $cache = array();
+    $npc_id = (string) $npc_id;
+    if ($npc_id === '' || preg_match('/^\d+-(NPC|PET)/i', $npc_id)) {
+        return null;
+    }
+    if (!array_key_exists($npc_id, $cache)) {
+        $q = $db->query("SELECT * FROM mybb_op_npcs WHERE npc_id='" . $db->escape_string($npc_id) . "' LIMIT 1");
+        $npc = $db->fetch_array($q) ?: null;
+        if ($npc) {
+            foreach (array('apodo', 'raza', 'altura', 'peso', 'sexo', 'edad', 'rango', 'faccion',
+                           'fuerza', 'resistencia', 'destreza', 'punteria', 'agilidad', 'reflejos', 'voluntad',
+                           'vitalidad', 'energia', 'haki') as $c) {
+                if (substr((string) ($npc[$c] ?? ''), 0, 3) === '???') $npc[$c] = '???';
+            }
+            if (substr((string) $npc['nivel'], 0, 3) === '???') $npc['nivel'] = '?';
+            if (substr((string) $npc['avatar1'], 0, 3) === '???') $npc['avatar1'] = '/images/op/misc/AvatarOculto_One_Piece_Gaiden_Foro_Rol.png';
+            if (substr((string) $npc['avatar2'], 0, 3) === '???') $npc['avatar2'] = '/images/op/misc/WantePerfilOculto_One_Piece_Gaiden_Foro_Rol.png';
+            if ($npc['faccion'] !== '???' && function_exists('op_faccion_normalizar')) {
+                $npc['faccion'] = op_faccion_normalizar($npc['faccion']);
+            }
+            $npc['reputacion'] = (int) ($npc['reputacion'] ?? 0);
+        }
+        $cache[$npc_id] = $npc;
+    }
+    return $cache[$npc_id];
+}
+
+/**
+ * NPC con el que se muestra un punto del mensaje: el del código [personajenpc] si es válido
+ * (autor staff/narrador, NPC oficial existente) y está ANTES de $posicion (null = todo el
+ * mensaje). Si no, null y se usan los datos del personaje del autor.
+ */
+function op_npc_mascara_en($message, $autor_uid, $posicion = null)
+{
+    $encontrado = op_npc_mascara_buscar($message);
+    if (!$encontrado) return null;
+    list($npc_id, $pos) = $encontrado;
+    if ($posicion !== null && $pos > $posicion) return null;
+    if (!op_npc_mascara_puede_usar($autor_uid)) return null;
+    return op_npc_mascara_npc($npc_id);
+}
+
+/**
+ * Convierte un texto del juego escrito por el staff (descripciones de akumas, dominios,
+ * pasivas...) a HTML con el parser de MyBB: saltos de línea, [b], [i], [u], [list][*],
+ * [color], [size], [url], [img]... Se permite HTML porque estos textos ya se mostraban
+ * como HTML y algunos lo usan; sólo los edita el staff.
+ */
+function op_texto_formateado($texto)
+{
+    static $parser = null;
+    $texto = (string) $texto;
+    if (trim($texto) === '') {
+        return '';
+    }
+    if ($parser === null) {
+        require_once MYBB_ROOT . 'inc/class_parser.php';
+        $parser = new postParser;
+    }
+    return $parser->parse_message($texto, array(
+        'allow_html'      => 1,
+        'allow_mycode'    => 1,
+        'allow_smilies'   => 0,
+        'allow_imgcode'   => 1,
+        'allow_videocode' => 0,
+        'nl2br'           => 1,
+        'filter_badwords' => 0,
+    ));
+}
+
 function log_audit($uid, $username, $categoria, $log) {
     global $db;
     $db->query("

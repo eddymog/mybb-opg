@@ -11,6 +11,7 @@
             </div>
         </div>
     </if>
+    {$banda_ficha_html}
     
     <div class="tooltip" style=" position: relative;">
         <div>
@@ -559,6 +560,11 @@
     max-height: 150px;
     overflow-y: auto;
 }
+
+/* Listas y citas dentro de los textos de akuma formateados. */
+.akuma-descripcion-libro ul, .akuma-descripcion-libro ol { margin: 4px 0 6px 0; padding-left: 22px; text-align: left; }
+.akuma-descripcion-libro li { margin: 2px 0; }
+.akuma-descripcion-libro blockquote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid rgba(0,0,0,0.4); }
 
 /* Animaciones para el modal */
 @-webkit-keyframes animatetop {

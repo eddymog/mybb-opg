@@ -105,7 +105,7 @@ function updateOrInsertSecret($db, $query_uid, $field, $value) {
         $defaults = [
             'nombre' => '', 'apodo' => '', 'avatar1' => '', 'avatar2' => '',
             'apariencia' => '', 'personalidad' => '', 'historia' => '',
-            'extra' => '', 'faccion' => 'Civil', 'rango' => 'civil', 'es_visible' => '0',
+            'extra' => '', 'faccion' => 'Civil', 'rango' => 'Ciudadano', 'es_visible' => '0',
         ];
         $defaults[$field] = $value;
         $fields = implode('`, `', array_keys($defaults));
@@ -130,8 +130,10 @@ if ($can_mutate) {
     $cambiar_apodo          = $db->escape_string($mybb->get_input('cambiar_apodo'));
     $cambiar_equipamiento   = $db->escape_string($mybb->get_input('cambiar_equipamiento'));
     $cambiar_cronologia     = $db->escape_string($mybb->get_input('cambiar_cronologia'));
-    $cambiar_avatar1S1      = $db->escape_string($mybb->get_input('cambiar_avatarS1'));
-    $cambiar_avatar2S1      = $db->escape_string($mybb->get_input('cambiar_avatarS2'));
+    // El JS (jscripts/ficha/modales.js) envía cambiar_avatar1S1/cambiar_avatar2S1; se aceptan
+    // también los nombres antiguos. Antes sólo se leían éstos y los avatares nunca se guardaban.
+    $cambiar_avatar1S1      = $db->escape_string($mybb->get_input('cambiar_avatar1S1') !== '' ? $mybb->get_input('cambiar_avatar1S1') : $mybb->get_input('cambiar_avatarS1'));
+    $cambiar_avatar2S1      = $db->escape_string($mybb->get_input('cambiar_avatar2S1') !== '' ? $mybb->get_input('cambiar_avatar2S1') : $mybb->get_input('cambiar_avatarS2'));
     $cambiar_aparienciaS1   = $db->escape_string($mybb->get_input('cambiar_aparienciaS1'));
     $cambiar_personalidadS1 = $db->escape_string($mybb->get_input('cambiar_personalidadS1'));
     $cambiar_historiaS1     = $db->escape_string($mybb->get_input('cambiar_historiaS1'));
@@ -140,6 +142,10 @@ if ($can_mutate) {
     $cambiar_nombreS1       = $db->escape_string($mybb->get_input('cambiar_nombreS1'));
     $cambiar_faccionS1      = $db->escape_string($mybb->get_input('cambiar_faccionS1'));
     $cambiar_visibleS1      = $db->escape_string($mybb->get_input('cambiar_visibleS1'));
+    $cambiar_rangoS1        = $db->escape_string($mybb->get_input('cambiar_rangoS1'));
+    // Facción, rango y visibilidad de la identidad secreta: sólo staff (en la ficha sólo el
+    // staff ve esos botones, pero el servidor no lo comprobaba).
+    $puede_admin_secreta    = is_staff($user_uid) || is_mod($user_uid);
 
     // ─── Actualizaciones de ficha principal ───────────────────────────────────
     if ($cambiar_avatar1      != '') $db->query("UPDATE mybb_op_fichas SET avatar3='$cambiar_avatar1' WHERE fid='$query_uid'");
@@ -164,8 +170,11 @@ if ($can_mutate) {
     if ($cambiar_extrasS1       != '') updateOrInsertSecret($db, $query_uid, 'extra',        $cambiar_extrasS1);
     if ($cambiar_apodoS1        != '') updateOrInsertSecret($db, $query_uid, 'apodo',        $cambiar_apodoS1);
     if ($cambiar_nombreS1       != '') updateOrInsertSecret($db, $query_uid, 'nombre',       $cambiar_nombreS1);
-    if ($cambiar_faccionS1      != '') updateOrInsertSecret($db, $query_uid, 'faccion',      $cambiar_faccionS1);
-    if ($cambiar_visibleS1      != '') updateOrInsertSecret($db, $query_uid, 'es_visible',   $cambiar_visibleS1);
+    if ($puede_admin_secreta) {
+        if ($cambiar_faccionS1  != '') updateOrInsertSecret($db, $query_uid, 'faccion',      $db->escape_string(op_faccion_normalizar($cambiar_faccionS1)));
+        if ($cambiar_rangoS1    != '') updateOrInsertSecret($db, $query_uid, 'rango',        $cambiar_rangoS1);
+        if ($cambiar_visibleS1  != '') updateOrInsertSecret($db, $query_uid, 'es_visible',   ($cambiar_visibleS1 === '1' ? '1' : '0'));
+    }
 
     // ─── Banda sonora (AJAX) ──────────────────────────────────────────────────
     if (isset($_POST['cambiar_banda_sonora_id']) || isset($_POST['cambiar_banda_sonora'])) {
@@ -191,9 +200,9 @@ if ($can_mutate) {
         'cambiar_avatar1', 'cambiar_avatar2', 'cambiar_avatar3', 'cambiar_avatar4', 'cambiar_avatar5',
         'cambiar_apariencia', 'cambiar_personalidad', 'cambiar_historia', 'cambiar_extras', 'cambiar_apodo',
         'cambiar_equipamiento', 'cambiar_cronologia',
-        'cambiar_avatarS1', 'cambiar_avatarS2', 'cambiar_aparienciaS1', 'cambiar_personalidadS1',
+        'cambiar_avatarS1', 'cambiar_avatarS2', 'cambiar_avatar1S1', 'cambiar_avatar2S1', 'cambiar_aparienciaS1', 'cambiar_personalidadS1',
         'cambiar_historiaS1', 'cambiar_extrasS1', 'cambiar_apodoS1', 'cambiar_nombreS1',
-        'cambiar_faccionS1', 'cambiar_visibleS1',
+        'cambiar_faccionS1', 'cambiar_visibleS1', 'cambiar_rangoS1',
     ];
     foreach ($ajax_fields as $field) {
         if (!empty($_POST[$field])) {
@@ -1897,10 +1906,16 @@ if ($is_owner) {
 $ficha_secret1      = null;
 $ficha_secret1_json = 'null';
 
+// La ficha secreta sólo la ven el staff y el dueño: a los demás no se les envía ni
+// siquiera en el JSON de la página (antes iba en el código fuente para cualquiera).
+$puede_ver_secreta = $is_owner || !empty($g_is_staff);
 $query_ficha_secret1 = $db->query("
     SELECT * FROM mybb_op_fichas_secret WHERE fid='$query_uid' AND secret_number='1'
+    " . ($puede_ver_secreta ? "" : " AND 1=0") . "
 ");
 while ($q = $db->fetch_array($query_ficha_secret1)) {
+    // Valores antiguos ('Marine', 'Gob. Mundial', 'Cazador') -> clave oficial de la facción.
+    $q['faccion']      = op_faccion_normalizar($q['faccion']);
     $q['historia1']    = nl2br($q['historia']);
     $q['apariencia1']  = nl2br($q['apariencia']);
     $q['personalidad1']= nl2br($q['personalidad']);
@@ -1908,6 +1923,12 @@ while ($q = $db->fetch_array($query_ficha_secret1)) {
     $ficha_secret1      = $q;
     $ficha_secret1_json = json_encode($q);
 }
+
+// Colores de la identidad secreta: los de SU facción, no los de la facción real.
+$faccion_secreta_nombre = $ficha_secret1 ? op_faccion_nombre_visible($ficha_secret1['faccion']) : '';
+$faccion_secreta_clave  = $ficha_secret1 ? preg_replace('/[^A-Za-z]/', '', $ficha_secret1['faccion']) : '';
+[$faccionColorS1, $romboColorS1, $borderTagColorS1, $rangoColorS1, $borderColorS1, $borderPillColorS1]
+    = op_faccion_colors($ficha_secret1 ? $ficha_secret1['faccion'] : 'Civil');
 
 // ─── Historial ────────────────────────────────────────────────────────────────
 $historial_kuro_array          = [];
@@ -3284,7 +3305,65 @@ if ($mybb->usergroup['cansearch'] == 1) {
 $op_act_cuentas = op_ficha_html_cuentas((int) $query_uid, $usuario);
 $op_staff_gestion = op_ficha_enlaces_gestion((int) $query_uid);
 
+// ─── Banda del personaje (solo identidad principal: la secreta no se muestra aquí) ───
+$banda_ficha_html = '';
+if (is_file(MYBB_ROOT . 'inc/plugins/lib/bandas.php')) {
+    require_once MYBB_ROOT . 'inc/plugins/lib/bandas.php';
+    if ($db->table_exists('op_bandas') && $db->field_exists('owner_identidad', 'op_bandas') && $db->field_exists('identidad', 'op_banda_miembros')) {
+        $bf_id = banda_de((int) $query_uid, BANDA_ID_PRINCIPAL);
+        $bf = $bf_id ? banda_get($bf_id) : null;
+        if ($bf) {
+            list($bf_acento) = banda_paleta(banda_faccion($bf));
+            if ((int) $bf['owner_uid'] === (int) $query_uid) {
+                $bf_rango = $bf['owner_rango'] !== '' ? $bf['owner_rango'] : 'Capitán';
+            } else {
+                $bf_m = $db->fetch_array($db->simple_select('op_banda_miembros', 'rango', "banda_id='" . (int) $bf['id'] . "' AND miembro_uid='" . (int) $query_uid . "'"));
+                $bf_rango = ($bf_m && $bf_m['rango'] !== '') ? $bf_m['rango'] : 'Miembro';
+            }
+            $bf_bandera = banda_url_imagen($bf['bandera']);
+            // Pestaña que asoma por el borde izquierdo del marco; al pasar el ratón la tela se
+            // despliega hacia la derecha (sobre la ficha) y ondea.
+            $banda_ficha_html = "<style>
+#bandaBorde { position:relative; height:0; z-index:6; }
+#bandaBorde .bb-flag { position:absolute; left:-39px; top:18px; display:flex; align-items:flex-start; text-decoration:none; filter:drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
+#bandaBorde .bb-flag:hover { text-decoration:none; }
+#bandaBorde .bb-tira { width:34px; background:$bf_acento; border:3px solid #000; border-right:0; border-radius:8px 0 0 8px; display:flex; flex-direction:column; align-items:center; padding:6px 0; gap:6px; transform-origin:right center; animation:bbMece 3.2s ease-in-out infinite; }
+#bandaBorde .bb-mini { width:26px; height:26px; border-radius:4px; overflow:hidden; background:#000; border:1px solid #000; font-size:16px; display:flex; align-items:center; justify-content:center; }
+#bandaBorde .bb-mini img { width:100%; height:100%; object-fit:cover; display:block; }
+#bandaBorde .bb-vert { writing-mode:vertical-rl; transform:rotate(180deg); font-family:moonGetHeavy; font-size:13px; letter-spacing:3px; color:#fff; text-shadow:1px 1px 0 #000; }
+#bandaBorde .bb-card { max-width:0; overflow:hidden; padding:8px 0; margin-top:-8px; transition:max-width .45s ease; }
+#bandaBorde .bb-flag:hover .bb-card { max-width:220px; }
+#bandaBorde .bb-tela { position:relative; width:200px; background:#1a120c; border:3px solid $bf_acento; border-left:0; border-radius:0 10px 10px 0; overflow:hidden; transform-origin:left center; animation:bbOndea 1.9s ease-in-out infinite; }
+#bandaBorde .bb-tela:after { content:''; position:absolute; top:0; left:0; right:0; bottom:0; pointer-events:none; background:linear-gradient(100deg, rgba(0,0,0,0) 15%, rgba(255,255,255,.14) 32%, rgba(0,0,0,.22) 50%, rgba(255,255,255,.10) 68%, rgba(0,0,0,0) 85%); background-size:250% 100%; animation:bbBrillo 2.6s linear infinite; }
+#bandaBorde .bb-img { height:140px; display:flex; align-items:center; justify-content:center; background:#000; font-size:70px; }
+#bandaBorde .bb-img img { width:100%; height:100%; object-fit:cover; display:block; }
+#bandaBorde .bb-pie { padding:7px 8px 9px; text-align:center; background:linear-gradient(180deg,#2a1d14,#1a120c); }
+#bandaBorde .bb-nombre { font-family:moonGetHeavy; font-size:14px; letter-spacing:1px; color:#fff; line-height:1.15; text-shadow:1px 1px 0 #000; }
+#bandaBorde .bb-rango { font-family:InterRegular,Arial,sans-serif; font-size:11px; color:#d7c8b0; margin-top:2px; }
+@keyframes bbOndea { 0%,100% { transform:skewY(0deg) scaleX(1); } 25% { transform:skewY(1.6deg) scaleX(.985); } 50% { transform:skewY(0deg) scaleX(1); } 75% { transform:skewY(-1.6deg) scaleX(.985); } }
+@keyframes bbBrillo { 0% { background-position:150% 0; } 100% { background-position:-150% 0; } }
+@keyframes bbMece { 0%,100% { transform:skewY(0deg); } 50% { transform:skewY(-2deg); } }
+</style>"
+                . "<div id='bandaBorde'>"
+                . "<a class='bb-flag' href='/op/banda.php?id=" . (int) $bf['id'] . "' title='" . banda_h($bf['nombre']) . " — ver en el registro de tripulaciones'>"
+                . "<div class='bb-tira'><div class='bb-mini'>" . ($bf_bandera ? "<img src='" . banda_h($bf_bandera) . "' alt='' />" : '🏴') . "</div><div class='bb-vert'>" . banda_h(mb_strtoupper(function_exists('banda_etiqueta') ? banda_etiqueta($bf) : 'Tripulación')) . "</div></div>"
+                . "<div class='bb-card'><div class='bb-tela'>"
+                . "<div class='bb-img'>" . ($bf_bandera ? "<img src='" . banda_h($bf_bandera) . "' alt='' />" : '🏴') . "</div>"
+                . "<div class='bb-pie'><div class='bb-nombre'>" . banda_h($bf['nombre']) . "</div>"
+                . "<div class='bb-rango'>" . banda_h($bf_rango) . "</div></div>"
+                . "</div></div></a></div>";
+        }
+    }
+}
+
 // ─── Render templates ─────────────────────────────────────────────────────────
+// Textos del modal de akuma en HTML formateado (BBCode, listas, saltos de línea) y como
+// literal JSON: antes iban entre comillas invertidas y una ` o ${ en el texto rompía la ficha.
+$akuma_json_flags      = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE;
+$akuma_descripcion_js  = json_encode(op_texto_formateado($akuma['descripcion'] ?? ''), $akuma_json_flags) ?: '""';
+$akuma_dominios_js     = json_encode(op_texto_formateado($akuma['dominios'] ?? ''), $akuma_json_flags) ?: '""';
+$akuma_pasivas_js      = json_encode(op_texto_formateado($akuma['pasivas'] ?? ''), $akuma_json_flags) ?: '""';
+
 eval("\$op_ficha_css      = \"".$templates->get("op_ficha_css3")."\";");
 eval("\$op_ficha_portada  = \"".$templates->get("op_ficha_portada")."\";");
 eval("\$op_ficha_biografia= \"".$templates->get("op_ficha_biografia")."\";");

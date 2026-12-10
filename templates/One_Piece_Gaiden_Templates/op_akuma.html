@@ -41,6 +41,17 @@
           text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
       }
       
+      /* Con 7 tiers (incluido Tier GOD) en una fila, el texto va algo más pequeño. */
+      .tierBox span {
+          font-size: 16px;
+          padding: 5px 4px;
+      }
+      
+      /* Textos de akuma formateados (descripción, dominios, pasivas). */
+      .akumaTextoFormateado ul, .akumaTextoFormateado ol { margin: 4px 0 6px 0; padding-left: 22px; text-align: left; }
+      .akumaTextoFormateado li { margin: 2px 0; }
+      .akumaTextoFormateado blockquote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid rgba(0,0,0,0.4); }
+      
       .categoriaBox, .tierBox, .libreBox {
         flex: 1; /* Hace que cada caja ocupe el mismo espacio disponible */
           border-right: 2px solid black; /* Solo para visualización */
@@ -354,6 +365,9 @@
 						<div id="tier6" onclick="filterByTier(6)" class="tierBox filterClass">
 							<span>Tier 6</span>
 						</div>
+						<div id="tier7" onclick="filterByTier(7)" class="tierBox filterClass">
+							<span>Tier GOD</span>
+						</div>
 					</div>
 					<div class="tierRow">
 						<div id="Libre" onclick="filterByLibre('Libre')" class="libreBox filterClass">
@@ -412,7 +426,7 @@
 							<div id="frutaDescripcionBackground" style="margin: auto;background-color: red;margin-top: 46px;width: 483px;text-align: center;margin-bottom: 0px;">
 								<div style="font-family: moonGetHeavy;color: white;font-size: 24px;margin: auto;text-shadow: 2px 2px 1px black;/* margin-top: 46px; */letter-spacing: 2px;">Descripción</div>
 							</div>
-							<div id="frutaDescripcion" style="text-align: justify;margin-top: 11px;font-family: InterRegular;color: black;font-size: 16px;padding: 7px 26px;text-shadow: 1px 0px 0px #0000004d;font-weight: 600;">
+							<div id="frutaDescripcion" class="akumaTextoFormateado" style="text-align: justify;margin-top: 11px;font-family: InterRegular;color: black;font-size: 16px;padding: 7px 26px;text-shadow: 1px 0px 0px #0000004d;font-weight: 600;">
                                 
                             </div>
                             
@@ -474,6 +488,11 @@
 	 </div>z
   </div>
 <script>
+// El tier 7 se muestra como "GOD" en lugar de "7".
+function textoTier(tier) {
+	return parseInt(tier, 10) === 7 ? 'GOD' : tier;
+}
+
 const akumas = {$akumas_json};
 
 function searchByName() {
@@ -581,7 +600,7 @@ for (let i = 0; i < akumas.length; i++) {
                 <div class="nameText">
                     <span class="akumaName">` + nombre + `</span>
                 <br>
-                <span class="akumaDscpt">` + categoria + ` | Tier ` + akumas[i].tier +` | ` + akumas[i].subnombre + `</span>
+                <span class="akumaDscpt">` + categoria + ` | Tier ` + textoTier(akumas[i].tier) +` | ` + akumas[i].subnombre + `</span>
             </div>
                 <img src= '` + frutaImagen +`' class="fruitImage" >	
         </div>
@@ -699,8 +718,8 @@ function clickAkuma(id) {
     $('#frutaNombre').html(akumas[id].nombre);
     $('#frutaSubnombre').html(akumas[id].subnombre);
     $('#frutaTipo').html(akumas[id].categoria);
-    $('#frutaTier').html(akumas[id].tier);
-    $('#frutaDescripcion').html(akumas[id].descripcion);
+    $('#frutaTier').html(textoTier(akumas[id].tier));
+    $('#frutaDescripcion').html(akumas[id].descripcion_html || akumas[id].descripcion || '');
     $('#frutaId').html(akumas[id].akuma_id);
     <if $g_is_staff then>
         $('#frutaId').html("<a href='/op/staff/akumas_modificar.php?akuma_id=" + akumas[id].akuma_id + "'>" + akumas[id].akuma_id + "</a>");
@@ -721,49 +740,49 @@ function clickAkuma(id) {
     $('#frutaPasivasBackground').css('background', frutaGradient);
     
     // Verificar si existen los campos antes de mostrarlos
-    var dominio1 = akumas[id].dominio1 || akumas[id].dominio_basico || 'No disponible';
-    var dominio2 = akumas[id].dominio2 || akumas[id].dominio_intermedio || 'No disponible';
-    var dominio3 = akumas[id].dominio3 || akumas[id].dominio_maestro || 'No disponible';
+    var dominio1 = akumas[id].dominio1_html || 'No disponible';
+    var dominio2 = akumas[id].dominio2_html || 'No disponible';
+    var dominio3 = akumas[id].dominio3_html || 'No disponible';
     
-    var pasiva1 = akumas[id].pasiva1 || akumas[id].pasiva_1 || 'No disponible';
-    var pasiva2 = akumas[id].pasiva2 || akumas[id].pasiva_2 || 'No disponible';
-    var pasiva3 = akumas[id].pasiva3 || akumas[id].pasiva_3 || 'No disponible';
+    var pasiva1 = akumas[id].pasiva1_html || 'No disponible';
+    var pasiva2 = akumas[id].pasiva2_html || 'No disponible';
+    var pasiva3 = akumas[id].pasiva3_html || 'No disponible';
     
-    // Llenar contenido de dominios con escape de caracteres para HTML
+    // Llenar contenido de dominios (HTML ya formateado en el servidor: BBCode, listas, saltos)
     $('#frutaDominioContent').html(
         '<div style="margin-bottom: 15px;">' +
             '<div style="font-family: moonGetHeavy;color: black;font-size: 18px;">Dominio Básico</div>' +
-            '<div style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
-            $('<div>').text(dominio1).html() + '</div>' +
+            '<div class="akumaTextoFormateado" style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
+            dominio1 + '</div>' +
         '</div>' +
         '<div style="margin-bottom: 15px;">' +
             '<div style="font-family: moonGetHeavy;color: black;font-size: 18px;">Dominio Intermedio</div>' +
-            '<div style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
-            $('<div>').text(dominio2).html() + '</div>' +
+            '<div class="akumaTextoFormateado" style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
+            dominio2 + '</div>' +
         '</div>' +
         '<div style="margin-bottom: 15px;">' +
             '<div style="font-family: moonGetHeavy;color: black;font-size: 18px;">Dominio Maestro</div>' +
-            '<div style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
-            $('<div>').text(dominio3).html() + '</div>' +
+            '<div class="akumaTextoFormateado" style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
+            dominio3 + '</div>' +
         '</div>'
     );
     
-    // Llenar contenido de pasivas con escape de caracteres para HTML
+    // Llenar contenido de pasivas (HTML ya formateado en el servidor: BBCode, listas, saltos)
     $('#frutaPasivasContent').html(
         '<div style="margin-bottom: 15px;">' +
             '<div style="font-family: moonGetHeavy;color: black;font-size: 18px;">Pasiva 1</div>' +
-            '<div style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
-            $('<div>').text(pasiva1).html() + '</div>' +
+            '<div class="akumaTextoFormateado" style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
+            pasiva1 + '</div>' +
         '</div>' +
         '<div style="margin-bottom: 15px;">' +
             '<div style="font-family: moonGetHeavy;color: black;font-size: 18px;">Pasiva 2</div>' +
-            '<div style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
-            $('<div>').text(pasiva2).html() + '</div>' +
+            '<div class="akumaTextoFormateado" style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
+            pasiva2 + '</div>' +
         '</div>' +
         '<div style="margin-bottom: 15px;">' +
             '<div style="font-family: moonGetHeavy;color: black;font-size: 18px;">Pasiva 3</div>' +
-            '<div style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
-            $('<div>').text(pasiva3).html() + '</div>' +
+            '<div class="akumaTextoFormateado" style="font-family: InterRegular;color: black;font-size: 14px;text-shadow: 1px 0px 0px #0000004d;">' + 
+            pasiva3 + '</div>' +
         '</div>'
     );
     

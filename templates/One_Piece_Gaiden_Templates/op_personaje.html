@@ -47,7 +47,7 @@
 						{$op_ficha_tecnicas2}
 						{$op_ficha_inventario}
 						{$op_ficha_reset_panel}
-						<if $ficha['secret1'] == '1' && $ficha_secret1 && (($g_is_staff || $is_owner) || $ficha_secret1['es_invisible1'] == 1) then>{$op_ficha_secreto}</if>
+						<if $ficha['secret1'] == '1' && $ficha_secret1 && ($g_is_staff || $is_owner) then>{$op_ficha_secreto}</if>
 
 						<!-- Cronología y banda sonora comparten UNA sola fila con un solo punto de
 						     anclaje (right: 15px acá abajo) — antes cada uno tenía su propio
@@ -78,7 +78,7 @@
 						</div>
 					</div>
 				</div>
-					<if $ficha['secret1'] == '1' && $ficha_secret1 && (($g_is_staff || $is_owner) || $ficha_secret1['es_invisible1'] == 1) then><div style=" display: flex; flex-direction: row; ">
+					<if $ficha['secret1'] == '1' && $ficha_secret1 && ($g_is_staff || $is_owner) then><div style=" display: flex; flex-direction: row; ">
 						<div class='pestana' id='pestana_secreto1' onclick="clickPestana('secreto1');" style="border-end-start-radius: 50px; border-end-end-radius: 50px;border-start-start-radius: 0px; border-start-end-radius: 0px;"><span class="pestana-texto">TOP SECRET</span></div>
 					</div></if>
 				<br><br>
@@ -273,6 +273,9 @@
 let hasAkuma        = !!"{$ficha['akuma']}";
 let hasFullHaki     = !!"{$has_full_haki}";
 let faccionColor    = '{$faccionColor}';
+// Facción secreta (clave oficial: Marina, CipherPol...) y su color, para el fondo de la pestaña TOP SECRET.
+let faccionSecreta  = '{$faccion_secreta_clave}';
+let faccionColorS1  = '{$faccionColorS1}';
 let limite_nivel    = {$ficha['limite_nivel']};
 let faccion         = `{$faccion}`;
 let berries         = {$ficha['berries']};
@@ -340,13 +343,14 @@ let akumaSubnombre = `{$ficha['akuma_subnombre']}`;
 let akumaTier      = `{$akuma['tier']}`;
 let akumaCategoria = `{$akuma['categoria']}`;
 let akumaImagen    = `{$akuma_imagen}`;
-let akumaDescripcion = `{$akuma['descripcion']}`;
-let akumaDominios  = `{$akuma['dominios']}`;
-let akumaPasivas   = `{$akuma['pasivas']}`;
+let akumaDescripcion = {$akuma_descripcion_js};
+let akumaDominios  = {$akuma_dominios_js};
+let akumaPasivas   = {$akuma_pasivas_js};
 let personaje_nombre = `{$ficha['nombre']}`;
 let peso    = `{$ficha['peso']}`;
 let ranuras = `{$ficha['ranuras']}`;
-let ficha_secret1     = {$ficha_secret1_json};
+// Sin fila en mybb_op_fichas_secret llega null y los modales de la ficha secreta fallaban al abrirse.
+let ficha_secret1     = {$ficha_secret1_json} || { nombre: '', apodo: '', faccion: 'Civil', rango: 'Ciudadano', apariencia: '', personalidad: '', historia: '', extra: '', avatar1: '', avatar2: '', es_visible: '0' };
 let hasSecret1        = !!`{$ficha['secret1']}`;
 let equipamiento_espacio = `{$ficha['equipamiento_espacio']}`;
 let implantes         = `{$ficha['implantes']}`.split(',');

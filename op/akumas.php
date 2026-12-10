@@ -34,10 +34,14 @@ $query_ficha = $db->query(" SELECT * FROM mybb_op_fichas WHERE fid='$uid' ");
 while ($f = $db->fetch_array($query_ficha)) { $ficha = $f; }
 
 while ($akuma = $db->fetch_array($query_akumas)) {
+    // Versiones en HTML (BBCode, listas, saltos de línea) para el modal.
+    foreach (array('descripcion', 'dominio1', 'dominio2', 'dominio3', 'pasiva1', 'pasiva2', 'pasiva3') as $campo) {
+        $akuma[$campo . '_html'] = op_texto_formateado($akuma[$campo] ?? '');
+    }
     array_push($akumas, $akuma);
 }
 
-$akumas_json = json_encode($akumas);
+$akumas_json = json_encode($akumas, JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE);
 
 $akuma_magica_query = $db->query(" SELECT * FROM `mybb_op_akumas` WHERE ocupada = 0 ORDER BY RAND() LIMIT 1 ");
 $akuma_magica_query2 = $db->query(" SELECT * FROM `mybb_op_akumas` WHERE ocupada = 0 ORDER BY RAND() LIMIT 1 ");
@@ -53,6 +57,10 @@ while ($q = $db->fetch_array($akuma_magica_query)) {
     $akuma_magica_descripcion = $q['descripcion'];
     $akuma_categoria = $q['categoria'];
     $akuma_tier = $q['tier'];
+}
+// El tier 7 se muestra como "GOD".
+if (isset($akuma_tier) && (int)$akuma_tier === 7) {
+    $akuma_tier = 'GOD';
 }
 
 while ($q = $db->fetch_array($akuma_magica_query2)) { 
