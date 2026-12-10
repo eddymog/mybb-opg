@@ -2,7 +2,7 @@
 
 > Modelo: [110_Requirements_HistorialTecnicas.md](110_Requirements_HistorialTecnicas.md) y [212_DesignPlan_HistorialTecnicas.md](212_DesignPlan_HistorialTecnicas.md).
 > Documentos hermanos: [112_Reglas_HistorialObjetos.md](112_Reglas_HistorialObjetos.md) (Game Designer, "112-GD"), [214_UI_HistorialObjetos.md](214_UI_HistorialObjetos.md) (UI Designer, "214-UI"), [214_DesignPlan_HistorialObjetos.md](214_DesignPlan_HistorialObjetos.md) (Developer, "214-DP") y [314_ImplementationPlan_HistorialObjetos.md](314_ImplementationPlan_HistorialObjetos.md) (plan e issues).
-> Estado: borrador del PM, **revisión 2** (corregida con lo que descubrieron los otros roles; ver la sección 18, "Registro de cambios de este documento"). Las decisiones del usuario siguen pendientes y no se dan por resueltas: donde un requisito depende de una, se indica con "(depende de D-n)" o "(depende de U-n)". La tabla única de decisiones y contradicciones está en el documento 314, sección 6.
+> Estado: **revisión 2 aprobada por el usuario el 2026-12-10, con sus decisiones** (registradas en [314_ImplementationPlan_HistorialObjetos.md](314_ImplementationPlan_HistorialObjetos.md), sección 0). Criterio elegido: transparencia total; donde un requisito dice "(depende de D-n)" o "(depende de U-n)", vale la opción de esa tabla, aunque contradiga la recomendación escrita aquí.
 > Convención de marcas: **(corregido, RC-n)** indica un cambio que no altera el sentido del requisito (cifras, rutas, precisiones). **(CAMBIA EL SENTIDO, RC-n)** indica que el requisito dice algo distinto de la revisión 1 y necesita el visto bueno del usuario al aprobar. Los requisitos nuevos empiezan en el 64 para no renumerar los existentes.
 
 ## 1. Propósito
