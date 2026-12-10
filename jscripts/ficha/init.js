@@ -379,9 +379,7 @@
         '<div id="frutaTipoTier" style="text-align:center;background:linear-gradient(90deg,rgba(0,116,143,0) 0%,rgb(81,25,106) 20%,rgb(35,5,46) 50%,rgb(81,25,106) 80%,rgba(0,116,143,0) 100%);margin-top:8px;">' +
         '<div style="font-family:moonGetHeavy;color:white;font-size:12px;margin:auto;text-shadow:2px 2px 1px black;letter-spacing:2px;"><span id="frutaTipo">' + akumaCategoria + '</span> | Tier <span id="frutaTier">' + akumaTier + '</span></div></div>' +
         '<div style="text-align:center;margin-top:-8px;"><img src="' + akumaImagen + '" style="width:200px;height:200px;box-shadow:0px 0px 0px rgba(0,0,0,0);border-radius:0px;"></div>' +
-        ((is_owner || g_is_staff) && akumaIdActual()
-          ? '<button type="button" id="akuma_control_btn" title="Ver y desbloquear Control de Akuma" style="position:absolute;right:8px;bottom:8px;background:#ff7b00;color:white;border:1px solid black;border-radius:3px;padding:3px 8px;font-family:moonGetHeavy;font-size:10px;cursor:pointer;">Control</button>'
-          : '') +
+        '<button type="button" id="akuma_control_btn" title="Ver Control de Akuma" style="position:absolute;right:8px;bottom:8px;background:#ff7b00;color:white;border:1px solid black;border-radius:3px;padding:3px 8px;font-family:moonGetHeavy;font-size:10px;cursor:pointer;">Control</button>' +
         '</div>'
       );
     } else if (hasFullHaki) {
