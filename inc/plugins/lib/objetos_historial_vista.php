@@ -912,3 +912,1046 @@ function opg_objetos_vh_entradas($vistas, $ctx = array())
     }
     return $html;
 }
+
+// ══════════════════════════════════════════════════════════════════════════════════════════════════
+// Página pública op/historial_objetos.php (#50)
+//
+// Parámetros, filtros, chips, filtros activos, paginación, estados y, al final, la consulta y la construcción
+// de las variables de la plantilla `op_historial_objetos`. Todo es lógica pura salvo opg_objetos_vh_consultar() y
+// opg_objetos_vh_consultar_nombres(), que reciben la base de datos como $db (el objeto de MyBB o un doble de pruebas), solo
+// leen y nunca seleccionan `razon` ni `staff`.
+// ══════════════════════════════════════════════════════════════════════════════════════════════════
+
+/** Despliegue de #43 (2026-12-10 16:26:55, hora de Madrid): desde entonces cada cambio se guarda con comparación. */
+if (!defined('OPG_OBJETOS_CAMBIO_INICIO')) {
+    define('OPG_OBJETOS_CAMBIO_INICIO', 1796916415);
+}
+const OPG_OBJETOS_VH_POR_PAGINA = 25;
+const OPG_OBJETOS_VH_TOPE = 5000;
+const OPG_OBJETOS_VH_URL = '/op/historial_objetos.php';
+
+// ── Parámetros ────────────────────────────────────────────────────────────────────────────────────
+
+/** Valores neutros de todos los parámetros (214-DP 8). `cambio` 0 significa ausente. */
+function opg_objetos_vh_neutros()
+{
+    return array('q' => '', 'periodo' => '90', 'accion' => 'todas', 'orden' => 'recientes', 'categoria' => '',
+        'subcategoria' => '', 'tier' => '', 'campo' => '', 'autor' => '', 'formato' => 'todos', 'alcance' => 'todos',
+        'cambio' => 0, 'pagina' => 1);
+}
+
+function opg_objetos_vh_categorias()
+{
+    return array('Armas', 'Materiales', 'Utensilios', 'Consumibles', 'Especiales', 'Estructuras', 'Transportes');
+}
+
+function opg_objetos_vh_periodos()
+{
+    return array('7' => '7 días', '30' => '30 días', '90' => '90 días', 'todo' => 'Todo el historial');
+}
+
+function opg_objetos_vh_ordenes()
+{
+    return array('recientes' => 'Más recientes', 'antiguos' => 'Más antiguos');
+}
+
+function opg_objetos_vh_formatos()
+{
+    return array('todos' => 'Todos', 'estructurado' => 'Comparación moderna', 'legacy' => 'Registro antiguo');
+}
+
+function opg_objetos_vh_acciones()
+{
+    return array('todas' => 'Todos', 'creado' => 'Nuevos', 'modificado' => 'Actualizados', 'renombrado' => 'Renombrados', 'retirado' => 'Retirados');
+}
+
+/** Grupos de campo que puede elegir un visor: los nueve del Game Designer, con Reservado solo para el staff. */
+function opg_objetos_vh_grupos_filtro($es_staff)
+{
+    $g = opg_objetos_cambio_grupos();
+    if (!$es_staff) {
+        unset($g['reservado']);
+    }
+    return $g;
+}
+
+/**
+ * Lee y valida los parámetros de la URL (214-DP 8). $entrada: parámetro => valor crudo (por ejemplo $_GET; un array
+ * o cualquier cosa que no sea texto cuenta como manipulado). Devuelve array(filtros, invalido, pide_sesion):
+ * `invalido` si algún valor no vale (vuelve a su neutro y la página lo avisa), `pide_sesion` si llegó alcance=mios
+ * sin sesión. Solo `periodo` (lista fija) y `cambio` (entero) pueden llegar a SQL. Con `cambio` el resto se ignora.
+ */
+function opg_objetos_vh_leer_parametros($entrada, $es_staff = false, $con_sesion = false)
+{
+    $f = opg_objetos_vh_neutros();
+    $invalido = false;
+    $pide_sesion = false;
+    $entrada = is_array($entrada) ? $entrada : array();
+    $leer = function ($k) use ($entrada, &$invalido) {
+        if (!array_key_exists($k, $entrada) || $entrada[$k] === null) {
+            return '';
+        }
+        $v = $entrada[$k];
+        if (is_array($v) || is_object($v)) {
+            $invalido = true;
+            return '';
+        }
+        return trim((string) $v);
+    };
+    $lista = function ($k, $permitidos) use ($leer, &$f, &$invalido) {
+        $v = $leer($k);
+        if ($v === '') {
+            return;
+        }
+        if (in_array($v, $permitidos, true)) {
+            $f[$k] = $v;
+        } else {
+            $invalido = true;
+        }
+    };
+    $forma = function ($k, $max) use ($leer, &$f, &$invalido) {
+        $v = $leer($k);
+        if ($v === '') {
+            return;
+        }
+        if (!mb_check_encoding($v, 'UTF-8') || preg_match('/[\x00-\x1f\x7f]/', $v) === 1 || mb_strlen($v, 'UTF-8') > $max) {
+            $invalido = true;
+            return;
+        }
+        $f[$k] = $v;
+    };
+
+    $q = $leer('q');
+    if ($q !== '' && mb_check_encoding($q, 'UTF-8')) {
+        $q = trim(preg_replace('/[\x00-\x1f\x7f]+/', ' ', $q));
+        $f['q'] = mb_substr($q, 0, 120, 'UTF-8');
+    }
+    $lista('periodo', array_map('strval', array_keys(opg_objetos_vh_periodos())));
+    $lista('accion', array_keys(opg_objetos_vh_acciones()));
+    $lista('orden', array_keys(opg_objetos_vh_ordenes()));
+    $lista('formato', array_keys(opg_objetos_vh_formatos()));
+    $lista('campo', array_keys(opg_objetos_vh_grupos_filtro($es_staff)));
+
+    $cat = $leer('categoria');
+    if ($cat !== '') {
+        $hallada = '';
+        foreach (opg_objetos_vh_categorias() as $c) {
+            if (strcasecmp($c, $cat) === 0) {
+                $hallada = $c;
+            }
+        }
+        if ($hallada === '') {
+            $invalido = true;
+        } else {
+            $f['categoria'] = $hallada;
+        }
+    }
+    $forma('subcategoria', 80);
+    $forma('autor', 100);
+    $t = $leer('tier');
+    if ($t !== '') {
+        if (ctype_digit($t) && strlen($t) <= 2) {
+            $f['tier'] = (string) (int) $t;
+        } else {
+            $invalido = true;
+        }
+    }
+    $a = $leer('alcance');
+    if ($a !== '') {
+        if ($a === 'todos') {
+            $f['alcance'] = 'todos';
+        } elseif ($a === 'mios') {
+            if ($con_sesion) {
+                $f['alcance'] = 'mios';
+            } else {
+                $pide_sesion = true;
+            }
+        } else {
+            $invalido = true;
+        }
+    }
+    $c = $leer('cambio');
+    if ($c !== '' && ctype_digit($c) && strlen($c) <= 9 && (int) $c > 0) {
+        $f['cambio'] = (int) $c;
+    }
+    $p = $leer('pagina');
+    if ($p !== '' && ctype_digit($p) && strlen($p) <= 6) {
+        $f['pagina'] = max(1, (int) $p);
+    }
+    if ($f['cambio'] > 0) {
+        $f = array_merge(opg_objetos_vh_neutros(), array('cambio' => $f['cambio']));
+        $invalido = false;
+        $pide_sesion = false;
+    }
+    return array('filtros' => $f, 'invalido' => $invalido, 'pide_sesion' => $pide_sesion);
+}
+
+/** ¿Hay algún filtro que recorte resultados? (el periodo, el orden y la página no cuentan). */
+function opg_objetos_vh_hay_filtros($f)
+{
+    $n = opg_objetos_vh_neutros();
+    foreach (array('q', 'accion', 'categoria', 'subcategoria', 'tier', 'campo', 'autor', 'formato', 'alcance') as $k) {
+        if ($f[$k] !== $n[$k]) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** ¿Algún filtro del bloque avanzado está activo? (abre el `details`, req. 25). */
+function opg_objetos_vh_avanzados_activos($f)
+{
+    $n = opg_objetos_vh_neutros();
+    foreach (array('categoria', 'subcategoria', 'tier', 'campo', 'autor', 'formato', 'alcance') as $k) {
+        if ($f[$k] !== $n[$k]) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * URL de la página con los filtros $f (más los cambios $sobre), sin los parámetros neutros ni `cambio`. La página
+ * solo va si es mayor que 1. $html: con `&amp;` (para href) o con `&` (para pruebas).
+ */
+function opg_objetos_vh_url($f, $sobre = array(), $html = true)
+{
+    $f = array_merge($f, $sobre);
+    $n = opg_objetos_vh_neutros();
+    $orden = array('q', 'periodo', 'accion', 'orden', 'categoria', 'subcategoria', 'tier', 'campo', 'autor', 'formato', 'alcance', 'pagina');
+    $params = array();
+    foreach ($orden as $k) {
+        if (isset($f[$k]) && (string) $f[$k] !== (string) $n[$k]) {
+            $params[$k] = (string) $f[$k];
+        }
+    }
+    $query = http_build_query($params, '', '&');
+    if ($query === '') {
+        return OPG_OBJETOS_VH_URL;
+    }
+    return OPG_OBJETOS_VH_URL . '?' . ($html ? str_replace('&', '&amp;', $query) : $query);
+}
+
+// ── Tipos de entrada y filtros sobre vistas ───────────────────────────────────────────────────────
+
+/** Valor de `accion=` al que pertenece un tipo de vista (214-DP 8; "Nuevo en el catálogo" cuenta como nuevo). */
+function opg_objetos_vh_accion_de_tipo($tipo)
+{
+    $mapa = array('alta' => 'creado', 'nuevo_catalogo' => 'creado', 'antiguo_alta' => 'creado',
+        'actualizacion' => 'modificado', 'antiguo_actualizacion' => 'modificado', 'deja_catalogo' => 'modificado',
+        'renombrado' => 'renombrado', 'retirada' => 'retirado', 'antiguo_retirada' => 'retirado');
+    return isset($mapa[$tipo]) ? $mapa[$tipo] : 'modificado';
+}
+
+/**
+ * Elemento filtrable: la vista (ya filtrada para el visor) más lo que necesita la página. $obj: id interno del
+ * objeto de la entrada (0 si no se resolvió); $fila: fila actual del catálogo o null; $nombres: uid => nombre de
+ * personaje, para que la búsqueda encuentre los nombres de `crafteo_usuarios`.
+ */
+function opg_objetos_vh_item($v, $obj = 0, $fila = null, $nombres = array())
+{
+    $texto = opg_objetos_hist_texto_busqueda($v);
+    if ($nombres) {
+        foreach (opg_objetos_vh_uids_necesarios(array($v)) as $u) {
+            if (isset($nombres[$u]) && trim((string) $nombres[$u]) !== '') {
+                $texto .= "\n" . $nombres[$u];
+            }
+        }
+    }
+    $cab = $v['cabecera'];
+    $sub = isset($cab['subcategoria']) ? trim((string) $cab['subcategoria']) : '';
+    // La subcategoría del registro solo existe si el cambio la tocó: para filtrar se completa con la fila actual.
+    if ($sub === '' && is_array($fila) && !in_array($v['tipo'], array('retirada', 'deja_catalogo', 'antiguo_retirada'), true)
+        && isset($fila['subcategoria'])) {
+        $sub = trim((string) $fila['subcategoria']);
+    }
+    return array('v' => $v, 'obj' => (int) $obj, 'fila' => is_array($fila) ? $fila : null, 'texto' => $texto,
+        'cat' => isset($cab['categoria']) ? trim((string) $cab['categoria']) : '', 'subcat' => $sub,
+        'tier' => isset($cab['tier']) ? trim((string) $cab['tier']) : '');
+}
+
+function opg_objetos_vh_es_antiguo($v)
+{
+    return isset($v['formato']) && $v['formato'] === 'legacy';
+}
+
+/** Marcas que hacen que una entrada cuente como "mis objetos". */
+function opg_objetos_vh_es_mio($v)
+{
+    return (bool) array_intersect(isset($v['marcas']) ? $v['marcas'] : array(), array('tuyo', 'tuyo_oculto', 'copia', 'cambio_staff'));
+}
+
+/**
+ * Elementos que cumplen los filtros $f. $ignorar: claves que no se aplican (por ejemplo accion y formato para los
+ * recuentos de los chips). La búsqueda encuentra el texto visible y, por los alias visibles, todo el historial de un
+ * objeto renombrado (112-R 14). `cambio`, `orden` y `pagina` no se aplican aquí.
+ */
+function opg_objetos_vh_filtrar($items, $f, $ignorar = array())
+{
+    $usa = function ($k) use ($ignorar) {
+        return !in_array($k, $ignorar, true);
+    };
+    $q = $usa('q') ? trim((string) $f['q']) : '';
+    $ids_q = array();
+    if ($q !== '') {
+        foreach ($items as $it) {
+            if ($it['obj'] > 0 && !isset($ids_q[$it['obj']])) {
+                foreach ($it['v']['alias'] as $a) {
+                    if (mb_stripos((string) $a, $q, 0, 'UTF-8') !== false) {
+                        $ids_q[$it['obj']] = true;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    $salida = array();
+    foreach ($items as $it) {
+        $v = $it['v'];
+        if ($usa('accion') && $f['accion'] !== 'todas' && opg_objetos_vh_accion_de_tipo($v['tipo']) !== $f['accion']) {
+            continue;
+        }
+        if ($usa('formato') && $f['formato'] !== 'todos' && ($f['formato'] === 'legacy') !== opg_objetos_vh_es_antiguo($v)) {
+            continue;
+        }
+        if ($usa('categoria') && $f['categoria'] !== '' && strcasecmp($it['cat'], $f['categoria']) !== 0) {
+            continue;
+        }
+        if ($usa('subcategoria') && $f['subcategoria'] !== '' && mb_strtolower($it['subcat'], 'UTF-8') !== mb_strtolower($f['subcategoria'], 'UTF-8')) {
+            continue;
+        }
+        if ($usa('tier') && $f['tier'] !== '' && $it['tier'] !== $f['tier']) {
+            continue;
+        }
+        if ($usa('campo') && $f['campo'] !== '' && !in_array($f['campo'], $v['grupos'], true)) {
+            continue;
+        }
+        if ($usa('autor') && $f['autor'] !== '' && strcasecmp(trim((string) $v['autor']), $f['autor']) !== 0) {
+            continue;
+        }
+        if ($usa('alcance') && $f['alcance'] === 'mios' && !opg_objetos_vh_es_mio($v)) {
+            continue;
+        }
+        if ($q !== '' && mb_stripos($it['texto'], $q, 0, 'UTF-8') === false && !($it['obj'] > 0 && isset($ids_q[$it['obj']]))) {
+            continue;
+        }
+        $salida[] = $it;
+    }
+    return $salida;
+}
+
+/** Ordena por id de auditoría (único: sin empates). */
+function opg_objetos_vh_ordenar($items, $orden)
+{
+    usort($items, function ($a, $b) use ($orden) {
+        $d = $a['v']['audit_id'] - $b['v']['audit_id'];
+        return $orden === 'antiguos' ? $d : -$d;
+    });
+    return $items;
+}
+
+/** Página pedida: array(items, pagina real, paginas, desde, hasta, total). La página se limita a [1, paginas]. */
+function opg_objetos_vh_paginar($items, $pagina, $por_pagina = OPG_OBJETOS_VH_POR_PAGINA)
+{
+    $total = count($items);
+    $paginas = max(1, (int) ceil($total / $por_pagina));
+    $pagina = min(max(1, (int) $pagina), $paginas);
+    $desde = ($pagina - 1) * $por_pagina;
+    return array('items' => array_slice($items, $desde, $por_pagina), 'pagina' => $pagina, 'paginas' => $paginas,
+        'desde' => $total > 0 ? $desde + 1 : 0, 'hasta' => min($total, $desde + $por_pagina), 'total' => $total);
+}
+
+/** Opciones que salen de los elementos visibles: autores, subcategorías por categoría y tiers. */
+function opg_objetos_vh_opciones_dinamicas($items)
+{
+    $autores = array();
+    $subs = array();
+    $tiers = array();
+    foreach ($items as $it) {
+        $a = trim((string) $it['v']['autor']);
+        if ($a !== '') {
+            $autores[mb_strtolower($a, 'UTF-8')] = $a;
+        }
+        if ($it['subcat'] !== '') {
+            $cat = $it['cat'] !== '' ? $it['cat'] : 'Otras';
+            $subs[$cat][mb_strtolower($it['subcat'], 'UTF-8')] = $it['subcat'];
+        }
+        if ($it['tier'] !== '' && ctype_digit($it['tier'])) {
+            $tiers[(int) $it['tier']] = (string) (int) $it['tier'];
+        }
+    }
+    natcasesort($autores);
+    ksort($tiers);
+    ksort($subs);
+    foreach ($subs as $c => $lista) {
+        natcasesort($lista);
+        $subs[$c] = array_values($lista);
+    }
+    return array('autores' => array_values($autores), 'subcategorias' => $subs, 'tiers' => array_values($tiers));
+}
+
+// ── HTML de los controles ─────────────────────────────────────────────────────────────────────────
+
+/** `<option>`s. $pares: valor => etiqueta. Un valor elegido que no está en la lista se añade (no se pierde al reenviar). */
+function opg_objetos_vh_html_opciones($pares, $elegido, $primera = null)
+{
+    $elegido = (string) $elegido;
+    $html = $primera !== null ? '<option value="">' . opg_objetos_vh_h($primera) . '</option>' : '';
+    $visto = false;
+    foreach ($pares as $valor => $etiqueta) {
+        $valor = (string) $valor;
+        $sel = $elegido !== '' && $valor === $elegido;
+        $visto = $visto || $sel;
+        $html .= '<option value="' . opg_objetos_vh_h($valor) . '"' . ($sel ? ' selected' : '') . '>' . opg_objetos_vh_h($etiqueta) . '</option>';
+    }
+    if ($elegido !== '' && !$visto) {
+        $html .= '<option value="' . opg_objetos_vh_h($elegido) . '" selected>' . opg_objetos_vh_h($elegido) . '</option>';
+    }
+    return $html;
+}
+
+/** Subcategorías agrupadas por categoría (`optgroup`). */
+function opg_objetos_vh_html_subcategorias($grupos, $elegido)
+{
+    $html = '<option value="">Todas las subcategorías</option>';
+    $visto = false;
+    foreach ($grupos as $cat => $lista) {
+        $html .= '<optgroup label="' . opg_objetos_vh_h($cat) . '">';
+        foreach ($lista as $sub) {
+            $sel = $elegido !== '' && mb_strtolower($sub, 'UTF-8') === mb_strtolower($elegido, 'UTF-8');
+            $visto = $visto || $sel;
+            $html .= '<option value="' . opg_objetos_vh_h($sub) . '"' . ($sel ? ' selected' : '') . '>' . opg_objetos_vh_h($sub) . '</option>';
+        }
+        $html .= '</optgroup>';
+    }
+    if ($elegido !== '' && !$visto) {
+        $html .= '<option value="' . opg_objetos_vh_h($elegido) . '" selected>' . opg_objetos_vh_h($elegido) . '</option>';
+    }
+    return $html;
+}
+
+/**
+ * Chips de tipo de cambio (214-UI 2.3). Cada chip es el enlace que da el resultado que cuenta: conserva los demás
+ * filtros y vuelve a la página 1. Con 0 resultados, un chip que no está activo no es enlace.
+ */
+function opg_objetos_vh_chips($items, $f)
+{
+    $def = array(
+        array('Todos', 'fa-layer-group', 'todas', array('accion' => 'todas', 'formato' => 'todos')),
+        array('Nuevos', 'fa-plus', 'alta', array('accion' => 'creado')),
+        array('Actualizados', 'fa-pen', 'modificacion', array('accion' => 'modificado')),
+        array('Renombrados', 'fa-arrow-right-arrow-left', 'renombrado', array('accion' => 'renombrado')),
+        array('Retirados', 'fa-box-archive', 'retirada', array('accion' => 'retirado')),
+        array('Registros antiguos', 'fa-clock-rotate-left', 'antiguo', array('accion' => 'todas', 'formato' => 'legacy')),
+    );
+    $html = '<nav class="ho-chips" aria-label="Filtrar por tipo de cambio"><span class="ho-chips__titulo" id="ho-chips-titulo">Tipo de cambio</span>';
+    foreach ($def as $i => $d) {
+        $destino = array_merge($f, $d[3], array('pagina' => 1));
+        $n = count(opg_objetos_vh_filtrar($items, $destino));
+        if ($i === 0) {
+            $activo = $f['accion'] === 'todas' && $f['formato'] === 'todos';
+        } elseif ($i === 5) {
+            $activo = $f['formato'] === 'legacy' && $f['accion'] === 'todas';
+        } else {
+            $activo = $f['accion'] === $d[3]['accion'];
+        }
+        $interior = '<span class="ho-insignia ho-insignia--' . $d[2] . '"><i class="fa-solid ' . $d[1] . '" aria-hidden="true"></i></span>'
+            . opg_objetos_vh_h($d[0]) . ' <span class="ho-chip-accion__n">' . opg_objetos_vh_miles($n) . '</span>';
+        if ($n === 0 && !$activo) {
+            $html .= '<span class="ho-chip-accion ho-chip-accion--vacia" aria-disabled="true">' . $interior . '</span>';
+        } else {
+            $html .= '<a class="ho-chip-accion' . ($activo ? ' ho-chip-accion--activa' : '') . '"' . ($activo ? ' aria-current="true"' : '')
+                . ' href="' . opg_objetos_vh_url($destino) . '">' . $interior . '</a>';
+        }
+    }
+    return $html . '</nav>';
+}
+
+/** Filtros activos: clave => array(texto visible, nombre accesible), para poder quitarlos uno a uno (112-R 27). */
+function opg_objetos_vh_filtros_activos_lista($f)
+{
+    $n = opg_objetos_vh_neutros();
+    $l = array();
+    if ($f['q'] !== '') {
+        $l['q'] = array('Búsqueda: ' . $f['q'], 'Búsqueda ' . $f['q']);
+    }
+    if ($f['periodo'] !== $n['periodo']) {
+        $t = $f['periodo'] === 'todo' ? 'Todo el historial' : 'Últimos ' . $f['periodo'] . ' días';
+        $l['periodo'] = array($t, 'Periodo ' . $t);
+    }
+    if ($f['accion'] !== 'todas') {
+        $a = opg_objetos_vh_acciones();
+        $l['accion'] = array('Tipo: ' . $a[$f['accion']], 'Tipo ' . $a[$f['accion']]);
+    }
+    if ($f['orden'] !== 'recientes') {
+        $l['orden'] = array('Más antiguos primero', 'Orden más antiguos primero');
+    }
+    foreach (array('categoria' => 'Categoría', 'subcategoria' => 'Subcategoría', 'autor' => 'Responsable') as $k => $et) {
+        if ($f[$k] !== '') {
+            $l[$k] = array($et . ': ' . $f[$k], $et . ' ' . $f[$k]);
+        }
+    }
+    if ($f['tier'] !== '') {
+        $l['tier'] = array('Tier: ' . $f['tier'], 'Tier ' . $f['tier']);
+    }
+    if ($f['campo'] !== '') {
+        $g = opg_objetos_cambio_grupos();
+        $e = isset($g[$f['campo']]) ? $g[$f['campo']] : $f['campo'];
+        $l['campo'] = array('Campo: ' . $e, 'Campo ' . $e);
+    }
+    if ($f['formato'] !== 'todos') {
+        $fm = opg_objetos_vh_formatos();
+        $l['formato'] = array('Registro: ' . $fm[$f['formato']], 'Registro ' . $fm[$f['formato']]);
+    }
+    if ($f['alcance'] === 'mios') {
+        $l['alcance'] = array('Mis objetos', 'Mis objetos');
+    }
+    return $l;
+}
+
+function opg_objetos_vh_html_filtros_activos($f)
+{
+    $lista = opg_objetos_vh_filtros_activos_lista($f);
+    if (!$lista) {
+        return '';
+    }
+    $n = opg_objetos_vh_neutros();
+    $html = '<div class="ct-filtros-activos" role="group" aria-label="Filtros activos">';
+    foreach ($lista as $k => $d) {
+        $html .= '<a class="ct-filtro-chip" href="' . opg_objetos_vh_url($f, array($k => $n[$k], 'pagina' => 1))
+            . '" aria-label="' . opg_objetos_vh_h('Quitar filtro: ' . $d[1]) . '"><span>' . opg_objetos_vh_h($d[0])
+            . '</span><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>';
+    }
+    return $html . '<a class="ct-limpiar" href="' . OPG_OBJETOS_VH_URL . '">Limpiar todos</a></div>';
+}
+
+/** Paginación (solo con más de una página; conserva todos los filtros). */
+function opg_objetos_vh_html_paginacion($f, $pagina, $paginas)
+{
+    if ($paginas <= 1) {
+        return '';
+    }
+    $ant = $pagina > 1
+        ? '<a class="ct-btn ct-btn--secundario" rel="prev" href="' . opg_objetos_vh_url($f, array('pagina' => $pagina - 1))
+            . '"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Anterior</a>'
+        : '<span></span>';
+    $sig = $pagina < $paginas
+        ? '<a class="ct-btn ct-btn--secundario" rel="next" href="' . opg_objetos_vh_url($f, array('pagina' => $pagina + 1))
+            . '">Siguiente <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>'
+        : '<span></span>';
+    return '<nav class="ct-paginacion" aria-label="Páginas del historial">' . $ant . '<span>Página ' . (int) $pagina . ' de ' . (int) $paginas . '</span>' . $sig . '</nav>';
+}
+
+// ── Resumen, nota, avisos y estados ───────────────────────────────────────────────────────────────
+
+/** Texto del periodo: "en los últimos 90 días" o "en todo el historial". */
+function opg_objetos_vh_texto_periodo($periodo)
+{
+    return $periodo === 'todo' ? 'en todo el historial' : 'en los últimos ' . (int) $periodo . ' días';
+}
+
+/**
+ * Texto del resumen (`ct-total`) con separador de miles (214-UI 4). $pag: resultado de opg_objetos_vh_paginar sobre
+ * los resultados filtrados; $total_periodo: cambios visibles para el visor en el periodo.
+ */
+function opg_objetos_vh_texto_resumen($f, $pag, $total_periodo)
+{
+    $total = $pag['total'];
+    $per = opg_objetos_vh_texto_periodo($f['periodo']);
+    $palabra = function ($n) {
+        return opg_objetos_vh_miles($n) . ($n === 1 ? ' cambio' : ' cambios');
+    };
+    $hay = opg_objetos_vh_hay_filtros($f);
+    if ($total === 0) {
+        return $hay ? '0 cambios · ' . $palabra($total_periodo) . ' ' . $per : '0 cambios ' . $per;
+    }
+    if (!$hay && $pag['paginas'] <= 1) {
+        return $palabra($total) . ' ' . $per;
+    }
+    $base = 'Mostrando ' . opg_objetos_vh_miles($pag['desde']) . ' a ' . opg_objetos_vh_miles($pag['hasta']) . ' de ' . $palabra($total);
+    return $hay ? $base . ' · ' . $palabra($total_periodo) . ' ' . $per : $base . ' ' . $per;
+}
+
+/** Nota de filtro no válido o de inicio de sesión (`p.ho-nota`), encima de los filtros activos. */
+function opg_objetos_vh_html_nota($invalido, $pide_sesion)
+{
+    $html = '';
+    if ($invalido) {
+        $html .= '<p class="ho-nota"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>Algún filtro de la dirección no era válido y se ha restablecido.</span></p>';
+    }
+    if ($pide_sesion) {
+        $html .= '<p class="ho-nota"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span><a href="/member.php?action=login">Inicia sesión</a> para ver los cambios de tus objetos.</span></p>';
+    }
+    return $html;
+}
+
+/** Aviso único de registros antiguos, con la fecha del despliegue de #43. */
+function opg_objetos_vh_html_aviso_antiguos()
+{
+    return '<p class="ho-nota"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>Antes del ' . date('d/m/Y', OPG_OBJETOS_CAMBIO_INICIO)
+        . ' no se guardaba qué cambiaba en cada objeto. Esos registros aparecen como Registro antiguo.</span></p>';
+}
+
+/** Estado sin entradas (214-UI 4): vacío, sin resultados, mis objetos sin coincidencias o cambio no visible. */
+function opg_objetos_vh_html_estado($f)
+{
+    $caja = function ($icono, $titulo, $texto, $boton) {
+        return '<div class="ct-sin-resultados"><i class="fa-solid ' . $icono . '" aria-hidden="true"></i><strong>' . opg_objetos_vh_h($titulo) . '</strong>'
+            . ($texto !== '' ? '<span>' . opg_objetos_vh_h($texto) . '</span>' : '') . $boton . '</div>';
+    };
+    $limpiar = '<a class="ct-btn ct-btn--primario" href="' . OPG_OBJETOS_VH_URL . '">Limpiar filtros</a>';
+    if ($f['cambio'] > 0) {
+        return $caja('fa-filter-circle-xmark', 'Sin cambios encontrados.', 'Prueba a quitar algún filtro o consulta todo el historial.', $limpiar);
+    }
+    if ($f['alcance'] === 'mios') {
+        return $caja('fa-briefcase', 'Ninguno de tus objetos cambió en este periodo.', '', $limpiar);
+    }
+    if (opg_objetos_vh_hay_filtros($f)) {
+        return $caja('fa-filter-circle-xmark', 'Sin cambios encontrados.', 'Prueba a quitar algún filtro o consulta todo el historial.', $limpiar);
+    }
+    $todo = $f['periodo'] === 'todo';
+    return $caja('fa-box-open', 'Sin cambios en este periodo.',
+        $todo ? 'Todavía no hay cambios registrados.' : 'Todavía no hay cambios del catálogo ' . opg_objetos_vh_texto_periodo($f['periodo']) . '.',
+        $todo ? '' : '<a class="ct-btn ct-btn--primario" href="' . opg_objetos_vh_url($f, array('periodo' => 'todo', 'pagina' => 1)) . '">Ver todo el historial</a>');
+}
+
+function opg_objetos_vh_html_error()
+{
+    return '<p class="aviso err" role="alert">No se pudo cargar el historial. Inténtalo de nuevo en unos minutos.</p>';
+}
+
+// ── Días ──────────────────────────────────────────────────────────────────────────────────────────
+
+/** Etiqueta del día de un registro: "Hoy", "Ayer" o "lunes 17/11/2026". $ahora inyectado (QA-24). */
+function opg_objetos_vh_etiqueta_dia($tiempo, $ahora)
+{
+    $fecha = opg_objetos_vh_fecha($tiempo);
+    if ($fecha === null) {
+        return 'Fecha no conservada';
+    }
+    $dia = substr($fecha[0], 0, 10);
+    if ($dia === date('Y-m-d', $ahora)) {
+        return 'Hoy';
+    }
+    if ($dia === date('Y-m-d', strtotime('-1 day', $ahora))) {
+        return 'Ayer';
+    }
+    $p = explode('-', $dia);
+    $nombres = array('domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado');
+    return $nombres[(int) date('w', mktime(12, 0, 0, (int) $p[1], (int) $p[2], (int) $p[0]))] . ' ' . $fecha[1];
+}
+
+/** Día (Y-m-d) de un registro, o '' si no tiene fecha. */
+function opg_objetos_vh_dia($tiempo)
+{
+    $fecha = opg_objetos_vh_fecha($tiempo);
+    return $fecha === null ? '' : substr($fecha[0], 0, 10);
+}
+
+// ── Ficha del estado actual ───────────────────────────────────────────────────────────────────────
+
+/**
+ * Ficha compacta (contexto de opg_objetos_vh_entrada) a partir de la fila actual del catálogo. Con enlace al
+ * catálogo solo si el objeto es público hoy, no es invisible ni una copia de jugador; si no, la entrada lleva la nota
+ * "Este objeto ya no está en el catálogo público." (el staff ve la ficha sin enlace).
+ */
+function opg_objetos_vh_ficha_ctx($fila)
+{
+    if (!is_array($fila) || !isset($fila['objeto_id'])) {
+        return array('existe' => false, 'visible' => false);
+    }
+    $politica = array_merge(opg_objetos_hist_politica(), array('excluir_cff010' => 'no'));
+    $publico = opg_objetos_hist_es_publico(opg_objetos_instantanea($fila), $fila['objeto_id'], $politica);
+    $invisible = isset($fila['invisible']) ? (int) $fila['invisible'] : 0;
+    $custom = isset($fila['custom']) ? (int) $fila['custom'] : 0;
+    $ficha = array('existe' => true, 'visible' => $publico && $invisible === 0 && $custom === 0);
+    foreach (array('objeto_id', 'nombre', 'categoria', 'subcategoria', 'tier', 'berries', 'espacios', 'dano', 'bloqueo', 'alcance', 'imagen_avatar', 'imagen') as $k) {
+        $ficha[$k] = isset($fila[$k]) && !is_array($fila[$k]) ? $fila[$k] : '';
+    }
+    return $ficha;
+}
+
+// ── Consulta (única parte con base de datos) ──────────────────────────────────────────────────────
+
+/** Condición de periodo (solo 7, 30 y 90 llegan a SQL, como enteros de una lista fija); con `todo`, ninguna. */
+function opg_objetos_vh_sql_periodo($periodo)
+{
+    if (!in_array((string) $periodo, array('7', '30', '90'), true)) {
+        return '';
+    }
+    return ' AND `tiempo` >= DATE_SUB(NOW(), INTERVAL ' . (int) $periodo . ' DAY)';
+}
+
+/** Lee todas las filas de una consulta; false si la consulta falló (con hide_errors devuelve false en vez de cortar). */
+function opg_objetos_vh_leer_filas($db, $sql)
+{
+    $q = $db->query($sql, 1);
+    if ($q === false || $q === null) {
+        return false;
+    }
+    $filas = array();
+    while ($f = $db->fetch_array($q)) {
+        $filas[] = $f;
+    }
+    return $filas;
+}
+
+/**
+ * Lee de la base lo que la página necesita (214-DP 6.1), con como máximo seis consultas:
+ *   1. registros nuevos del periodo (marca escapada; `log` completo, sin `razon` ni `staff`);
+ *   2. registros antiguos del periodo (patrones de 214-DP 5.1; la retirada antigua solo para el staff);
+ *   3. cabeceras de renombres y retiradas, sin periodo (no se ejecuta con periodo=todo: el mapa sale de la 1);
+ *   4. inventario del visor con el id interno de cada objeto (solo con sesión y candidatos);
+ *   5. estado actual de los objetos referidos (clave primaria; `objeto_id` solo para antiguos y bases de copias).
+ * Devuelve array(error, modelos (modelo común confirmado con audit_id y tiempo), mapa (alias), inventario, filas, tope).
+ * Se separan la consulta de registros nuevos y la de antiguos para que la primera use idx_hobj_log_tiempo (#48).
+ */
+function opg_objetos_vh_consultar($db, $f, $uid, $es_staff)
+{
+    $r = array('error' => false, 'modelos' => array(), 'mapa' => opg_objetos_alias_construir(array()), 'inventario' => array(),
+        'filas' => array(), 'tope' => false);
+    $fallo = function () use (&$r) {
+        $r['error'] = true;
+        $r['modelos'] = array();
+        return $r;
+    };
+    $cambio = (int) $f['cambio'];
+    $cond = $cambio > 0 ? ' AND `id` = ' . $cambio : opg_objetos_vh_sql_periodo($f['periodo']);
+    $limite = ' ORDER BY `id` DESC LIMIT ' . (OPG_OBJETOS_VH_TOPE + 1);
+    $columnas = '`id`, `tiempo`, `username`, `log`';
+
+    // 1. Registros nuevos: la marca va escapada (el `_` de [CAMBIO_OBJETO] no es un comodín).
+    $marca = $db->escape_string_like(OPG_OBJETOS_CAMBIO_MARCA);
+    $nuevos = opg_objetos_vh_leer_filas($db, "SELECT {$columnas} FROM `mybb_op_audit_consola_mod` WHERE `log` LIKE '{$marca}%'{$cond}{$limite}");
+    if ($nuevos === false) {
+        return $fallo();
+    }
+    // 2. Registros antiguos (D-12 A). El `_` de t_cnica es un comodín a propósito (la tilde); el intérprete vuelve a comprobar.
+    $patrones = array("`log` LIKE 'Nuevo objeto creado de objeto ID %'", "`log` LIKE 'Objeto % (creado por %'", "`log` LIKE 'Objeto % (modificado por %'");
+    if ($es_staff) {
+        $patrones[] = "`log` LIKE 'Remover t_cnica ID % Tipo: borrada.%'";
+    }
+    $antiguos = opg_objetos_vh_leer_filas($db, "SELECT {$columnas} FROM `mybb_op_audit_consola_mod` WHERE (" . implode(' OR ', $patrones) . "){$cond}{$limite}");
+    if ($antiguos === false) {
+        return $fallo();
+    }
+    $r['tope'] = count($nuevos) > OPG_OBJETOS_VH_TOPE || count($antiguos) > OPG_OBJETOS_VH_TOPE;
+    $filas = array_merge($nuevos, $antiguos);
+    usort($filas, function ($a, $b) {
+        return (int) $b['id'] - (int) $a['id'];
+    });
+    if (count($filas) > OPG_OBJETOS_VH_TOPE) {
+        $filas = array_slice($filas, 0, OPG_OBJETOS_VH_TOPE);
+        $r['tope'] = true;
+    }
+    $filas_alias = array();
+    $ini_ren = OPG_OBJETOS_CAMBIO_MARCA . '{"v":1,"accion":"renombrado",';
+    $ini_ret = OPG_OBJETOS_CAMBIO_MARCA . '{"v":1,"accion":"retirada",';
+    foreach ($filas as $fila) {
+        $log = (string) $fila['log'];
+        if (strncmp($log, $ini_ren, strlen($ini_ren)) === 0 || strncmp($log, $ini_ret, strlen($ini_ret)) === 0) {
+            $filas_alias[] = array('id' => $fila['id'], 'tiempo' => $fila['tiempo'], 'log' => $log);
+        }
+        $m = opg_objetos_interpretar_log($log, (string) $fila['username']);
+        if ($m === null || $m['estado'] !== 'confirmado') {
+            continue;
+        }
+        $m['audit_id'] = (int) $fila['id'];
+        $m['tiempo'] = (string) $fila['tiempo'];
+        $r['modelos'][] = $m;
+    }
+
+    // 3. Mapa de alias: sin periodo, solo cabeceras (con periodo=todo ya está en la consulta 1).
+    if ($f['periodo'] !== 'todo' || $cambio > 0) {
+        $p = OPG_OBJETOS_CAMBIO_MARCA . '{"v":1,"accion":"';
+        $l1 = $db->escape_string_like($p . 'renombrado",');
+        $l2 = $db->escape_string_like($p . 'retirada",');
+        $filas_alias = opg_objetos_vh_leer_filas($db, "SELECT `id`, `tiempo`, LEFT(`log`, 2000) AS `cabecera` FROM `mybb_op_audit_consola_mod` "
+            . "WHERE `log` LIKE '{$l1}%' OR `log` LIKE '{$l2}%' ORDER BY `id` ASC");
+        if ($filas_alias === false) {
+            return $fallo();
+        }
+    }
+    $r['mapa'] = opg_objetos_alias_construir($filas_alias);
+    if (!$r['modelos']) {
+        return $r;
+    }
+
+    // 4. Inventario del visor (una consulta, con el id interno de cada objeto).
+    $uid = (int) $uid;
+    $prefijos = array();
+    if ($uid > 0) {
+        $inv = opg_objetos_vh_leer_filas($db, 'SELECT i.`objeto_id`, o.`id` AS `id_objeto`, o.`custom`, o.`fecha_creacion` FROM `mybb_op_inventario` i '
+            . 'LEFT JOIN `mybb_op_objetos` o ON o.`objeto_id` = i.`objeto_id` WHERE i.`uid` = ' . $uid . ' AND i.`cantidad` > 0');
+        if ($inv === false) {
+            return $fallo();
+        }
+        $r['inventario'] = $inv;
+        foreach ($inv as $i) {
+            if (!empty($i['custom']) && ($p = opg_objetos_copia_prefijo($i['objeto_id'])) !== null) {
+                $prefijos[opg_objetos_clave_id($p)] = $p;
+            }
+        }
+    }
+
+    // 5. Estado actual: por id interno (registros nuevos) y por objeto_id (antiguos, su destino tras renombres y bases de copias).
+    $ids = array();
+    $textos = $prefijos;
+    foreach ($r['modelos'] as $m) {
+        if ($m['formato'] === 'legacy') {
+            $textos[opg_objetos_clave_id($m['objeto_id'])] = $m['objeto_id'];
+            $al = opg_objetos_alias_resolver($r['mapa'], $m['objeto_id'], $m['tiempo']);
+            if ($al['estado'] === 'resuelto') {
+                $textos[opg_objetos_clave_id($al['objeto_id'])] = $al['objeto_id'];
+            }
+        } elseif ((int) $m['id_objeto'] > 0) {
+            $ids[(int) $m['id_objeto']] = true;
+        }
+    }
+    $donde = array();
+    if ($ids) {
+        $donde[] = '`id` IN (' . implode(',', array_keys($ids)) . ')';
+    }
+    if ($textos) {
+        $lista = array();
+        foreach ($textos as $t) {
+            $lista[] = "'" . $db->escape_string($t) . "'";
+        }
+        $donde[] = '`objeto_id` IN (' . implode(',', $lista) . ')';
+    }
+    if ($donde) {
+        $filas_obj = opg_objetos_vh_leer_filas($db, 'SELECT `id`, `objeto_id`, `nombre`, `categoria`, `subcategoria`, `tier`, `imagen`, `imagen_avatar`, '
+            . '`imagen_id`, `berries`, `espacios`, `dano`, `bloqueo`, `alcance`, `oficio`, `exclusivo`, `invisible`, `custom`, `comerciable`, `negro`, '
+            . '`crafteo_usuarios` FROM `mybb_op_objetos` WHERE ' . implode(' OR ', $donde));
+        if ($filas_obj === false) {
+            return $fallo();
+        }
+        $r['filas'] = $filas_obj;
+    }
+    return $r;
+}
+
+/** Nombres de personaje de una lista de UID (una consulta): array(uid en texto => nombre), o false si falla. */
+function opg_objetos_vh_consultar_nombres($db, $uids)
+{
+    $ids = array();
+    foreach ($uids as $u) {
+        $u = (string) $u;
+        if (ctype_digit($u) && strlen($u) <= 9 && (int) $u > 0) {
+            $ids[(int) $u] = true;
+        }
+    }
+    if (!$ids) {
+        return array();
+    }
+    $filas = opg_objetos_vh_leer_filas($db, 'SELECT `fid`, `nombre` FROM `mybb_op_fichas` WHERE `fid` IN (' . implode(',', array_slice(array_keys($ids), 0, 2000)) . ')');
+    if ($filas === false) {
+        return false;
+    }
+    $nombres = array();
+    foreach ($filas as $fila) {
+        $nombres[(string) (int) $fila['fid']] = (string) $fila['nombre'];
+    }
+    return $nombres;
+}
+
+// ── Construcción de la página ─────────────────────────────────────────────────────────────────────
+
+/** Variables de la plantilla que no dependen de la consulta (formulario y nota). */
+function opg_objetos_vh_vars_formulario($f, $par, $es_staff, $con_sesion)
+{
+    $cats = array();
+    foreach (opg_objetos_vh_categorias() as $c) {
+        $cats[$c] = $c;
+    }
+    $alcance = '';
+    if ($con_sesion) {
+        $alcance = '<div class="ct-campo"><label for="ho-alcance">Relación con mi personaje</label><select id="ho-alcance" name="alcance">'
+            . opg_objetos_vh_html_opciones(array('todos' => 'Todos los objetos', 'mios' => 'Mis objetos'), $f['alcance'])
+            . '</select></div>';
+    }
+    return array(
+        'ho_fecha_inicio_registro' => date('d/m/Y', OPG_OBJETOS_CAMBIO_INICIO),
+        'ho_q' => opg_objetos_vh_h($f['q']),
+        'ho_periodo_opciones' => opg_objetos_vh_html_opciones(opg_objetos_vh_periodos(), $f['periodo']),
+        'ho_orden_opciones' => opg_objetos_vh_html_opciones(opg_objetos_vh_ordenes(), $f['orden']),
+        'ho_accion' => opg_objetos_vh_h($f['accion']),
+        'ho_opciones_categoria' => opg_objetos_vh_html_opciones($cats, $f['categoria'], 'Todas las categorías'),
+        'ho_opciones_subcategoria' => opg_objetos_vh_html_subcategorias(array(), $f['subcategoria']),
+        'ho_opciones_tier' => opg_objetos_vh_html_opciones(array(), $f['tier'], 'Todos los tiers'),
+        'ho_opciones_campo' => opg_objetos_vh_html_opciones(opg_objetos_vh_grupos_filtro($es_staff), $f['campo'], 'Cualquier campo'),
+        'ho_opciones_autor' => opg_objetos_vh_html_opciones(array(), $f['autor'], 'Cualquier responsable'),
+        'ho_opciones_formato' => opg_objetos_vh_html_opciones(opg_objetos_vh_formatos(), $f['formato']),
+        'ho_campo_personal' => $alcance,
+        'ho_avanzados_open' => opg_objetos_vh_avanzados_activos($f) ? ' open' : '',
+        'ho_nota' => opg_objetos_vh_html_nota($par['invalido'], $par['pide_sesion']),
+        'ho_filtros_activos' => $f['cambio'] > 0 ? '' : opg_objetos_vh_html_filtros_activos($f),
+        'ho_chips' => '', 'ho_barra' => '', 'ho_aviso_tope' => '', 'ho_aviso_antiguos' => '', 'ho_lista' => '', 'ho_paginacion' => '',
+    );
+}
+
+/**
+ * Hace todo lo que hace la página salvo leer la petición y pintar la plantilla (214-DP 6.3): valida, consulta,
+ * construye las vistas del visor, filtra, cuenta, pagina y devuelve las variables `ho_*` ya escapadas.
+ *
+ * $entrada: parámetros crudos (por ejemplo $_GET). $sesion: array(uid, es_staff). $ahora: reloj inyectado.
+ * Devuelve array(vars, error, tope). Con un error de lectura, la lista es solo el aviso (sin resumen, chips ni
+ * paginación) y no queda ningún dato en el HTML.
+ */
+function opg_objetos_vh_construir($db, $entrada, $sesion, $ahora)
+{
+    $uid = isset($sesion['uid']) ? max(0, (int) $sesion['uid']) : 0;
+    $staff = $uid > 0 && !empty($sesion['es_staff']);
+    $par = opg_objetos_vh_leer_parametros($entrada, $staff, $uid > 0);
+    $f = $par['filtros'];
+    $vars = opg_objetos_vh_vars_formulario($f, $par, $staff, $uid > 0);
+    $salida = function ($error) use (&$vars) {
+        return array('vars' => $vars, 'error' => $error);
+    };
+
+    $r = opg_objetos_vh_consultar($db, $f, $uid, $staff);
+    if ($r['error']) {
+        $vars['ho_lista'] = opg_objetos_vh_html_error();
+        return $salida(true);
+    }
+
+    // Vistas para este visor (desde aquí solo se trabaja con vistas ya filtradas).
+    $visor = opg_objetos_visor($uid, $staff, $r['inventario'], $r['mapa'], $r['filas']);
+    $por_id = array();
+    foreach ($r['filas'] as $fila) {
+        $por_id[(int) $fila['id']] = $fila;
+    }
+    $vistas = array();
+    foreach ($r['modelos'] as $m) {
+        $ctx = array();
+        $obj = 0;
+        $fila = null;
+        if ($m['formato'] === 'legacy') {
+            $res = opg_objetos_resolver_antiguo($m, $r['mapa'], $r['filas']);
+            $ctx['resolucion'] = $res;
+            if ($res['estado'] === 'resuelto') {
+                foreach ($res['filas'] as $c) {
+                    if ($fila === null || (int) $c['id'] < (int) $fila['id']) {
+                        $fila = $c;
+                    }
+                }
+                $obj = (int) $fila['id'];
+            }
+        } else {
+            $obj = (int) $m['id_objeto'];
+            $fila = isset($por_id[$obj]) ? $por_id[$obj] : null;
+        }
+        $v = opg_objetos_hist_vista($m, $visor, $ctx);
+        if ($v !== null) {
+            $vistas[] = array($v, $obj, $fila);
+        }
+    }
+
+    // Nombres de personaje: con búsqueda, los de todas las vistas (para poder buscarlos); si no, solo los de la página.
+    $nombres = array();
+    $consultados = false;
+    if ($f['q'] !== '' && $f['cambio'] === 0) {
+        $solo = array();
+        foreach ($vistas as $x) {
+            $solo[] = $x[0];
+        }
+        $nombres = opg_objetos_vh_consultar_nombres($db, opg_objetos_vh_uids_necesarios($solo));
+        $consultados = true;
+        if ($nombres === false) {
+            $vars['ho_lista'] = opg_objetos_vh_html_error();
+            return $salida(true);
+        }
+    }
+    $items = array();
+    foreach ($vistas as $x) {
+        $items[] = opg_objetos_vh_item($x[0], $x[1], $x[2], $nombres);
+    }
+    $total_periodo = count($items);
+
+    if ($f['cambio'] > 0) {
+        $encontrados = array();
+        foreach ($items as $it) {
+            if ((int) $it['v']['audit_id'] === (int) $f['cambio']) {
+                $encontrados[] = $it;
+            }
+        }
+        $resultado = $encontrados;
+    } else {
+        $resultado = opg_objetos_vh_ordenar(opg_objetos_vh_filtrar($items, $f), $f['orden']);
+    }
+    $pag = opg_objetos_vh_paginar($resultado, $f['pagina']);
+
+    if (!$consultados) {
+        $solo = array();
+        foreach ($pag['items'] as $it) {
+            $solo[] = $it['v'];
+        }
+        $nombres = opg_objetos_vh_consultar_nombres($db, opg_objetos_vh_uids_necesarios($solo));
+        if ($nombres === false) {
+            $vars['ho_lista'] = opg_objetos_vh_html_error();
+            return $salida(true);
+        }
+    }
+
+    // Opciones de los filtros: salen de lo que este visor ve.
+    $op = opg_objetos_vh_opciones_dinamicas($items);
+    $tiers = array();
+    foreach ($op['tiers'] as $t) {
+        $tiers[$t] = 'Tier ' . $t;
+    }
+    $autores = array();
+    foreach ($op['autores'] as $a) {
+        $autores[$a] = $a;
+    }
+    $vars['ho_opciones_subcategoria'] = opg_objetos_vh_html_subcategorias($op['subcategorias'], $f['subcategoria']);
+    $vars['ho_opciones_tier'] = opg_objetos_vh_html_opciones($tiers, $f['tier'], 'Todos los tiers');
+    $vars['ho_opciones_autor'] = opg_objetos_vh_html_opciones($autores, $f['autor'], 'Cualquier responsable');
+    if ($f['cambio'] === 0) {
+        $vars['ho_chips'] = opg_objetos_vh_chips($items, $f);
+    }
+
+    // Lista.
+    $controles = '';
+    if (!$pag['items']) {
+        $vars['ho_lista'] = '<section class="ct-lista" aria-label="Historial de cambios">' . opg_objetos_vh_html_estado($f) . '</section>';
+    } else {
+        $html = '';
+        $ultimo = null;
+        $hay_antiguos = false;
+        foreach ($pag['items'] as $it) {
+            $v = $it['v'];
+            $dia = opg_objetos_vh_dia($v['tiempo']);
+            if ($dia !== $ultimo) {
+                $ultimo = $dia;
+                $html .= '<h2 class="ct-grupo-fecha"><span>' . opg_objetos_vh_h(opg_objetos_vh_etiqueta_dia($v['tiempo'], $ahora)) . '</span></h2>';
+            }
+            $html .= opg_objetos_vh_entrada($v, array('es_staff' => $staff, 'nombres' => $nombres, 'ficha' => opg_objetos_vh_ficha_ctx($it['fila']),
+                'enlace_base' => OPG_OBJETOS_VH_URL . '?cambio=' . (int) $v['audit_id']));
+        }
+        $vars['ho_lista'] = '<section class="ct-lista" aria-label="Historial de cambios">' . $html . '</section>';
+        foreach ($resultado as $it) {
+            if (opg_objetos_vh_es_antiguo($it['v'])) {
+                $hay_antiguos = true;
+                break;
+            }
+        }
+        if ($hay_antiguos) {
+            $vars['ho_aviso_antiguos'] = opg_objetos_vh_html_aviso_antiguos();
+        }
+        $controles = '<div class="ct-controles"><button type="button" class="ct-control" data-ct-details="open"><i class="fa-solid fa-angles-down" aria-hidden="true"></i> Expandir todos</button>'
+            . '<button type="button" class="ct-control" data-ct-details="close"><i class="fa-solid fa-angles-up" aria-hidden="true"></i> Contraer todos</button></div>';
+    }
+    if ($f['cambio'] > 0) {
+        if ($pag['items']) {
+            $vars['ho_barra'] = '<div class="ct-resultados-barra"><p class="ct-total">Mostrando un cambio concreto. <a href="' . OPG_OBJETOS_VH_URL . '">Ver todo el historial</a></p>' . $controles . '</div>';
+        }
+        return $salida(false);
+    }
+    $vars['ho_barra'] = '<div class="ct-resultados-barra"><p class="ct-total">' . opg_objetos_vh_h(opg_objetos_vh_texto_resumen($f, $pag, $total_periodo)) . '</p>'
+        . ($pag['items'] ? $controles : '') . '</div>';
+    if ($staff && $r['tope']) {
+        $vars['ho_aviso_tope'] = '<p class="ho-nota"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>Hay más cambios de los que caben en una consulta; acota el periodo.</span></p>';
+    }
+    $vars['ho_paginacion'] = opg_objetos_vh_html_paginacion($f, $pag['pagina'], $pag['paginas']);
+    return array('vars' => $vars, 'error' => false, 'tope' => $r['tope']);
+}
