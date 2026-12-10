@@ -771,3 +771,23 @@ Hallazgos de los cuatro documentos que no forman parte de esta funcionalidad. El
 5. **La librería del dominio está en uso por el staff desde #43**, y #46 y #47 la modifican después: cada despliegue de esas issues toca una herramienta en producción.
 6. **Dos requisitos nuevos cambian el comportamiento visible del editor del staff** (64 y 66). Están en la sección 9 de 112-R: el usuario los aprueba al aprobar esa sección.
 7. **Hasta cerrar la #33, `objetos_crear.php` puede cambiar el catálogo sin registro estructurado.** Hueco pequeño (no está enlazada), pero conviene hacer la #33 en la ola 0.
+
+## 10. Estado final
+
+| Issue | Resultado |
+|---|---|
+| #33 | Cerrada. `op/staff/objetos_crear.php` borrado del repositorio y del servidor (D-13), sin redirección. |
+| #42 | Cerrada. Librería `objetos_cambios.php` desplegada. |
+| #43 | Cerrada. Editor de objetos registra antes y después; log del staff. Desplegada el 2026-12-10 16:26:55 CET (1796916415), inicio del historial. |
+| #44 | Cerrada. Barcos únicos registrados; desplegada junto con #43. |
+| #45 | Cerrada. Acción "Retirar objeto" en el editor. Pendiente comprobación visual del usuario o el staff. |
+| #46 | Cerrada. Interpretación de registros antiguos y unión de renombres. |
+| #47 | Cerrada. Qué ve cada visor. |
+| #48 | Cerrada. Migración de índices `docs/214_historial_objetos_indices.sql` ejecutada en producción (2026-12-10, 21:02 Madrid). |
+| #49 | Cerrada. Pintado de entradas (`objetos_historial_vista.php`). |
+| #50 | Cerrada. Página pública `op/historial_objetos.php` publicada. Plantilla `op_historial_objetos` creada con un INSERT único (tid 2457, sid 2, versión 1836) porque `template_sync` no crea plantillas. Reversión: `DELETE FROM mybb_templates WHERE tid=2457` y redirigir la página. |
+| #51 | En revisión al escribir esto (enlaces desde catálogo y técnicas). |
+| #52 | Esta documentación: guía en `docs/112_Operacion_HistorialObjetos.md`. |
+| #53 | En revisión (zona horaria en el historial de técnicas). |
+
+Pasos ya hechos en producción: migración de índices ejecutada y plantilla `op_historial_objetos` creada. La evidencia de cada criterio de 112-R sección 14 está en los comentarios de cierre de las issues cerradas.

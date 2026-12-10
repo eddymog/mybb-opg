@@ -772,6 +772,7 @@ plantilla o se copian entre sí sin querer.
 | `ar-` | `staff_aventuras_recompensas` (pago de una entrega de aventura) |
 | `ps-` | `header` (barra de pendientes del staff, `#peticiones_staff`) |
 | `pst-` | `op_personaje` (accesos de staff bajo la ficha) |
+| `ho-` | `op_historial_objetos` (historial de objetos) |
 
 **Esta tabla es temporal.** Existe solo porque hoy conviven clases genéricas
 (`.af-field`, `.aviso`, `.opg-guia-*`) con clases todavía prefijadas por

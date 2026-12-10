@@ -196,7 +196,7 @@ PK: `id`  |  Unique: none (uses `objeto_id` as logical key)
 | `oficio` | varchar(255) | `''` | Required trade skill |
 | `nivel` | int(10) | `0` | Required craft level |
 | `tiempo_creacion` | int(100) | `10000` | Craft time (seconds) |
-| `requisitos` | text | - | Craft material requirements |
+| `requisitos` | text | - | Requirements to use the item (not craft materials) |
 | `escalado` | text | - | Stat scaling |
 | `editable` | int(10) | `0` | User can customize |
 | `custom` | int(10) | `0` | User-created item flag |
@@ -209,6 +209,8 @@ PK: `id`  |  Unique: none (uses `objeto_id` as logical key)
 | `engastes` | int(10) | `0` | Gem socket count |
 | `berriesCrafteo` | bigint(20) | `0` | Craft berry cost |
 | `fecha_creacion` | timestamp | CURRENT_TIMESTAMP | When item was defined |
+
+Indexes: `idx_objeto_id` on `objeto_id` (added 2026-12-10 for the item history page).
 
 #### `mybb_op_inventario`: User inventory
 PK: `id`  |  Unique: `(objeto_id, uid)`
@@ -914,7 +916,7 @@ All audit tables are append-only logs. Most have an auto-increment `id` PK and a
 | `audit_oficios` | Trade skill training | `fid`, `oficio`, `progreso`, `experiencia` |
 | `audit_recompensas` | Reward distribution | `uid`, `dia`, `season`, `audit` |
 | `audit_descripcion` | Character description edits | `fid`, `apariencia`, `personalidad`, `biografia` |
-| `audit_consola_mod` | Moderator console actions | `staff`, `username`, `razon`, `log` |
+| `audit_consola_mod` | Moderator console actions. Item history entries start `log` with the mark `[CAMBIO_OBJETO] `; index `idx_hobj_log_tiempo` (`log(16)`, `tiempo`) | `staff`, `username`, `razon`, `log` |
 | `audit_consola_tec` | Technique console actions | `staff`, `razon`, `log` |
 | `audit_consola_tec_mod` | Technique modification | `staff`, `razon`, `log` |
 | `auditoria_posts_ia` | AI-flagged posts | `pid`, `uid`, `mensaje_original`, `indicadores` |

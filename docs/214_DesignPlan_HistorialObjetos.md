@@ -110,7 +110,7 @@ Con D-11 B (tabla propia): mismo payload en una columna, consultas indexadas sin
 
 **El esquema v1 queda congelado en esta versión del plan** (QA-01): lo que se escriba no se puede corregir después. Guarda una **instantánea completa del estado después del cambio**, de modo que cada entrada se pinte solo con su registro.
 
-Orden de claves fijo (lo construye la librería y lo comprueba T-REG-11). Las seis primeras forman la **cabecera**, que se puede leer con una expresión regular sobre los primeros 1.200 caracteres sin decodificar el JSON entero (Q2 y búsqueda de pendientes):
+Orden de claves fijo real (lo construye la librería y lo comprueba T-REG-11): `v, accion, id, objeto_id_antes, objeto_id, nombre, origen, autor, estado, vis_antes, vis_despues, cambios`. Las seis primeras forman la **cabecera**, que se puede leer con una expresión regular sobre los primeros 1.200 caracteres sin decodificar el JSON entero (Q2 y búsqueda de pendientes). El ejemplo de abajo es el esquema original de diseño; el orden y los campos reales son los de esta línea.
 
 ```json
 {
