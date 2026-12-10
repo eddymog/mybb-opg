@@ -291,20 +291,26 @@ function opg_objetos_vh_miniatura($url, $categoria, $tam = 56, $extra = '')
     return '<span class="' . $clase . '"><i class="fa-solid ' . opg_objetos_vh_icono_categoria($categoria) . '" aria-hidden="true"></i></span>';
 }
 
-/** Fecha y hora de la entrada: array(datetime, fecha d/m/Y, hora H:i) o null si el registro no trae tiempo. */
+/** Formatea un timestamp con my_date() del foro (zona y ajuste de horario del foro); sin MyBB, con date(). */
+function opg_objetos_vh_my_date($formato, $ts)
+{
+    return function_exists('my_date') ? my_date($formato, $ts) : date($formato, $ts);
+}
+
+/** Fecha y hora de la entrada en la zona del foro: array(datetime, fecha d/m/Y, hora H:i) o null si el registro no trae tiempo. */
 function opg_objetos_vh_fecha($tiempo)
 {
     $t = trim((string) $tiempo);
     if ($t === '') {
         return null;
     }
-    if (ctype_digit($t)) {
-        $t = date('Y-m-d H:i:s', (int) $t);
+    $ts = ctype_digit($t) ? (int) $t : strtotime($t);
+    if ($ts === false || $ts === null) {
+        return null;
     }
-    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/', $t, $m)) {
-        return array($m[1] . '-' . $m[2] . '-' . $m[3] . 'T' . $m[4] . ':' . $m[5], $m[3] . '/' . $m[2] . '/' . $m[1], $m[4] . ':' . $m[5]);
-    }
-    return null;
+    $dia = opg_objetos_vh_my_date('Y-m-d', $ts);
+    $hora = opg_objetos_vh_my_date('H:i', $ts);
+    return array($dia . 'T' . $hora, opg_objetos_vh_my_date('d/m/Y', $ts), $hora);
 }
 
 // ── Contexto y filas ──────────────────────────────────────────────────────────────────────────────
@@ -1501,7 +1507,7 @@ function opg_objetos_vh_html_nota($invalido, $pide_sesion)
 /** Aviso único de registros antiguos, con la fecha del despliegue de #43. */
 function opg_objetos_vh_html_aviso_antiguos()
 {
-    return '<p class="ho-nota"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>Antes del ' . date('d/m/Y', OPG_OBJETOS_CAMBIO_INICIO)
+    return '<p class="ho-nota"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>Antes del ' . opg_objetos_vh_my_date('d/m/Y', OPG_OBJETOS_CAMBIO_INICIO)
         . ' no se guardaba qué cambiaba en cada objeto. Esos registros aparecen como Registro antiguo.</span></p>';
 }
 
@@ -1543,10 +1549,10 @@ function opg_objetos_vh_etiqueta_dia($tiempo, $ahora)
         return 'Fecha no conservada';
     }
     $dia = substr($fecha[0], 0, 10);
-    if ($dia === date('Y-m-d', $ahora)) {
+    if ($dia === opg_objetos_vh_my_date('Y-m-d', $ahora)) {
         return 'Hoy';
     }
-    if ($dia === date('Y-m-d', strtotime('-1 day', $ahora))) {
+    if ($dia === opg_objetos_vh_my_date('Y-m-d', $ahora - 86400)) {
         return 'Ayer';
     }
     $p = explode('-', $dia);
@@ -1784,7 +1790,7 @@ function opg_objetos_vh_vars_formulario($f, $par, $es_staff, $con_sesion)
             . '</select></div>';
     }
     return array(
-        'ho_fecha_inicio_registro' => date('d/m/Y', OPG_OBJETOS_CAMBIO_INICIO),
+        'ho_fecha_inicio_registro' => opg_objetos_vh_my_date('d/m/Y', OPG_OBJETOS_CAMBIO_INICIO),
         'ho_q' => opg_objetos_vh_h($f['q']),
         'ho_periodo_opciones' => opg_objetos_vh_html_opciones(opg_objetos_vh_periodos(), $f['periodo']),
         'ho_orden_opciones' => opg_objetos_vh_html_opciones(opg_objetos_vh_ordenes(), $f['orden']),

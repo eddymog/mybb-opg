@@ -290,6 +290,25 @@ $solo_nuevo = array(opg_objetos_vh_item($items[0]['v'], 5123, null, array(), arr
 p('buscar: id anterior que solo está en el mapa de alias', ids(opg_objetos_vh_filtrar($solo_nuevo, f(array('q' => 'kat000')))), array(100));
 p('buscar: el id extra no se repite en los alias', $solo_nuevo[0]['alias'], array('KAT001', 'KAT000'));
 
+// ── Zona del foro: un my_date() con desfase de +8 h debe mandar sobre date() (D-1) ───────────────
+date_default_timezone_set('UTC');
+if (!function_exists('my_date')) {
+    function my_date($formato, $ts)
+    {
+        return date($formato, $ts + 8 * 3600);
+    }
+}
+$ts = strtotime('2026-12-10 20:30:00');
+p('zona: fecha y hora siguen a my_date (20:30 pasa a 04:30 del día siguiente)', opg_objetos_vh_fecha('2026-12-10 20:30:00'), array('2026-12-11T04:30', '11/12/2026', '04:30'));
+p('zona: tiempo numérico', opg_objetos_vh_fecha((string) $ts), array('2026-12-11T04:30', '11/12/2026', '04:30'));
+p('zona: el datetime sigue siendo válido', preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', opg_objetos_vh_fecha('2026-12-10 20:30:00')[0]), 1);
+p('zona: el día de agrupación sigue al foro', opg_objetos_vh_dia('2026-12-10 20:30:00'), '2026-12-11');
+$ahora = strtotime('2026-12-10 20:00:00'); // 04:00 del 11 en el foro
+p('zona: Hoy y Ayer según el foro', array(opg_objetos_vh_etiqueta_dia('2026-12-10 17:00:00', $ahora), opg_objetos_vh_etiqueta_dia('2026-12-10 10:00:00', $ahora),
+    opg_objetos_vh_etiqueta_dia('2026-12-09 10:00:00', $ahora)), array('Hoy', 'Ayer', 'miércoles 09/12/2026'));
+p('zona: fecha del aviso de antiguos con my_date', tiene(opg_objetos_vh_html_aviso_antiguos(), 'Antes del 10/12/2026 '), true);
+p('zona: entrada pinta la hora del foro', tiene(opg_objetos_vh_entrada(opg_objetos_hist_vista(reg(fila(), fila(array('dano' => '1')), 300, '2026-12-10 20:30:00'), $VIS), array()), '<time datetime="2026-12-11T04:30">11/12/2026</time></strong><span>04:30</span>'), true);
+
 if ($fallos > 0) {
     echo "FALLOS: {$fallos} de {$total}\n";
     exit(1);
