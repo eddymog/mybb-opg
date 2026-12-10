@@ -1038,3 +1038,633 @@ function opg_objetos_copia_base($objeto_id, $mapa, $filas_catalogo, $fecha_copia
     }
     return array('prefijo' => $prefijo, 'base_objeto_id' => null, 'base_id' => null, 'via' => null);
 }
+
+// ── Qué ve cada visor (#47) ───────────────────────────────────────────────────────────────────────
+//
+// Política de transparencia total (decisiones del usuario, 2026-12-10): todo el historial es público, también el
+// de objetos invisibles, creaciones únicas, copias de jugadores (con los cambios del staff), registros antiguos,
+// mercado negro, precios, tier y `crafteo_usuarios`. Solo los campos reservados (`fusion_tipo`, `engastes`) son del
+// staff. Nunca se muestran la razón ni el UID del staff (esta capa no los recibe). Todo es lógica pura, sin base
+// de datos. Lo que sí depende del visor son las marcas personales y las líneas "Qué cambia para ti".
+
+/** Política elegida (cada clave lleva el id de la decisión en su comentario). */
+function opg_objetos_hist_politica()
+{
+    return array(
+        'invisibles' => 'C',        // U-1: se muestran todos
+        'mercado_negro' => 'C',     // U-2: negro y negro_berries públicos (no se comprueba el acceso)
+        'copias_dueno' => 'todos',  // U-4: los cambios del staff en una copia los ve todo el mundo
+        'copias' => 'B',            // D-2: copias visibles para todos
+        'precio' => 'A',            // D-6: precio y tier públicos
+        'mis_objetos' => 'A',       // D-7: una copia cuenta como su objeto base, con aviso
+        'crafteo_usuarios' => 'B',  // D-9: nombres de personaje (la vista lleva los UID)
+        'antiguos' => 'A',          // D-12: "Registro antiguo", públicos
+        'dueno_por_copia' => 'no',  // N-1: la excepción de dueño solo con el id exacto
+        'excluir_cff010' => 'no',   // N-2: con transparencia total no se excluye nada
+        'reservados' => 'staff',    // fusion_tipo y engastes: solo staff (supuesto pendiente de confirmar)
+    );
+}
+
+/** Grupos por peso para ordenar y titular una entrada (112-GD sección 4); los demás van después. */
+function opg_objetos_hist_orden_grupos()
+{
+    return array('combate', 'precio', 'fabricacion', 'disponibilidad', 'inventario', 'presentacion', 'identidad', 'mercado_negro', 'reservado');
+}
+
+/**
+ * Visor normalizado. $inventario: filas del inventario del usuario unidas a mybb_op_objetos (id_objeto o id,
+ * objeto_id, custom, fecha_creacion); las de id interno nulo no cuentan. $mapa y $filas_catalogo sirven para
+ * resolver la base de cada copia (opg_objetos_copia_base). Sin sesión: uid 0.
+ *
+ * Devuelve array(uid, es_staff, poseidos (id interno => true, solo catálogo), copias_propias (id interno de la
+ * copia => objeto_id), copias_base (id interno de la base => lista de array(objeto_id, fecha_creacion))).
+ */
+function opg_objetos_visor($uid = 0, $es_staff = false, $inventario = array(), $mapa = null, $filas_catalogo = array())
+{
+    $uid = max(0, (int) $uid);
+    $visor = array('uid' => $uid, 'es_staff' => $uid > 0 && (bool) $es_staff,
+        'poseidos' => array(), 'copias_propias' => array(), 'copias_base' => array());
+    if ($uid === 0 || !is_array($inventario)) {
+        return $visor;
+    }
+    if (!is_array($mapa)) {
+        $mapa = opg_objetos_alias_construir(array());
+    }
+    foreach ($inventario as $f) {
+        if (!is_array($f)) {
+            continue;
+        }
+        $id = isset($f['id_objeto']) ? (int) $f['id_objeto'] : (isset($f['id']) ? (int) $f['id'] : 0);
+        if ($id <= 0) {
+            continue;
+        }
+        if (empty($f['custom'])) {
+            $visor['poseidos'][$id] = true;
+            continue;
+        }
+        $oid = isset($f['objeto_id']) ? (string) $f['objeto_id'] : '';
+        $fecha = isset($f['fecha_creacion']) ? $f['fecha_creacion'] : null;
+        $visor['copias_propias'][$id] = $oid;
+        $base = opg_objetos_copia_base($oid, $mapa, $filas_catalogo, $fecha);
+        if ($base !== null && $base['base_id']) {
+            $visor['copias_base'][(int) $base['base_id']][] = array('objeto_id' => $oid, 'fecha_creacion' => $fecha);
+        }
+    }
+    return $visor;
+}
+
+/** Visor normalizado aunque lleguen datos raros (null, sin claves). */
+function opg_objetos_hist_visor_seguro($visor)
+{
+    $base = array('uid' => 0, 'es_staff' => false, 'poseidos' => array(), 'copias_propias' => array(), 'copias_base' => array());
+    if (!is_array($visor)) {
+        return $base;
+    }
+    foreach ($base as $k => $v) {
+        if (isset($visor[$k]) && gettype($visor[$k]) === gettype($v)) {
+            $base[$k] = $visor[$k];
+        }
+    }
+    if ($base['uid'] <= 0) {
+        $base['es_staff'] = false;
+    }
+    return $base;
+}
+
+/**
+ * ¿Es público el objeto en ese estado? $snap: instantánea de disponibilidad (opg_objetos_instantanea). Con la
+ * transparencia elegida solo deja de serlo un objeto retirado (id BORR y categoría borrada, como lo define la
+ * acción de retirada), y el prefijo CFF010 si la política lo excluyera.
+ */
+function opg_objetos_hist_es_publico($snap, $objeto_id, $politica = null)
+{
+    $politica = is_array($politica) ? $politica : opg_objetos_hist_politica();
+    $snap = is_array($snap) ? $snap : array();
+    $clave = opg_objetos_clave_id($objeto_id);
+    $cat = strtolower(trim(isset($snap['categoria']) && !is_array($snap['categoria']) ? (string) $snap['categoria'] : ''));
+    if (strncmp($clave, 'BORR', 4) === 0 && $cat === 'borrada') {
+        return false;
+    }
+    if ($politica['excluir_cff010'] === 'si' && strncmp($clave, 'CFF010', 6) === 0) {
+        return false;
+    }
+    return true;
+}
+
+/** ¿Puede este visor ver una fila de esa clase de visibilidad (opg_objetos_cambio_campos)? */
+function opg_objetos_hist_clase_visible($clase, $visor, $politica = null)
+{
+    $politica = is_array($politica) ? $politica : opg_objetos_hist_politica();
+    $visor = opg_objetos_hist_visor_seguro($visor);
+    if ($visor['es_staff']) {
+        return true;
+    }
+    switch ($clase) {
+        case 'publica':
+        case 'imagen':
+        case 'transicion':
+        case 'privada':
+            return true;
+        case 'mercado_negro':
+            return $politica['mercado_negro'] === 'C';
+        case 'solo_staff':
+            return $politica['reservados'] === 'todos';
+    }
+    return false; // clase desconocida: solo staff
+}
+
+/** Lista de UID de un valor de `crafteo_usuarios`, como la lee crafteo.php: trim, partir por comas, comparación exacta. */
+function opg_objetos_hist_uids($texto)
+{
+    $items = array();
+    foreach (explode(',', (string) $texto) as $item) {
+        $item = trim($item);
+        if ($item !== '' && !in_array($item, $items, true)) {
+            $items[] = $item;
+        }
+    }
+    return $items;
+}
+
+/**
+ * Filas visibles de un modelo para un visor. $modo: 'cambios' (antes y después de cada campo cambiado) o 'valores'
+ * (solo los valores del registro, sin antes: altas y "Nuevo en el catálogo"; se saltan los vacíos). Cada fila:
+ * campo, etiqueta, grupo, grupo_etiqueta, clase, antes, despues, abreviado, sin_valor. Las imágenes van sin valor
+ * (solo "imagen actualizada"). `crafteo_usuarios` lleva uids_antes y uids_despues (UID como cadenas) en lugar de
+ * texto, para que la capa de presentación los traduzca a nombres de personaje.
+ */
+function opg_objetos_hist_filas($modelo, $visor, $modo = 'cambios', $politica = null)
+{
+    $politica = is_array($politica) ? $politica : opg_objetos_hist_politica();
+    $visor = opg_objetos_hist_visor_seguro($visor);
+    $campos = opg_objetos_cambio_campos();
+    $filas = array();
+    if (!is_array($modelo) || !isset($modelo['cambios']) || !is_array($modelo['cambios'])) {
+        return $filas;
+    }
+    foreach ($modelo['cambios'] as $c) {
+        if (!is_array($c) || !isset($c['campo'])) {
+            continue;
+        }
+        $col = (string) $c['campo'];
+        $info = isset($campos[$col]) ? $campos[$col] : null;
+        $clase = $info ? $info['visibilidad'] : 'desconocida';
+        if (!opg_objetos_hist_clase_visible($clase, $visor, $politica)) {
+            continue;
+        }
+        $antes = isset($c['antes']) ? (string) $c['antes'] : '';
+        $despues = isset($c['despues']) ? (string) $c['despues'] : '';
+        if ($modo === 'valores' && trim($despues) === '') {
+            continue;
+        }
+        $fila = array(
+            'campo' => $col,
+            'etiqueta' => $info ? $info['etiqueta'] : 'Campo no reconocido',
+            'grupo' => $info ? $info['grupo'] : 'reservado',
+            'grupo_etiqueta' => $info ? $info['grupo_etiqueta'] : 'Reservado',
+            'clase' => $clase,
+            'antes' => $modo === 'valores' ? null : $antes,
+            'despues' => $despues,
+            'abreviado' => !empty($c['abreviado']),
+            'sin_valor' => false,
+        );
+        if ($clase === 'imagen') {
+            $fila['antes'] = $modo === 'valores' ? null : '';
+            $fila['despues'] = '';
+            $fila['sin_valor'] = true;
+        } elseif ($col === 'crafteo_usuarios') {
+            $fila['antes'] = $modo === 'valores' ? null : '';
+            $fila['despues'] = '';
+            $fila['uids_antes'] = $modo === 'valores' ? array() : opg_objetos_hist_uids($antes);
+            $fila['uids_despues'] = opg_objetos_hist_uids($despues);
+            if ($modo === 'valores' && !$fila['uids_despues']) {
+                continue;
+            }
+        }
+        $filas[] = $fila;
+    }
+    return $filas;
+}
+
+/**
+ * Líneas "Qué cambia para ti" (112-GD 5.3) de un cambio, más las personales de `crafteo_usuarios`. Cada línea:
+ * clave, texto, personal. Con $vis_antes nulo (alta) no hay líneas derivadas. $cambios: la lista del modelo.
+ */
+function opg_objetos_hist_lineas($vis_antes, $vis_despues, $cambios, $visor, $politica = null)
+{
+    $politica = is_array($politica) ? $politica : opg_objetos_hist_politica();
+    $visor = opg_objetos_hist_visor_seguro($visor);
+    $lineas = array();
+    if (is_array($vis_antes) && is_array($vis_despues)) {
+        $tier = function ($s) {
+            return isset($s['tier']) ? (int) $s['tier'] : 0;
+        };
+        $g = function ($s, $k) {
+            return isset($s[$k]) ? (int) $s[$k] : 0;
+        };
+        $reglas = array(
+            array('tienda', function ($s) use ($g, $tier) {
+                return $g($s, 'custom') === 0 && $g($s, 'exclusivo') === 0 && $tier($s) <= 3;
+            }, 'Ahora se vende en la tienda.', 'Deja de venderse en la tienda.'),
+            array('intercambio', function ($s) use ($g, $tier) {
+                return $g($s, 'comerciable') === 0 && $tier($s) <= 5;
+            }, 'Ahora se puede intercambiar.', 'Ya no se puede intercambiar.'),
+            array('fabricacion_abierta', function ($s) use ($g) {
+                return $g($s, 'oficio_vacio') === 0 && $g($s, 'crafteo_vacio') === 1;
+            }, 'Ahora puede fabricarlo cualquier personaje con el oficio indicado.', 'Ya no se puede fabricar libremente.'),
+        );
+        if ($politica['mercado_negro'] === 'C' || $visor['es_staff']) {
+            $reglas[] = array('mercado_negro', function ($s) use ($g, $tier) {
+                return $g($s, 'negro') === 1 && $tier($s) >= 1 && $tier($s) <= 5;
+            }, 'Entra en el mercado negro.', 'Sale del mercado negro.');
+        }
+        foreach ($reglas as $r) {
+            $antes = $r[1]($vis_antes);
+            $despues = $r[1]($vis_despues);
+            if ($antes !== $despues) {
+                $lineas[] = array('clave' => $r[0], 'texto' => $despues ? $r[2] : $r[3], 'personal' => false);
+            }
+        }
+    }
+    if ($visor['uid'] > 0 && is_array($cambios)) {
+        $uid = (string) $visor['uid'];
+        foreach ($cambios as $c) {
+            if (is_array($c) && isset($c['campo']) && $c['campo'] === 'crafteo_usuarios') {
+                $estaba = in_array($uid, opg_objetos_hist_uids(isset($c['antes']) ? $c['antes'] : ''), true);
+                $esta = in_array($uid, opg_objetos_hist_uids(isset($c['despues']) ? $c['despues'] : ''), true);
+                if (!$estaba && $esta) {
+                    $lineas[] = array('clave' => 'fabricar_tu', 'texto' => 'Ahora puedes fabricar este objeto.', 'personal' => true);
+                } elseif ($estaba && !$esta) {
+                    $lineas[] = array('clave' => 'fabricar_tu', 'texto' => 'Ya no puedes fabricar este objeto.', 'personal' => true);
+                }
+            }
+        }
+    }
+    return $lineas;
+}
+
+/**
+ * Pertenencia de una entrada al visor (214-DP 7.5), por id interno. $resolucion: para un registro antiguo, el
+ * resultado de opg_objetos_resolver_antiguo. Devuelve array(tuyo, copias (lista de array(objeto_id, fecha_creacion)
+ * de las copias del visor cuya base es este objeto), copia_propia (la entrada es de una copia del visor)).
+ */
+function opg_objetos_hist_pertenencia($modelo, $visor, $resolucion = null)
+{
+    $visor = opg_objetos_hist_visor_seguro($visor);
+    $r = array('tuyo' => false, 'copias' => array(), 'copia_propia' => false);
+    if (!is_array($modelo) || $visor['uid'] === 0) {
+        return $r;
+    }
+    $ids = array();
+    if (isset($modelo['formato']) && $modelo['formato'] === 'legacy') {
+        if (is_array($resolucion) && isset($resolucion['estado']) && $resolucion['estado'] === 'resuelto' && is_array($resolucion['filas'])) {
+            foreach ($resolucion['filas'] as $f) {
+                if (is_array($f) && isset($f['id'])) {
+                    $ids[] = (int) $f['id'];
+                }
+            }
+        }
+    } elseif (isset($modelo['id_objeto']) && (int) $modelo['id_objeto'] > 0) {
+        $ids[] = (int) $modelo['id_objeto'];
+    }
+    foreach ($ids as $id) {
+        if (isset($visor['poseidos'][$id])) {
+            $r['tuyo'] = true;
+        }
+        if (isset($visor['copias_base'][$id])) {
+            $r['copias'] = array_merge($r['copias'], $visor['copias_base'][$id]);
+        }
+        if (isset($visor['copias_propias'][$id])) {
+            $r['copia_propia'] = true;
+        }
+    }
+    return $r;
+}
+
+/** Avisos de copia (112-GD 5.4.2): una por copia del visor. */
+function opg_objetos_hist_avisos_copia($copias, $tiempo)
+{
+    $avisos = array();
+    $t = opg_objetos_tiempo_entero($tiempo);
+    foreach ($copias as $c) {
+        $f = opg_objetos_tiempo_entero(isset($c['fecha_creacion']) ? $c['fecha_creacion'] : null);
+        $oid = (string) $c['objeto_id'];
+        if ($t !== null && $f !== null && $f > $t) {
+            $avisos[] = array('clave' => 'copia_posterior', 'copia' => $oid, 'texto' => 'Tu copia ya se fabricó con estos valores.');
+        } else {
+            $avisos[] = array('clave' => 'copia_conserva', 'copia' => $oid,
+                'texto' => 'Tu copia ' . $oid . ' conserva los valores con los que se fabricó. Este cambio no la modifica.');
+        }
+    }
+    return $avisos;
+}
+
+/** Valor de un campo en el estado de antes o de después, según lo que trae el registro (cadena vacía si no cambió). */
+function opg_objetos_hist_valor_registro($modelo, $columna, $estado)
+{
+    foreach ($modelo['cambios'] as $c) {
+        if ($c['campo'] === $columna) {
+            return (string) $c[$estado];
+        }
+    }
+    return '';
+}
+
+/**
+ * Cabecera de una entrada con los datos del propio registro, nunca de la fila actual (214-DP 7.3). $estado:
+ * 'despues' (lo normal) o 'antes' (retiradas y "Deja de estar en el catálogo"). Subcategoría e imagen solo
+ * salen si el registro las cambió o es un alta.
+ */
+function opg_objetos_hist_cabecera($modelo, $estado = 'despues')
+{
+    $antes = $estado === 'antes';
+    $vis = $antes ? $modelo['vis_antes'] : $modelo['vis_despues'];
+    $vis = is_array($vis) ? $vis : array();
+    $nombre = $antes ? opg_objetos_hist_valor_registro($modelo, 'nombre', 'antes') : '';
+    if ($nombre === '') {
+        $nombre = (string) $modelo['nombre'];
+    }
+    return array(
+        'objeto_id' => $antes ? (string) $modelo['objeto_id_antes'] : (string) $modelo['objeto_id'],
+        'nombre' => $nombre,
+        'categoria' => isset($vis['categoria']) ? (string) $vis['categoria'] : '',
+        'subcategoria' => opg_objetos_hist_valor_registro($modelo, 'subcategoria', $estado),
+        'tier' => isset($vis['tier']) ? (string) (int) $vis['tier'] : '',
+        'imagen' => opg_objetos_hist_valor_registro($modelo, 'imagen', $estado),
+    );
+}
+
+/** Vista vacía con todas las claves (sin el payload original: ni cambios, ni vis_antes, ni valores sin filtrar). */
+function opg_objetos_hist_vista_base($modelo, $tipo, $cabecera)
+{
+    $autor = isset($modelo['username']) && trim((string) $modelo['username']) !== '' ? (string) $modelo['username'] : (string) $modelo['autor'];
+    return array(
+        'audit_id' => (int) $modelo['audit_id'], 'tiempo' => (string) $modelo['tiempo'], 'autor' => $autor,
+        'tipo' => $tipo, 'accion' => (string) $modelo['accion'], 'formato' => (string) $modelo['formato'],
+        'id_objeto' => (int) $modelo['id_objeto'],
+        'cabecera' => $cabecera,
+        'filas' => array(), 'lineas' => array(), 'grupos' => array(),
+        'valores' => array(), 'estado_tras' => array(),
+        'marcas' => array(), 'avisos' => array(),
+        'solo_staff' => false, 'motivo_staff' => '',
+        'alias' => array(),
+    );
+}
+
+/** Claves de grupo presentes en las filas, por peso. */
+function opg_objetos_hist_grupos_de($filas)
+{
+    $presentes = array();
+    foreach ($filas as $f) {
+        $presentes[$f['grupo']] = true;
+    }
+    $salida = array();
+    foreach (opg_objetos_hist_orden_grupos() as $g) {
+        if (isset($presentes[$g])) {
+            $salida[] = $g;
+        }
+    }
+    return $salida;
+}
+
+/** Campos públicos que pueden salir de un registro antiguo (valores y estado tras el cambio). */
+function opg_objetos_hist_filtrar_valores($valores, $visor, $politica)
+{
+    $campos = opg_objetos_cambio_campos();
+    $salida = array();
+    if (!is_array($valores)) {
+        return $salida;
+    }
+    foreach ($valores as $k => $v) {
+        if (is_string($k) && isset($campos[$k]) && !is_array($v) && $campos[$k]['visibilidad'] !== 'imagen'
+            && opg_objetos_hist_clase_visible($campos[$k]['visibilidad'], $visor, $politica)) {
+            $salida[$k] = (string) $v;
+        }
+    }
+    return $salida;
+}
+
+/**
+ * Vista de una entrada para un visor, o null si no existe para él. $modelo: modelo común de
+ * opg_objetos_interpretar_log con audit_id, tiempo y username rellenados por quien llama (los antiguos no los
+ * traen). $contexto['resolucion']: para un registro antiguo, opg_objetos_resolver_antiguo (solo sirve para las
+ * marcas personales: un antiguo es público aunque el objeto ya no exista o sea una copia, y no tiene excepción
+ * de dueño). Solo se muestran registros confirmados.
+ *
+ * tipo: alta, actualizacion, renombrado, retirada, nuevo_catalogo, deja_catalogo, antiguo_alta,
+ * antiguo_actualizacion, antiguo_retirada. marcas: tuyo, tuyo_oculto, copia, cambio_staff.
+ * La vista no contiene el payload original ni campos filtrados; el UID del staff y la razón no llegan hasta aquí.
+ */
+function opg_objetos_hist_vista($modelo, $visor, $contexto = array(), $politica = null)
+{
+    $politica = is_array($politica) ? $politica : opg_objetos_hist_politica();
+    $visor = opg_objetos_hist_visor_seguro($visor);
+    if (!is_array($modelo) || !isset($modelo['formato'], $modelo['estado'], $modelo['accion']) || $modelo['estado'] !== 'confirmado') {
+        return null;
+    }
+    $resolucion = is_array($contexto) && isset($contexto['resolucion']) ? $contexto['resolucion'] : null;
+    $pert = opg_objetos_hist_pertenencia($modelo, $visor, $resolucion);
+    $staff = $visor['es_staff'];
+
+    // ── Registro antiguo (D-12 A): público, sin antes ni ahora ──
+    if ($modelo['formato'] === 'legacy') {
+        $dudoso = !empty($modelo['dudoso']);
+        if ($dudoso && !$staff) {
+            return null;
+        }
+        $tipo = $modelo['accion'] === 'alta' ? 'antiguo_alta' : ($modelo['accion'] === 'retirada' ? 'antiguo_retirada' : 'antiguo_actualizacion');
+        $valores = opg_objetos_hist_filtrar_valores($modelo['valores'], $visor, $politica);
+        $tras = opg_objetos_hist_filtrar_valores($modelo['estado_tras'], $visor, $politica);
+        $fuente = $tras ? $tras : $valores;
+        $cab = array(
+            'objeto_id' => (string) $modelo['objeto_id'],
+            'nombre' => (string) $modelo['nombre'],
+            'categoria' => isset($fuente['categoria']) ? $fuente['categoria'] : '',
+            'subcategoria' => isset($fuente['subcategoria']) ? $fuente['subcategoria'] : '',
+            'tier' => '',
+            'imagen' => isset($modelo['valores']['imagen']) ? (string) $modelo['valores']['imagen'] : '',
+        );
+        $v = opg_objetos_hist_vista_base($modelo, $tipo, $cab);
+        $v['valores'] = $valores;
+        $v['estado_tras'] = $tras;
+        if ($pert['tuyo']) {
+            $v['marcas'][] = 'tuyo';
+        }
+        if ($pert['copias']) {
+            $v['marcas'][] = 'copia';
+            $v['avisos'] = opg_objetos_hist_avisos_copia($pert['copias'], $modelo['tiempo']);
+        }
+        $v['alias'] = $modelo['accion'] === 'retirada' ? array((string) $modelo['objeto_id_antes']) : array((string) $modelo['objeto_id']);
+        if ($dudoso) {
+            $v['solo_staff'] = true;
+            $v['motivo_staff'] = 'retirada antigua sin confirmar';
+        }
+        return $v;
+    }
+
+    // ── Registro estructurado ──
+    $motivo_forzado = '';
+    if (empty($modelo['autor_consistente'])) {
+        if (!$staff) {
+            return null;
+        }
+        $motivo_forzado = 'registro con autor inconsistente';
+    }
+
+    $es_alta = $modelo['accion'] === 'alta' || !is_array($modelo['vis_antes']);
+    $pa = !$es_alta && opg_objetos_hist_es_publico($modelo['vis_antes'], $modelo['objeto_id_antes'], $politica);
+    $pd = opg_objetos_hist_es_publico($modelo['vis_despues'], $modelo['objeto_id'], $politica);
+    $dueno = $pert['tuyo'];
+    $mapa_tipos = array('alta' => 'alta', 'actualizacion' => 'actualizacion', 'publicado' => 'actualizacion',
+        'renombrado' => 'renombrado', 'retirada' => 'retirada');
+    $tipo_accion = isset($mapa_tipos[$modelo['accion']]) ? $mapa_tipos[$modelo['accion']] : 'actualizacion';
+    $modo = 'cambios';
+    $estado_cab = 'despues';
+    $oculta = false; // no es pública: solo staff y dueño exacto
+
+    if ($pd && ($es_alta || $pa)) {
+        $tipo = $tipo_accion;
+        $modo = $es_alta ? 'valores' : 'cambios';
+    } elseif ($pd && !$pa) {
+        if ($staff || $dueno) {
+            $tipo = $tipo_accion;
+        } else {
+            $tipo = 'nuevo_catalogo';
+            $modo = 'valores';
+        }
+    } elseif (!$pd && $pa) {
+        if ($modelo['accion'] === 'retirada') {
+            $tipo = 'retirada';
+        } elseif ($staff || $dueno) {
+            $tipo = $tipo_accion;
+            $oculta = true;
+        } else {
+            $tipo = 'deja_catalogo';
+            $modo = 'ninguno';
+            $estado_cab = 'antes';
+        }
+    } else {
+        if (!$staff && !$dueno) {
+            return null;
+        }
+        $tipo = $tipo_accion;
+        $modo = $es_alta ? 'valores' : 'cambios';
+        $oculta = true;
+    }
+    if ($tipo === 'retirada') {
+        $estado_cab = 'antes';
+    }
+
+    $v = opg_objetos_hist_vista_base($modelo, $tipo, opg_objetos_hist_cabecera($modelo, $estado_cab));
+    if ($modo !== 'ninguno') {
+        $v['filas'] = opg_objetos_hist_filas($modelo, $visor, $modo, $politica);
+    }
+    if ($modo === 'cambios' && ($tipo === 'actualizacion' || $tipo === 'renombrado')) {
+        $v['lineas'] = opg_objetos_hist_lineas($modelo['vis_antes'], $modelo['vis_despues'], $modelo['cambios'], $visor, $politica);
+    }
+
+    // Una entrada que solo cambia campos que este visor no ve no existe para él.
+    if (($tipo === 'actualizacion' || $tipo === 'renombrado') && !$v['filas'] && !$v['lineas']) {
+        return null;
+    }
+
+    // Marcas personales (D-7 A, U-4).
+    if ($dueno) {
+        $v['marcas'][] = $oculta ? 'tuyo_oculto' : 'tuyo';
+    }
+    if ($pert['copias']) {
+        $v['marcas'][] = 'copia';
+        $v['avisos'] = opg_objetos_hist_avisos_copia($pert['copias'], $modelo['tiempo']);
+    }
+    if ($pert['copia_propia']) {
+        $v['marcas'][] = 'cambio_staff';
+    }
+
+    $v['grupos'] = opg_objetos_hist_grupos_de($v['filas']);
+    if ($tipo === 'retirada' || $tipo === 'deja_catalogo') {
+        $v['alias'] = array((string) $modelo['objeto_id_antes']);
+    } else {
+        $v['alias'] = array();
+        foreach (array((string) $modelo['objeto_id_antes'], (string) $modelo['objeto_id']) as $a) {
+            if ($a !== '' && !in_array($a, $v['alias'], true)) {
+                $v['alias'][] = $a;
+            }
+        }
+    }
+
+    // Motivo para el staff cuando el público no vería esta entrada.
+    if ($staff) {
+        if ($motivo_forzado !== '') {
+            $v['solo_staff'] = true;
+            $v['motivo_staff'] = $motivo_forzado;
+        } elseif ($oculta) {
+            $v['solo_staff'] = true;
+            $v['motivo_staff'] = 'objeto fuera del catálogo';
+        } elseif ($tipo === 'actualizacion' || $tipo === 'renombrado') {
+            $publico = count($v['lineas']);
+            foreach ($v['filas'] as $f) {
+                if ($f['clase'] !== 'solo_staff' && $f['clase'] !== 'desconocida') {
+                    $publico++;
+                }
+            }
+            if ($publico === 0) {
+                $v['solo_staff'] = true;
+                $v['motivo_staff'] = 'campos reservados';
+            }
+        }
+    }
+    return $v;
+}
+
+/**
+ * Texto de búsqueda de una vista: lo que el visor ve (cabecera, etiquetas, valores, líneas, avisos, alias y
+ * valores antiguos). Nunca UID, imágenes, campos filtrados ni el payload.
+ */
+function opg_objetos_hist_texto_busqueda($vista)
+{
+    if (!is_array($vista)) {
+        return '';
+    }
+    $t = array();
+    foreach ($vista['cabecera'] as $k => $x) {
+        if ($k !== 'imagen') {
+            $t[] = (string) $x;
+        }
+    }
+    foreach ($vista['filas'] as $f) {
+        $t[] = $f['etiqueta'];
+        $t[] = $f['grupo_etiqueta'];
+        if (!$f['sin_valor'] && $f['campo'] !== 'crafteo_usuarios') {
+            $t[] = (string) $f['antes'];
+            $t[] = (string) $f['despues'];
+        }
+    }
+    foreach ($vista['lineas'] as $l) {
+        $t[] = $l['texto'];
+    }
+    foreach ($vista['avisos'] as $a) {
+        $t[] = $a['texto'];
+    }
+    foreach (array('valores', 'estado_tras') as $k) {
+        foreach ($vista[$k] as $campo => $x) {
+            $t[] = (string) $x;
+        }
+    }
+    foreach ($vista['alias'] as $a) {
+        $t[] = $a;
+    }
+    $t = array_filter($t, function ($x) {
+        return trim((string) $x) !== '';
+    });
+    return implode("\n", $t);
+}
+
+/** ¿La vista coincide con la búsqueda $q (sin distinguir mayúsculas)? Una búsqueda vacía coincide siempre. */
+function opg_objetos_hist_coincide($vista, $q)
+{
+    $q = trim((string) $q);
+    if ($q === '') {
+        return true;
+    }
+    return mb_stripos(opg_objetos_hist_texto_busqueda($vista), $q, 0, 'UTF-8') !== false;
+}
