@@ -23,7 +23,11 @@ if ($action === 'listar') {
                COALESCE(o.oficio, '')            AS oficio,
                COALESCE(o.nivel, 0)              AS nivel,
                COALESCE(o.berriesCrafteo, 0)     AS berriesCrafteo,
-               COALESCE(o.crafteo_usuarios, '')  AS crafteo_usuarios
+               COALESCE(o.crafteo_usuarios, '')  AS crafteo_usuarios,
+               (SELECT GROUP_CONCAT(DISTINCT COALESCE(u.username, CONCAT('UID ', i.uid)) ORDER BY u.username SEPARATOR ', ')
+                  FROM mybb_op_inventario i
+                  LEFT JOIN mybb_users u ON u.uid = i.uid
+                 WHERE i.objeto_id = b.barco_id COLLATE utf8_unicode_ci AND i.cantidad > 0) AS duenos
         FROM mybb_op_barcos b
         LEFT JOIN mybb_op_objetos o ON o.objeto_id = b.barco_id COLLATE utf8_unicode_ci
         WHERE b.barco_id NOT REGEXP '-[0-9]+-[0-9]+$'

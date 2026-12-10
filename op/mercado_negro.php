@@ -54,6 +54,19 @@ $ficha = null;
 // === FIN DEBUG TEMPORAL ===
 
 //================= HELPERS CONTRABANDO =================
+// JSON que se incrusta en la plantilla como literal JS. Un solo caracter UTF-8 roto
+// hacia que json_encode devolviera false y la plantilla quedara con 'const x = ;',
+// rompiendo todo el bloque de script. JSON_HEX_TAG evita que un '</script>' cierre la etiqueta.
+function mn_json_js($valor, string $vacio = '[]'): string
+{
+    $json = json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG);
+    if ($json === false) {
+        error_log('[mercado_negro] json_encode fallo: ' . json_last_error_msg());
+        return $vacio;
+    }
+    return $json;
+}
+
 // #region HELPERS CONTRABANDO
     // Helper para obtención de objetos con Negro = 1 en base de datos
     function get_objetos_negro($db, $orderBy = "categoria, subcategoria, tier, nombre")
@@ -149,6 +162,11 @@ $ficha = null;
 
         foreach ($objetosMap as $objetoId => $rows) {
             foreach ($rows as $row) {
+                // Sin precio de contrabando no entra en el pool: negro = 1 con precio 0
+                // marca objetos que sólo se pueden vender entre jugadores en el bazar.
+                if ((int)($row['negro_berries'] ?? 0) <= 0) {
+                    continue;
+                }
                 $tier = (int)$row['tier'];
                 if (isset($tiers[$tier])) {
                     $tiers[$tier][] = $row;
@@ -782,6 +800,8 @@ function son_cuentas_vinculadas($db, int $uid1, int $uid2): bool {
             FROM {$tabla_market} AS m
             INNER JOIN {$tabla_objs} AS o ON o.objeto_id = m.objeto_id
             WHERE m.estado = 'activa'
+              -- Por si la retirada automática fallara: nunca mostrar anuncios de muertos.
+              AND NOT EXISTS (SELECT 1 FROM mybb_op_fichas f WHERE f.fid = m.vendedor_uid AND f.muerto = 1)
               AND (
                   m.disponible_desde IS NULL 
                   OR m.disponible_desde <= NOW()
@@ -836,6 +856,10 @@ function son_cuentas_vinculadas($db, int $uid1, int $uid2): bool {
             
             // VALIDACIÓN: Verificar que no sean cuentas vinculadas
             $vendedor_uid = (int)$listing['vendedor_uid'];
+            if (vendedor_esta_muerto($db, $vendedor_uid)) {
+                $db->query("ROLLBACK");
+                return ['success' => false, 'message' => 'Este anuncio ya no está disponible.', 'data' => null];
+            }
             if (son_cuentas_vinculadas($db, $vendedor_uid, $bidder_uid)) {
                 $db->query("ROLLBACK");
                 error_log("Puja rechazada: cuentas vinculadas (vendedor: {$vendedor_uid}, comprador: {$bidder_uid})");
@@ -1130,6 +1154,7 @@ function son_cuentas_vinculadas($db, int $uid1, int $uid2): bool {
             $listing = $db->fetch_array($q);
             if (!$listing) throw new Exception('Anuncio inexistente');
             if ($listing['estado'] !== 'activa') throw new Exception('El anuncio no está activo');
+            if (vendedor_esta_muerto($db, (int)$listing['vendedor_uid'])) throw new Exception('Este anuncio ya no está disponible');
 
             // Determinar si es venta directa o subasta
             $fecha_subasta = $listing['fecha_final_subasta'];
@@ -1389,11 +1414,49 @@ function son_cuentas_vinculadas($db, int $uid1, int $uid2): bool {
         }
     }
 
+    function vendedor_esta_muerto($db, int $vendedor_uid): bool
+    {
+        $f = $db->fetch_array($db->query("SELECT muerto FROM mybb_op_fichas WHERE fid = '" . (int)$vendedor_uid . "' LIMIT 1"));
+        return $f && (int)$f['muerto'] === 1;
+    }
+
+    /**
+     * Retira del bazar los anuncios activos de personajes muertos: el objeto vuelve
+     * a su inventario y, si había pujas, se reembolsa al último pujador (lo hace
+     * recuperar_listing). Se ejecuta al cargar la página, que es el único sitio
+     * donde se ven y se compran los anuncios.
+     */
+    function devolver_listings_de_muertos($db): void
+    {
+        $q = $db->query("
+            SELECT m.id, m.vendedor_uid
+            FROM mybb_Objetos_Inframundo AS m
+            INNER JOIN mybb_op_fichas AS f ON f.fid = m.vendedor_uid
+            WHERE m.estado = 'activa' AND f.muerto = 1
+        ");
+        $pendientes = [];
+        while ($row = $db->fetch_array($q)) {
+            $pendientes[] = $row;
+        }
+        foreach ($pendientes as $row) {
+            $res = recuperar_listing($db, (int)$row['id'], (int)$row['vendedor_uid']);
+            if (!empty($res['ok'])) {
+                log_audit((int)$row['vendedor_uid'], 'Sistema', '[Bazar][Muerto]',
+                    "Anuncio {$row['id']} retirado por muerte del personaje; objeto devuelto al inventario.");
+            } else {
+                error_log("[mercado_negro] No se pudo retirar el anuncio {$row['id']} de un personaje muerto: " . ($res['message'] ?? ''));
+            }
+        }
+    }
+
 // #endregion HELPERS BAZAR
 //================= FIN HELPERS BAZAR =================
 
 // Inicio página
 // #region Displays
+    // Antes de nada, los anuncios de personajes muertos vuelven a su inventario.
+    devolver_listings_de_muertos($db);
+
     if ($g_ficha['muerto'] == '1') {
         $mensaje_redireccion = "Estás muerto, no puedes acceder a esta página.";
         eval("\$page = \"".$templates->get("op_redireccion")."\";");
@@ -1459,9 +1522,9 @@ function son_cuentas_vinculadas($db, int $uid1, int $uid2): bool {
     $comerciables = get_objetos_comerciables($db);
     $objetos_comerciables = $comerciables['map'];
 
-    $objetos_array_json = json_encode($objetos_array, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $objetos_json       = json_encode($objetos,       JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $objetos_comerciables_json = json_encode($objetos_comerciables, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $objetos_array_json = mn_json_js($objetos_array, '[]');
+    $objetos_json       = mn_json_js($objetos, '{}');
+    $objetos_comerciables_json = mn_json_js($objetos_comerciables, '{}');
 
     // Llamamos a la función que saca los arrays ordenados
     $objetos_por_tier = clasificar_objetos_por_tier($objetos);
@@ -1473,25 +1536,32 @@ function son_cuentas_vinculadas($db, int $uid1, int $uid2): bool {
     $objetos_tier4 = $objetos_por_tier[4];
     $objetos_tier5 = $objetos_por_tier[5];
 
-    $objetos_tier1_json = json_encode($objetos_tier1, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $objetos_tier2_json = json_encode($objetos_tier2, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $objetos_tier3_json = json_encode($objetos_tier3, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); 
-    $objetos_tier4_json = json_encode($objetos_tier4, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $objetos_tier5_json = json_encode($objetos_tier5, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $objetos_tier1_json = mn_json_js($objetos_tier1, '[]');
+    $objetos_tier2_json = mn_json_js($objetos_tier2, '[]');
+    $objetos_tier3_json = mn_json_js($objetos_tier3, '[]'); 
+    $objetos_tier4_json = mn_json_js($objetos_tier4, '[]');
+    $objetos_tier5_json = mn_json_js($objetos_tier5, '[]');
 
     // Ahora sacamos la pool semanal (o la creamos si no existe o es de otra semana)
     $pool_semanal = get_or_build_weekly_pool($objetos_por_tier);
 
-    $pool_semanal_json = json_encode($pool_semanal, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $pool_semanal_json = mn_json_js($pool_semanal, '{}');
 
     // Ahora sacamos la visión del usuario según su rango (o nivel de Contrabandista)
     $pool_visible = build_user_visible_pool($pool_semanal, $rango_inframundo, $nivel_efectivo_contrabandista);
 
     // Para pasar al JS
-    $pool_visible_json = json_encode($pool_visible, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $pool_visible_json = mn_json_js($pool_visible, '{}');
 
     // --- Acción: regenerar pool semanal (sólo staff) ---
     if ($accion === 'regenerar_pool') {
+
+        // Sólo staff: regenerar cambia el contrabando de la semana para todos.
+        if (!$g_is_staff || !verify_post_check($mybb->get_input('my_post_key'), true)) {
+            header('Content-type: application/json');
+            echo json_encode(['ok' => false, 'error' => 'Sin permisos']);
+            exit;
+        }
 
         // Recalcula la clasificación por tiers (si aún no lo tienes arriba)
         if (!isset($objetos_por_tier)) {
@@ -1508,83 +1578,88 @@ function son_cuentas_vinculadas($db, int $uid1, int $uid2): bool {
 
 
     if ($accion == 'comprar' && $uid != '0') {
-
-        $should_cancel = false;
-
         header('Content-type: application/json');
-        $response = array();
-        $log_tienda = '';
 
-        foreach ($listaDeComprasKeys as $objKey) {
-            if (intval($listaDeCompras[$objKey]['cantidad']) <= 0) { $should_cancel = true; }
-        }
-        if ($should_cancel == true) { return; }
+        $responder = function ($ok, $texto) {
+            echo json_encode(array(array('ok' => $ok, 'error' => $ok ? '' : $texto, 'log_tienda' => $texto)));
+        };
 
-        foreach ($listaDeComprasKeys as $objKey) {
-
-            $costoBerries = intval($objetos[$objKey][0]['negro_berries']);
-            $comprasTotal += ($costoBerries * $listaDeCompras[$objKey]['cantidad']);   
+        if (!verify_post_check($mybb->get_input('my_post_key'), true)) {
+            $responder(false, 'La sesión ha caducado. Recarga la página e inténtalo de nuevo.');
+            return;
         }
 
-        // echo($comprasTotal);
-
-        $logObj = "";
-        if ((intval($berries) >= $comprasTotal) && $comprasTotal != 0) {
-            foreach ($listaDeComprasKeys as $objKey) {
-
-                $cantidadActual = '0';
-                $cantidadExtra = $listaDeCompras[$objKey]['cantidad'];
-                $has_objeto = false;
-                $inventario_actual = $db->query("SELECT * FROM mybb_op_inventario WHERE uid='$uid' AND objeto_id='$objKey'");
-                while ($q = $db->fetch_array($inventario_actual)) {  $has_objeto = true; $cantidadActual = $q['cantidad']; }
-        
-
-                $log_tienda = "Compra: $objKey, Cantidad: $cantidadExtra\n";
-
-                $should_cancel = false;
-
-                if ($should_cancel == true) {
-                    $log_tienda .= "Te han estafado: $objKey, Cantidad: $cantidadExtra\n";
-
-                    if ($has_objeto) {
-
-                    }
-
-
-                } else {
-                    if ($has_objeto) {
-                        $cantidadNueva = intval($cantidadActual) + intval($cantidadExtra);
-                        $db->query(" 
-                            UPDATE `mybb_op_inventario` SET `cantidad`='$cantidadNueva' WHERE objeto_id='$objKey' AND uid='$uid'
-                        ");
-                    } else {
-                        $db->query(" 
-                            INSERT INTO `mybb_op_inventario` (`objeto_id`, `uid`, `cantidad`) VALUES 
-                            ('$objKey', '$uid', '$cantidadExtra');
-                        ");
-                    }
-                    $log_tienda .= "Compra realizada: $objKey, Cantidad: $cantidadExtra\n";
-                }
-
-
-        
-                $logObj .= "$objKey: $cantidadExtra;";
-                // echo $listaDeCompras[$objKey]['cantidad'];
+        // Sólo se puede comprar lo que el servidor muestra a este usuario esta semana,
+        // con un tier que su nivel (rango o Contrabandista, el mayor) permita.
+        $nivel_compra = max(rango_to_level($rango_inframundo), $nivel_efectivo_contrabandista);
+        $comprables = array();
+        foreach (($pool_visible['items'] ?? array()) as $row) {
+            $oid = $row['objeto_id'] ?? '';
+            if ($oid !== '' && isset($objetos[$oid][0]) && (int)($row['tier'] ?? 99) <= $nivel_compra) {
+                $comprables[$oid] = $objetos[$oid][0];
             }
-        
-            $nuevosBerries = intval($berries) - intval($comprasTotal);
-            log_audit($uid, $username, '[Mercado Negro]', "Berries: $berries->$nuevosBerries (Gasto: $comprasTotal). $logObj");
-            
-                
-            // $db->query(" UPDATE `mybb_op_fichas` SET berries='$nuevosBerries' WHERE `fid`='$uid'; ");
-            log_audit_currency($uid, $username, $uid, '[Mercado Negro][Berries]', 'berries', $nuevosBerries);
         }
 
-        $response[0] = array(
-            'log_tienda' => $log_tienda
-        );
+        $lista = is_array($listaDeCompras) ? $listaDeCompras : array();
+        if (!$lista) {
+            $responder(false, 'No has seleccionado ningún objeto.');
+            return;
+        }
 
-        echo json_encode($response); 
+        $carrito = array(); // objeto_id => cantidad
+        $comprasTotal = 0;
+        foreach ($lista as $objKey => $item) {
+            $objKey = (string)$objKey;
+            if (!isset($comprables[$objKey])) {
+                $responder(false, "El objeto {$objKey} no está disponible para ti en el contrabando de esta semana.");
+                return;
+            }
+            $cantidad = is_array($item) ? (int)($item['cantidad'] ?? 0) : 0;
+            if ($cantidad < 1 || $cantidad > 10) {
+                $responder(false, 'Cantidad no válida (de 1 a 10 por objeto).');
+                return;
+            }
+            $precio = (int)$comprables[$objKey]['negro_berries'];
+            if ($precio <= 0) {
+                $responder(false, "El objeto {$objKey} no tiene precio de contrabando.");
+                return;
+            }
+            $carrito[$objKey] = $cantidad;
+            $comprasTotal += $precio * $cantidad;
+        }
+
+        // Cobro atómico: sólo descuenta si hay saldo en ese momento, así dos compras
+        // simultáneas no pueden gastar el mismo dinero.
+        $db->write_query("
+            UPDATE `mybb_op_fichas` SET berries = berries - {$comprasTotal}
+            WHERE fid = '" . (int)$uid . "' AND berries >= {$comprasTotal}
+        ");
+        if ($db->affected_rows() < 1) {
+            $responder(false, 'No tienes berries suficientes para esta compra.');
+            return;
+        }
+
+        $log_tienda = '';
+        $logObj = '';
+        foreach ($carrito as $objKey => $cantidad) {
+            $objKeyEsc = $db->escape_string($objKey);
+            $db->write_query("
+                INSERT INTO `mybb_op_inventario` (`objeto_id`, `uid`, `cantidad`)
+                VALUES ('{$objKeyEsc}', '" . (int)$uid . "', {$cantidad})
+                ON DUPLICATE KEY UPDATE `cantidad` = `cantidad` + VALUES(`cantidad`)
+            ");
+            $log_tienda .= "Compra realizada: {$comprables[$objKey]['nombre']} x{$cantidad}\n";
+            $logObj .= "{$objKeyEsc}: {$cantidad};";
+        }
+
+        $berriesAntes = (int)$berries;
+        $fichaTras = $db->fetch_array($db->simple_select('op_fichas', 'berries', "fid='" . (int)$uid . "'"));
+        $berriesDespues = (int)($fichaTras['berries'] ?? ($berriesAntes - $comprasTotal));
+        $usernameEsc = $db->escape_string($username);
+        log_audit($uid, $usernameEsc, '[Mercado Negro]', "Berries: {$berriesAntes}->{$berriesDespues} (Gasto: {$comprasTotal}). {$logObj}");
+        log_audit($uid, $usernameEsc, '[Mercado Negro][Berries]', "Berries: {$berriesAntes}->{$berriesDespues} (-{$comprasTotal})");
+
+        $responder(true, $log_tienda . "Total: {$comprasTotal} berries.");
         return;
     }
 // #endregion CONTRABANDO 
@@ -1618,7 +1693,7 @@ function son_cuentas_vinculadas($db, int $uid1, int $uid2): bool {
         );
     }
     
-    $inventario_js = json_encode($inventario_plano, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $inventario_js = mn_json_js($inventario_plano, '[]');
 
     // Acción para vender items
     if ($accion === 'venta_fin' && $uid != 0) {
@@ -1664,7 +1739,7 @@ function son_cuentas_vinculadas($db, int $uid1, int $uid2): bool {
     $listings_activos = get_listings_activos_inframundo($db, $uid);
 
     // Para pasar al JS
-    $listings_activos_json = json_encode($listings_activos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $listings_activos_json = mn_json_js($listings_activos, '[]');
 
     // Acción para pujar por un objeto listado
     if ($accion === 'pujar' && $uid != 0) {
