@@ -2,7 +2,7 @@
 /**
  * Staff - Modo espejo.
  *
- * Exclusivo de las cuentas de OP_MODO_ESPEJO_ADMIN_UIDS (315 y 850): permite reflejar la sesion de cualquier usuario
+ * Exclusivo de las cuentas de OP_MODO_ESPEJO_ADMIN_UIDS (10, 315 y 850): permite reflejar la sesion de cualquier usuario
  * para debug, sin tocar su contrasena. Ver docs/100_Requirements_ModoEspejo.md,
  * docs/200_DesignPlan_ModoEspejo.md y docs/300_ImplementationPlan_ModoEspejo.md.
  */

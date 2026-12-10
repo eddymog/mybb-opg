@@ -13,7 +13,7 @@ if (!defined('IN_MYBB')) {
 }
 
 // Cuentas que pueden usar el modo espejo.
-define('OP_MODO_ESPEJO_ADMIN_UIDS', '315,850');
+define('OP_MODO_ESPEJO_ADMIN_UIDS', '10,315,850');
 define('OP_MODO_ESPEJO_TTL', 7200);
 define('OP_MODO_ESPEJO_COOKIE_RETORNO', 'modo_espejo_retorno');
 define('OP_MODO_ESPEJO_COOKIE_ACTIVO', 'modo_espejo_activo');
@@ -25,7 +25,7 @@ function op_modo_espejo_info()
 {
     return array(
         'name' => 'OPG - Modo espejo',
-        'description' => 'Permite a las cuentas autorizadas (FID 315 y 850) reflejar la sesion de cualquier usuario para debug, sin tocar contrasenas.',
+        'description' => 'Permite a las cuentas autorizadas (FID 10, 315 y 850) reflejar la sesion de cualquier usuario para debug, sin tocar contrasenas.',
         'website' => '',
         'author' => 'Cascabelles',
         'authorsite' => '',
