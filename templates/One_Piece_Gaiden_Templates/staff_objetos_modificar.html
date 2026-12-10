@@ -85,6 +85,17 @@
     }
     .om-guardar { margin-top: var(--opg-espacio-5); }
 
+    /* Retirar objeto (#45): bloque aparte, fuera del formulario de edicion. */
+    .om-retirar { margin-top: var(--opg-espacio-5); border-top: 2px solid var(--opg-tinta); padding-top: var(--opg-espacio-4); text-align: left; }
+    .om-retirar-titulo { font-family: var(--opg-fuente-titular); font-weight: normal; letter-spacing: .5px; color: var(--opg-tinta); margin: 0 0 var(--opg-espacio-3); font-size: 18px; }
+    .om-retirar-acciones { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-3); margin-top: var(--opg-espacio-3); }
+    .om-retirar form { margin: 0; }
+    .om-retirar .btn-op { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+    .om-retirar .btn-op:focus-visible { outline: none; box-shadow: var(--opg-foco, 0 0 0 3px rgba(255, 137, 0, .35)); }
+    @media (max-width: 700px) {
+        .om-retirar-acciones { flex-direction: column; align-items: stretch; }
+    }
+
     /* Guía de campos: acordeón informativo, cerrado por defecto para no ocupar
        lugar cuando ya se sabe qué va en cada campo. */
     .om-guia-barra {
@@ -327,6 +338,36 @@
 
             <button class="btn-op btn-op--primario om-guardar">Guardar</button>
         </form>
+        </if>
+
+        <if $retirar_boton != '' then>
+        <div class="om-retirar">
+            <form method="post" action="objetos_modificar.php">
+                <input type="hidden" name="my_post_key" value="{$post_key}">
+                <input type="hidden" name="accion" value="retirar">
+                <input type="hidden" name="id_interno" value="{$retirar_id_interno}">
+                <input type="hidden" name="objeto_id" value="{$retirar_id_esc}">
+                <button type="submit" class="btn-op btn-op--sm btn-op--peligro">Retirar objeto</button>
+            </form>
+        </div>
+        </if>
+
+        <if $retirar_confirmar != '' then>
+        <div class="om-retirar" id="om-retirar">
+            <h2 class="om-retirar-titulo">Retirar este objeto</h2>
+            <p class="aviso err">Vas a retirar «{$objeto_esc['nombre']}» ({$retirar_id_esc}). Se renombrará a BORR{$retirar_id_esc} y su categoría pasará a «borrada». Esta acción no se deshace sola.</p>
+            <div class="om-retirar-acciones">
+                <form method="post" action="objetos_modificar.php">
+                    <input type="hidden" name="my_post_key" value="{$post_key}">
+                    <input type="hidden" name="accion" value="retirar">
+                    <input type="hidden" name="id_interno" value="{$retirar_id_interno}">
+                    <input type="hidden" name="objeto_id" value="{$retirar_id_esc}">
+                    <input type="hidden" name="confirmar" value="1">
+                    <button type="submit" class="btn-op btn-op--sm btn-op--peligro">Sí, retirar</button>
+                </form>
+                <a class="btn-op btn-op--sm" href="{$retirar_url_cancelar}" autofocus>Cancelar</a>
+            </div>
+        </div>
         </if>
 
     </div>
