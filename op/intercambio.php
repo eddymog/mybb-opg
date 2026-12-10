@@ -271,12 +271,20 @@ if ($intercambio == 'true' && ($berries != '' && intval($berries) >= 0) ) {
                             $barco_transfer_id = $db->escape_string($clean_obj);
                             $barco_old_owner   = (int)$uid;
                             $barco_new_owner   = (int)$r_uid;
-                            $barco_tables = array('op_barco_tripulacion', 'op_barco_estado', 'op_barco_salas', 'op_barco_npcs');
+                            // Todo lo del barco se conserva: solo cambia el owner_uid
+                            $barco_tables = array('op_barco_tripulacion', 'op_barco_estado', 'op_barco_salas', 'op_barco_npcs',
+                                                  'op_barco_cofre', 'op_barco_cofre_historial', 'op_barco_invitaciones');
                             foreach ($barco_tables as $btbl) {
+                                if (!$db->table_exists($btbl)) { continue; } // el historial se crea al primer uso del cofre
                                 $db->update_query($btbl, array('owner_uid' => $barco_new_owner), "barco_id='$barco_transfer_id' AND owner_uid='$barco_old_owner'");
                             }
                             // Expulsar al antiguo dueño de la tripulación
                             $db->delete_query('op_barco_tripulacion', "barco_id='$barco_transfer_id' AND owner_uid='$barco_new_owner' AND miembro_uid='$barco_old_owner'");
+                            // El nuevo dueño deja de figurar como tripulante o invitado de su propio barco
+                            $db->delete_query('op_barco_tripulacion', "barco_id='$barco_transfer_id' AND owner_uid='$barco_new_owner' AND miembro_uid='$barco_new_owner'");
+                            if ($db->table_exists('op_barco_invitaciones')) {
+                                $db->delete_query('op_barco_invitaciones', "barco_id='$barco_transfer_id' AND owner_uid='$barco_new_owner' AND miembro_uid='$barco_new_owner'");
+                            }
                         }
 
                         $intercambio_realizado = true;
