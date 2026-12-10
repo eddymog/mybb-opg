@@ -1165,7 +1165,7 @@ PK: `id`
 
 Indexes: `unique uid, clave_evento` (`uq_evento_destinatario`); `uid, created_at, id`; `uid, categoria, created_at, id`; `uid, origen, created_at, id`; `uid, leida_en, created_at, id`; `created_at`
 
-Retention: the daily task deletes rows older than 90 days (read or not) and keeps at most 500 per user.
+Retention: rows are permanent. The daily task only reconciles counters; its age and per-user limits are 0 (no limit) since 2026-12-10.
 
 #### `mybb_op_notificaciones_contador`
 Materialized unread counter, one row per user (what the header reads, by primary key).

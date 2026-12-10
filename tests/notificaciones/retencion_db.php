@@ -2,8 +2,9 @@
 /**
  * Tarea de retencion y reconciliacion con MySQL real (issue #14, docs/208 apartado 10).
  *
- * Usa su propia base (opg_notif_n14) en el MySQL 5.7 de pruebas (ver tests/notificaciones/bootstrap_db.php). Cubre:
- * borrado por antiguedad (90 dias, leidas y no leidas, en varios lotes), recorte a 500 por usuario (leidas primero y
+ * Usa su propia base (opg_notif_n14) en el MySQL 5.7 de pruebas (ver tests/notificaciones/bootstrap_db.php). Las
+ * notificaciones son permanentes (constantes a 0): con la configuracion por defecto la tarea no borra nada, y los limites
+ * se prueban pasandolos como parametros. Cubre: borrado por antiguedad (90 dias, leidas y no leidas, en varios lotes), recorte a 500 por usuario (leidas primero y
  * despues las no leidas mas antiguas), contador correcto de los afectados, reconciliacion de contadores viejos con
  * actividad reciente (y no de los inactivos), una segunda ejecucion sin cambios, tablas ausentes sin error, el registro
  * idempotente en mybb_tasks con su SQL inverso comentado, y que ninguna pagina, plugin ni libreria carga la tarea.
@@ -86,7 +87,7 @@ nt_sql("INSERT INTO `$C` (uid, sin_leer, importantes, actualizado) VALUES (9, 5,
 // ── Ejecucion ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 $db->sentencias = array();
-$r = opg_notif_tarea_ejecutar();
+$r = opg_notif_tarea_ejecutar(null, 90, 500);
 
 nt_prueba('sin error', $r['error'], '');
 nt_prueba('borradas por antiguedad', $r['antiguas'], 2300);
@@ -143,8 +144,19 @@ nt_prueba('u9: contador reciente no se toca', nt_contador(9), array(5, 0));
 nt_prueba('reconciliados', $r['reconciliados'], 5);
 
 // Segunda ejecucion: nada que hacer.
-$r2 = opg_notif_tarea_ejecutar();
+$r2 = opg_notif_tarea_ejecutar(null, 90, 500);
 nt_prueba('segunda ejecucion sin cambios', array($r2['antiguas'], $r2['recortadas'], $r2['reconciliados'], $r2['error']), array(0, 0, 0, ''));
+
+// Configuracion por defecto: notificaciones permanentes. Ni las de hace 200 dias ni pasar de 500 por usuario borra nada.
+nt_prueba('constantes sin limite', array(OPG_NOTIF_RETENCION_DIAS, OPG_NOTIF_MAX_POR_USUARIO), array(0, 0));
+nt_filas(10, 5, $ahora - 200 * $dia, true, 'perm_viejas');
+nt_filas(10, 510, $ahora - 2 * $dia, false, 'perm_muchas');
+$total_antes = (int) nt_valor("SELECT COUNT(*) FROM `$N`");
+$r_perm = opg_notif_tarea_ejecutar();
+nt_prueba('por defecto: sin error y sin borrar', array($r_perm['error'], $r_perm['antiguas'], $r_perm['recortadas']), array('', 0, 0));
+nt_prueba('por defecto: u10 conserva sus 515', nt_cuantas(10), 515);
+nt_prueba('por defecto: el total no cambia', (int) nt_valor("SELECT COUNT(*) FROM `$N`"), $total_antes);
+nt_prueba('por defecto: el contador de u10 se reconcilia igual', nt_contador(10), array(510, 0));
 
 // Punto de entrada del planificador: escribe el registro con add_task_log.
 $GLOBALS['nt_task_log'] = array();

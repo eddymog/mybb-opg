@@ -287,14 +287,15 @@ nt_informar('tarea 4: contadores viejos (DISTINCT ... LEFT JOIN)', nt_medir(5, f
         . ($ahora - $dia) . ') LIMIT 5000');
 }), 3000);
 
-// La tarea completa, paso a paso como opg_notif_tarea_ejecutar (primera ejecucion con todo el atraso: unas 50.000
+// La tarea completa con los limites antiguos (90 dias y 500 por usuario; en produccion son 0, sin limite), paso a
+// paso como opg_notif_tarea_ejecutar (primera ejecucion con todo el atraso: unas 50.000
 // antiguas repartidas entre casi todos los usuarios) y despues una segunda ejecucion, que es la del dia a dia.
 $pasos = array();
 $a = microtime(true);
-list($antiguas, $afectados) = opg_notif_tarea_borrar_antiguas($ahora - OPG_NOTIF_RETENCION_DIAS * $dia);
+list($antiguas, $afectados) = opg_notif_tarea_borrar_antiguas($ahora - 90 * $dia);
 $pasos['tarea paso 1: borrar antiguas por lotes de 1.000'] = (microtime(true) - $a) * 1000;
 $a = microtime(true);
-list($recortadas, $recortados) = opg_notif_tarea_recortar_usuarios(OPG_NOTIF_MAX_POR_USUARIO);
+list($recortadas, $recortados) = opg_notif_tarea_recortar_usuarios(500);
 $pasos['tarea paso 2: recortar usuarios por encima de 500'] = (microtime(true) - $a) * 1000;
 $a = microtime(true);
 $res = array('reconciliados' => 0, 'fallos' => 0);
@@ -305,7 +306,7 @@ $viejos = opg_notif_tarea_contadores_viejos($ahora - OPG_NOTIF_TAREA_ACTIVIDAD_D
 opg_notif_tarea_reconciliar($viejos, $res);
 $pasos['tarea paso 4: contadores viejos (' . count($viejos) . ' usuarios)'] = (microtime(true) - $a) * 1000;
 $a = microtime(true);
-$res2 = opg_notif_tarea_ejecutar($ahora);
+$res2 = opg_notif_tarea_ejecutar($ahora, 90, 500);
 $pasos['tarea: segunda ejecucion (sin atraso)'] = (microtime(true) - $a) * 1000;
 foreach ($pasos as $nombre => $ms) {
     printf("  %-62s %8.0f ms\n", $nombre, $ms);

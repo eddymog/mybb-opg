@@ -5,11 +5,15 @@
  * Documentos: docs/108_Requirements_Notificaciones.md (requisitos 28, 29 y 33) y docs/208_DesignPlan_Notificaciones.md
  * (apartado 10). Se registra en mybb_tasks con docs/notificaciones_tarea_migration.sql.
  *
+ * Las notificaciones son permanentes: OPG_NOTIF_RETENCION_DIAS y OPG_NOTIF_MAX_POR_USUARIO valen 0 (sin limite), asi
+ * que los pasos 1 y 2 no se ejecutan y la tarea solo reconcilia contadores. Se conservan por si algun dia se reactiva
+ * un limite (basta con dar un valor mayor que 0 a la constante).
+ *
  * Pasos, en este orden:
- *   1. Borra las notificaciones con mas de OPG_NOTIF_RETENCION_DIAS dias, leidas o no, en lotes de OPG_NOTIF_TAREA_LOTE
- *      filas por clave primaria (sin bloquear la tabla).
- *   2. Deja a cada usuario con OPG_NOTIF_MAX_POR_USUARIO filas como mucho: borra primero las leidas mas antiguas y, si no
- *      basta, las no leidas mas antiguas.
+ *   1. Si hay limite de dias, borra las notificaciones con mas de OPG_NOTIF_RETENCION_DIAS dias, leidas o no, en lotes
+ *      de OPG_NOTIF_TAREA_LOTE filas por clave primaria (sin bloquear la tabla).
+ *   2. Si hay limite de filas, deja a cada usuario con OPG_NOTIF_MAX_POR_USUARIO filas como mucho: borra primero las
+ *      leidas mas antiguas y, si no basta, las no leidas mas antiguas.
  *   3. Reconcilia el contador de los usuarios afectados por los pasos 1 y 2.
  *   4. Reconcilia los contadores sin recontar desde hace mas de 24 horas (o sin fila) de los usuarios con actividad
  *      reciente: los que recibieron una notificacion en los ultimos OPG_NOTIF_TAREA_ACTIVIDAD_DIAS dias.
@@ -25,10 +29,10 @@ if (!defined('IN_MYBB')) {
 
 require_once MYBB_ROOT . 'inc/plugins/lib/notificaciones.php';
 
-/** Dias que se conserva una notificacion, leida o no (requisito 28). */
-const OPG_NOTIF_RETENCION_DIAS = 90;
-/** Filas maximas por usuario (requisito 28). */
-const OPG_NOTIF_MAX_POR_USUARIO = 500;
+/** Dias que se conserva una notificacion, leida o no. 0 = permanente (decision del responsable, 2026-12-10). */
+const OPG_NOTIF_RETENCION_DIAS = 0;
+/** Filas maximas por usuario. 0 = sin limite (decision del responsable, 2026-12-10). */
+const OPG_NOTIF_MAX_POR_USUARIO = 0;
 /** Filas por sentencia de borrado. */
 const OPG_NOTIF_TAREA_LOTE = 1000;
 /** Lotes de borrado por antiguedad en una ejecucion (tope: LOTE x MAX_LOTES filas al dia). */
@@ -145,13 +149,16 @@ function opg_notif_tarea_reconciliar($uids, &$r)
 }
 
 /**
- * Ejecuta los cuatro pasos. Devuelve un resumen (array con 'antiguas', 'recortadas', 'usuarios_recortados',
+ * Ejecuta los cuatro pasos. $retencion_dias y $max_por_usuario sustituyen a las constantes (null = usar la constante;
+ * 0 = sin limite, se salta el paso). Devuelve un resumen (array con 'antiguas', 'recortadas', 'usuarios_recortados',
  * 'reconciliados', 'fallos' y 'error'). No lanza excepciones: un error de MySQL detiene la ejecucion, se registra y queda
  * en 'error'; lo hecho hasta ese momento queda hecho (cada borrado es una sentencia autocommit).
  */
-function opg_notif_tarea_ejecutar($ahora = null)
+function opg_notif_tarea_ejecutar($ahora = null, $retencion_dias = null, $max_por_usuario = null)
 {
     $ahora = $ahora === null ? opg_notif_ahora() : (int) $ahora;
+    $retencion_dias = $retencion_dias === null ? OPG_NOTIF_RETENCION_DIAS : (int) $retencion_dias;
+    $max_por_usuario = $max_por_usuario === null ? OPG_NOTIF_MAX_POR_USUARIO : (int) $max_por_usuario;
     $r = array('antiguas' => 0, 'recortadas' => 0, 'usuarios_recortados' => 0, 'reconciliados' => 0, 'fallos' => 0, 'error' => '');
     if (!opg_notif_tablas_listas(true)) {
         $r['error'] = 'faltan las tablas de notificaciones';
@@ -159,14 +166,18 @@ function opg_notif_tarea_ejecutar($ahora = null)
     }
     $afectados = array();
     try {
-        list($r['antiguas'], $uids) = opg_notif_tarea_borrar_antiguas($ahora - OPG_NOTIF_RETENCION_DIAS * 86400);
-        foreach ($uids as $u) {
-            $afectados[$u] = true;
+        if ($retencion_dias > 0) {
+            list($r['antiguas'], $uids) = opg_notif_tarea_borrar_antiguas($ahora - $retencion_dias * 86400);
+            foreach ($uids as $u) {
+                $afectados[$u] = true;
+            }
         }
-        list($r['recortadas'], $uids) = opg_notif_tarea_recortar_usuarios(OPG_NOTIF_MAX_POR_USUARIO);
-        $r['usuarios_recortados'] = count($uids);
-        foreach ($uids as $u) {
-            $afectados[$u] = true;
+        if ($max_por_usuario > 0) {
+            list($r['recortadas'], $uids) = opg_notif_tarea_recortar_usuarios($max_por_usuario);
+            $r['usuarios_recortados'] = count($uids);
+            foreach ($uids as $u) {
+                $afectados[$u] = true;
+            }
         }
     } catch (Throwable $e) {
         $r['error'] = opg_notif_mensaje_error($e);
