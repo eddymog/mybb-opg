@@ -249,7 +249,7 @@ p('interpretar autor consistente', opg_objetos_interpretar_log($log, 'gretta')['
 p('interpretar autor inconsistente', opg_objetos_interpretar_log($log, 'Otro')['autor_consistente'], false);
 $ma = opg_objetos_interpretar_log(opg_objetos_cambio_serializar($alta));
 p('interpretar alta vis_antes null', $ma['vis_antes'], null);
-p('texto sin marca', opg_objetos_interpretar_log('Objeto KAT001 (modificado por X): nombre=a, categoria=b, subcategoria=c.'), null);
+p('texto sin marca ni formato antiguo', opg_objetos_interpretar_log('Texto cualquiera sin formato conocido'), null);
 p('marca sin json', opg_objetos_interpretar_log(OPG_OBJETOS_CAMBIO_MARCA . '{roto'), null);
 p('marca vacia', opg_objetos_interpretar_log(OPG_OBJETOS_CAMBIO_MARCA), null);
 p('no es texto', opg_objetos_interpretar_log(null), null);
