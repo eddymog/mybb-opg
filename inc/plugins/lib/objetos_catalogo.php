@@ -60,8 +60,6 @@ require_once __DIR__ . '/objetos_historial_vista.php';
 /** Dirección base de la página. */
 const OPG_OC_URL = '/op/objetos.php';
 
-/** Objetos por página (D-4). */
-const OPG_OC_POR_PAGINA = 48;
 /** Sitio al que pertenecen las imágenes locales (sus URL absolutas se acortan a ruta en el listado ligero, #64). */
 const OPG_OC_SITIO = 'https://onepiecegaiden.com';
 
@@ -848,7 +846,7 @@ function opg_oc_ordenar($items, $orden)
 }
 
 /**
- * Página de resultados (48 por página por defecto) agrupada para pintar (requisito 17). $ordenados es la lista
+ * Página de resultados (todo el resultado en una por defecto) agrupada para pintar (requisito 17). $ordenados es la lista
  * completa ya filtrada y ordenada; la página se recorta al total (opg_objetos_vh_paginar). Devuelve
  *   pag     array(items, pagina, paginas, desde, hasta, total) de opg_objetos_vh_paginar
  *   grupos  lista de grupos, cada uno con: categoria, subcategoria, items, cat_nueva (hay que pintar el título de
@@ -857,9 +855,10 @@ function opg_oc_ordenar($items, $orden)
  *           sub_continuacion, sub_continua, sub_total (idem para la subcategoría) y plano (false).
  * Con un orden distinto de 'categoria' hay un único grupo plano (plano true, sin título ni banderas).
  */
-function opg_oc_grupos_pagina($ordenados, $pagina, $orden = 'categoria', $por_pagina = OPG_OC_POR_PAGINA)
+function opg_oc_grupos_pagina($ordenados, $pagina, $orden = 'categoria', $por_pagina = null)
 {
     $ordenados = is_array($ordenados) ? array_values($ordenados) : array();
+    $por_pagina = $por_pagina === null ? max(1, count($ordenados)) : (int) $por_pagina;
     $pag = opg_objetos_vh_paginar($ordenados, $pagina, $por_pagina);
     if ($orden !== 'categoria') {
         $g = array('categoria' => '', 'subcategoria' => '', 'items' => $pag['items'], 'cat_nueva' => false, 'cat_continuacion' => false,
@@ -929,7 +928,7 @@ function opg_oc_grupos_todos($ordenados, $orden = 'categoria')
 /**
  * Dónde está el objeto de `objeto=ID` (requisito 8, 215 sección 6). $resultado: lista filtrada y ordenada;
  * $todos: el catálogo preparado completo; $objeto: texto del parámetro (id actual o anterior); $mapa: alias
- * (opg_objetos_alias_construir); $por_pagina: tamaño de página.
+ * (opg_objetos_alias_construir); $por_pagina: tamaño de página (null: todo en una sola).
  * Devuelve array(estado, pagina, id, objeto_id, por_alias):
  *   ninguno    no se pidió objeto
  *   en_pagina  está en el resultado: `pagina` es la que lo contiene
@@ -937,7 +936,7 @@ function opg_oc_grupos_todos($ordenados, $orden = 'categoria')
  *   no_existe  no hay objeto con ese id ni renombre que lleve a uno (`id` 0)
  * `objeto_id` es el id actual; `por_alias` es true si se llegó por un id anterior.
  */
-function opg_oc_localizar($resultado, $todos, $objeto, $mapa, $por_pagina = OPG_OC_POR_PAGINA)
+function opg_oc_localizar($resultado, $todos, $objeto, $mapa, $por_pagina = null)
 {
     $res = function ($estado, $pagina = null, $item = null, $alias = false) {
         return array('estado' => $estado, 'pagina' => $pagina, 'id' => $item ? $item['id'] : 0,
@@ -969,7 +968,7 @@ function opg_oc_localizar($resultado, $todos, $objeto, $mapa, $por_pagina = OPG_
     }
     foreach (is_array($resultado) ? array_values($resultado) : array() as $i => $it) {
         if ($it['id'] === $item['id']) {
-            return $res('en_pagina', intdiv($i, max(1, (int) $por_pagina)) + 1, $item, $alias);
+            return $res('en_pagina', $por_pagina === null ? 1 : intdiv($i, max(1, (int) $por_pagina)) + 1, $item, $alias);
         }
     }
     return $res('oculto', null, $item, $alias);

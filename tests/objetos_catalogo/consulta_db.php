@@ -149,9 +149,9 @@ function visita($entrada, $uid = 0, $staff = false)
     }
     $r['resultado'] = opg_oc_ordenar(opg_oc_filtrar($c['items'], $f), $f['orden']);
     $r['rec'] = opg_oc_recuentos($c['items'], $f);
-    $r['loc'] = opg_oc_localizar($r['resultado'], $c['items'], $f['objeto'], $c['mapa']);
+    $r['loc'] = opg_oc_localizar($r['resultado'], $c['items'], $f['objeto'], $c['mapa'], 48);
     $pagina = $r['loc']['estado'] === 'en_pagina' ? $r['loc']['pagina'] : $f['pagina'];
-    $r['pagina'] = opg_oc_grupos_pagina($r['resultado'], $pagina, $f['orden']);
+    $r['pagina'] = opg_oc_grupos_pagina($r['resultado'], $pagina, $f['orden'], 48);
     $r['det'] = opg_oc_consultar_pagina($espia, $r['pagina']['pag']['items'], $staff);
     $r['n'] = count($espia->sqls);
     return $r;
@@ -414,7 +414,7 @@ $t0 = microtime(true);
 $f = array_merge(opg_oc_neutros(), array('categoria' => 'Armas', 'tier_min' => '2'));
 $res = opg_oc_ordenar(opg_oc_filtrar($items, $f), 'nombre');
 opg_oc_recuentos($items, $f);
-opg_oc_grupos_pagina($res, 2, 'nombre');
+opg_oc_grupos_pagina($res, 2, 'nombre', 48);
 $ms_php = (microtime(true) - $t0) * 1000;
 echo sprintf("INFO medidas con %d objetos: visita completa %.1f ms; Q3 sola %.1f ms; Q3 y preparar %.1f ms; filtrar, ordenar, recuentos y página %.1f ms; memoria %.1f MB\n",
     count($items), $ms, $ms_q3, $ms_sql_y_preparar, $ms_php, memory_get_peak_usage(true) / 1048576);

@@ -749,6 +749,27 @@ que ya existe genérico — solo se define localmente lo que de verdad no tiene
 equivalente compartido todavía (tiles de estadísticas, tarjetas de
 virtud/defecto, etc.).
 
+### Icono con panel flotante bajo demanda (`oc-`, catálogo de objetos)
+
+Patrón para listados largos (más de 1.000 elementos) donde mostrar la ficha de cada uno en línea haría la página
+demasiado pesada. Cada elemento es un icono pequeño y los datos se piden solo cuando se necesitan.
+
+- **Listado:** `li.oc-item > a.oc-icono.oc-icono--RAREZA` (miniatura de 56 px, 48 px a 420 px o menos) con el
+  nombre en 11 px a dos líneas, en una cuadrícula `repeat(auto-fill, 84px)`. Todo en una sola página, sin paginar,
+  con `content-visibility: auto` en cada subgrupo.
+- **Sin JavaScript:** el icono es un enlace (`?objeto=ID`) que muestra la ficha completa en una fila `li.oc-ficha-fila`
+  (`grid-column: 1 / -1`) con un enlace "Cerrar ficha". La página debe funcionar así.
+- **Con JavaScript** (`jscripts/objetos_catalogo.js` y `.css`, externos y con `?v=`): al pasar el ratón (250 ms de
+  apertura, 200 ms de cierre), al enfocar con teclado o al tocar, se pide `?ficha=ID` y se muestra en un `div.oc-panel`
+  (`position: fixed`, 320 px; panel inferior de hasta 70 vh en táctil). Un solo panel reutilizado, con
+  `aria-expanded`, `aria-controls`, `aria-live="polite"` y `aria-busy` mientras carga. Escape cierra y devuelve el foco.
+- **Reglas de interfaz:** la rareza no depende solo del color (franja bajo el marco, texto en el panel y `span.oc-sr`
+  en el enlace); origen y marcas personales son insignias de 16 px con `title` y `aria-label`. No usar las clases
+  `.item-outer` ni `.tooltiptext.item-tooltip`, que ya tienen un manejador global en `headerinclude`.
+- **Respuesta de la ficha:** `Cache-Control: private, no-store`, mismo cuerpo para inexistente, excluido o no permitido.
+- **Prefijo `oc-`** para todo lo de la página (clases, variables CSS `--oc-*` e ids); el formulario y el resumen
+  reutilizan `ct-*`.
+
 ### Prefijos por página (temporal)
 
 Mientras una página siga con su propio CSS prefijado (en vez de las clases
@@ -773,6 +794,7 @@ plantilla o se copian entre sí sin querer.
 | `ps-` | `header` (barra de pendientes del staff, `#peticiones_staff`) |
 | `pst-` | `op_personaje` (accesos de staff bajo la ficha) |
 | `ho-` | `op_historial_objetos` (historial de objetos) |
+| `oc-` | `op_objetos` (catálogo de objetos: iconos, panel flotante y ficha) |
 
 **Esta tabla es temporal.** Existe solo porque hoy conviven clases genéricas
 (`.af-field`, `.aviso`, `.opg-guia-*`) con clases todavía prefijadas por

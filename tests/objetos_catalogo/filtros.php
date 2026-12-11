@@ -262,9 +262,8 @@ p('grupos: página fuera de rango se recorta', opg_oc_grupos_pagina($ord, 99, 'c
 p('grupos: vacío', array(opg_oc_grupos_pagina(array(), 1)['grupos'], opg_oc_grupos_pagina(array(), 1)['pag']['total']), array(array(), 0));
 $plano = opg_oc_grupos_pagina(opg_oc_ordenar($grande, 'nombre'), 1, 'nombre', 48);
 p('grupos: otro orden da un grupo plano', array(count($plano['grupos']), $plano['grupos'][0]['plano'], count($plano['grupos'][0]['items']), $plano['grupos'][0]['cat_nueva']), array(1, true, 48, false));
-p('grupos: la constante es 48', OPG_OC_POR_PAGINA, 48);
 $gd = opg_oc_grupos_pagina($ord, 1);
-p('grupos: 48 por defecto', count($gd['pag']['items']), 48);
+p('grupos: sin tamaño de página, todo en una', count($gd['pag']['items']), count($ord));
 
 echo ($fallos === 0 ? 'OK' : 'CON FALLOS') . ": filtros del catálogo, {$total} pruebas, {$fallos} fallos\n";
 exit($fallos === 0 ? 0 : 1);
