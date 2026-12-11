@@ -152,7 +152,8 @@ function opg_oc_html_vias($item, $nombres = array())
         $lista .= '<li><span class="oc-via__etiqueta">Nivel de oficio</span> ' . opg_objetos_vh_h(opg_objetos_vh_miles(isset($fa['nivel']) ? $fa['nivel'] : 0)) . '</li>';
         $lista .= '<li><span class="oc-via__etiqueta">Coste de fabricación</span> '
             . opg_objetos_vh_h(opg_objetos_vh_miles(isset($fa['berries']) ? $fa['berries'] : 0)) . ' berries</li>';
-        $lista .= '<li><span class="oc-via__etiqueta">Tiempo</span> ' . opg_objetos_vh_h(opg_oc_html_texto_tiempo(array_key_exists('horas', $fa) ? $fa['horas'] : null)) . '</li>';
+        $lista .= '<li><span class="oc-via__etiqueta">Tiempo</span> '
+            . opg_objetos_vh_h(array_key_exists('horas', $fa) && $fa['horas'] !== null ? opg_oc_html_texto_tiempo($fa['horas']) : 'No fijado') . '</li>';
         $des = isset($fa['desbloquear']) ? trim((string) $fa['desbloquear']) : '';
         if ($des !== '' && is_numeric($des) && (int) $des > 0) {
             $n = (int) $des;
@@ -738,4 +739,173 @@ function opg_oc_html_estado($f, $pide_sesion = false)
 function opg_oc_html_error()
 {
     return '<p class="aviso err" role="alert">No se pudo cargar el catálogo. Inténtalo de nuevo en unos minutos.</p>';
+}
+
+// ── Construcción de la página (#57) ───────────────────────────────────────────────────────────────
+
+/**
+ * Variables de la plantilla que no dependen de las consultas: el formulario con sus valores (sin recuentos) y las
+ * notas. Cada valor es HTML ya escapado; la plantilla solo los pone como valor de variable.
+ */
+function opg_oc_vars_base($f, $par, $con_sesion)
+{
+    return array(
+        'oc_q' => opg_objetos_vh_h($f['q']),
+        'oc_orden_opciones' => opg_oc_html_opciones_orden($f['orden']),
+        'oc_opciones_categoria' => opg_oc_html_opciones_categoria(null, $f['categoria']),
+        'oc_origen_oculto' => $f['origen'] !== '' ? '<input type="hidden" name="origen" value="' . opg_objetos_vh_h($f['origen']) . '">' : '',
+        'oc_chips_origen' => '',
+        'oc_avanzados_open' => opg_oc_html_avanzados_open($f),
+        'oc_opciones_subcategoria' => opg_oc_html_opciones_subcategoria(array(), $f['subcategoria']),
+        'oc_opciones_tier_min' => opg_oc_html_opciones_tier(array(), $f['tier_min'], 'Cualquiera'),
+        'oc_opciones_tier_max' => opg_oc_html_opciones_tier(array(), $f['tier_max'], 'Cualquiera'),
+        'oc_opciones_rareza' => opg_oc_html_opciones_rareza(null, $f['rareza']),
+        'oc_opciones_via' => opg_oc_html_opciones_via(null, $f['via']),
+        'oc_opciones_oficio' => opg_oc_html_opciones_oficio(array(), $f['oficio']),
+        'oc_opciones_comerciable' => opg_oc_html_opciones_comerciable(null, $f['comerciable']),
+        'oc_campo_alcance' => opg_oc_html_campo_alcance($f, $con_sesion),
+        'oc_nota' => opg_oc_html_nota($par['invalido'], $par['pide_sesion']),
+        'oc_filtros_activos' => opg_oc_html_filtros_activos($f),
+        'oc_resumen' => '',
+        'oc_listado' => '',
+        'oc_paginacion' => '',
+    );
+}
+
+/**
+ * Abre y destaca en el HTML ya pintado la tarjeta del objeto localizado (`objeto=ID`). Las funciones de tarjeta
+ * aplican `abierto` y `destacado` a todas las de la llamada, así que se marca solo la etiqueta de ese objeto.
+ */
+function opg_oc_marcar_objeto($html, $item)
+{
+    if (!is_array($item) || !isset($item['objeto_id']) || (string) $item['objeto_id'] === '') {
+        return $html;
+    }
+    $clave = opg_oc_html_clave_rareza(isset($item['rareza']) ? $item['rareza'] : '');
+    $id = opg_objetos_vh_h((string) $item['objeto_id']);
+    $busca = '<details class="oc-objeto oc-objeto--' . $clave . '" id="' . $id . '">';
+    $pos = strpos($html, $busca);
+    if ($pos === false) {
+        return $html;
+    }
+    return substr($html, 0, $pos) . '<details class="oc-objeto oc-objeto--' . $clave . ' oc-objeto--destacado" id="' . $id . '" open>'
+        . substr($html, $pos + strlen($busca));
+}
+
+/**
+ * Hace todo lo que hace la página salvo leer la petición y pintar la plantilla (215-DP 3 y 4): valida, consulta,
+ * filtra, cuenta, ordena, localiza `objeto=`, pagina y devuelve las variables `oc_*` ya escapadas.
+ *
+ * $entrada: parámetros crudos (por ejemplo $_GET). $sesion: array(uid, es_staff). Devuelve
+ * array(vars, error, consultas, pagina, paginas, total). Con un error de lectura el listado es solo el aviso y no queda
+ * ningún dato del catálogo en el HTML (ni resumen, ni chips, ni opciones con recuentos).
+ */
+function opg_oc_construir($db, $entrada, $sesion)
+{
+    $uid = isset($sesion['uid']) ? max(0, (int) $sesion['uid']) : 0;
+    $staff = $uid > 0 && !empty($sesion['es_staff']);
+    $par = opg_oc_leer_parametros($entrada, $uid > 0);
+    $f = $par['filtros'];
+    $vars = opg_oc_vars_base($f, $par, $uid > 0);
+    $salida = function ($error, $consultas, $pag = null) use (&$vars) {
+        return array('vars' => $vars, 'error' => $error, 'consultas' => $consultas, 'pagina' => $pag ? $pag['pagina'] : 1,
+            'paginas' => $pag ? $pag['paginas'] : 1, 'total' => $pag ? $pag['total'] : 0);
+    };
+    $fallo = function ($consultas) use (&$vars, $salida) {
+        $vars['oc_nota'] = '';
+        $vars['oc_filtros_activos'] = '';
+        $vars['oc_listado'] = opg_oc_html_error();
+        return $salida(true, $consultas);
+    };
+
+    $c = opg_oc_consultar($db, $f, $uid, $staff);
+    if ($c['error']) {
+        return $fallo($c['consultas']);
+    }
+    $todos = $c['items'];
+    $resultado = opg_oc_ordenar(opg_oc_filtrar($todos, $f), $f['orden']);
+    $rec = opg_oc_recuentos($todos, $f);
+    $loc = opg_oc_localizar($resultado, $todos, $f['objeto'], $c['mapa']);
+    $pedida = $loc['estado'] === 'en_pagina' ? (int) $loc['pagina'] : (int) $f['pagina'];
+    $gp = opg_oc_grupos_pagina($resultado, $pedida, $f['orden']);
+    $pag = $gp['pag'];
+    $f['pagina'] = $pag['pagina'];
+
+    $d = opg_oc_consultar_pagina($db, $pag['items'], $staff);
+    $consultas = $c['consultas'] + $d['consultas'];
+    if ($d['error']) {
+        return $fallo($consultas);
+    }
+
+    // Detalle de cada elemento de la página (Q4) y contexto de las tarjetas.
+    $ctx = array('es_staff' => $staff, 'con_sesion' => $uid > 0, 'nombres' => $d['nombres']);
+    $encontrado = null;
+    $grupos = array();
+    foreach ($gp['grupos'] as $g) {
+        $items = array();
+        foreach ($g['items'] as $it) {
+            $it['detalle'] = isset($d['detalle'][$it['id']]) ? $d['detalle'][$it['id']] : array();
+            if ($loc['estado'] === 'en_pagina' && (int) $it['id'] === (int) $loc['id']) {
+                $encontrado = $it;
+            }
+            $items[] = $it;
+        }
+        $con_sub = trim((string) $g['subcategoria']) !== '';
+        $grupos[] = array('categoria' => $g['categoria'], 'categoria_total' => $g['cat_total'], 'subcategoria' => $g['subcategoria'],
+            'items' => $items, 'continuacion' => $con_sub ? $g['sub_continuacion'] : $g['cat_continuacion'],
+            'continua' => $con_sub ? $g['sub_continua'] : $g['cat_continua']);
+    }
+
+    // Opciones de los filtros con recuentos (cada dimensión cuenta sin su propio filtro).
+    $subs = array();
+    foreach (opg_oc_categorias() as $cat) {
+        foreach ($rec['subcategoria'] as $s) {
+            if (in_array($cat, $s['categorias'], true)) {
+                $subs[$cat][$s['nombre']] = $s['n'];
+            }
+        }
+    }
+    $oficios = array();
+    foreach ($rec['oficio'] as $o) {
+        $oficios[$o['nombre']] = $o['n'];
+    }
+    $rec_origen = $rec['origen'];
+    $rec_origen['todos'] = array_sum($rec['origen']);
+
+    $vars['oc_opciones_categoria'] = opg_oc_html_opciones_categoria($rec['categoria'], $f['categoria']);
+    $vars['oc_chips_origen'] = opg_oc_html_chips_origen($rec_origen, $f);
+    $vars['oc_opciones_subcategoria'] = opg_oc_html_opciones_subcategoria($subs, $f['subcategoria']);
+    $vars['oc_opciones_tier_min'] = opg_oc_html_opciones_tier(array_keys($rec['tier']), $f['tier_min'], 'Cualquiera');
+    $vars['oc_opciones_tier_max'] = opg_oc_html_opciones_tier(array_keys($rec['tier']), $f['tier_max'], 'Cualquiera');
+    $vars['oc_opciones_rareza'] = opg_oc_html_opciones_rareza($rec['rareza'], $f['rareza']);
+    $vars['oc_opciones_via'] = opg_oc_html_opciones_via($rec['via'], $f['via']);
+    $vars['oc_opciones_oficio'] = opg_oc_html_opciones_oficio($oficios, $f['oficio']);
+    $vars['oc_opciones_comerciable'] = opg_oc_html_opciones_comerciable($rec['comerciable'], $f['comerciable']);
+
+    // Notas: filtros no válidos, "Mis objetos" sin sesión, objeto pedido que no se ve y página fuera de rango.
+    $aviso_objeto = null;
+    if ($loc['estado'] === 'oculto' || $loc['estado'] === 'no_existe') {
+        $aviso_objeto = array('id' => $loc['estado'] === 'oculto' && $loc['objeto_id'] !== '' ? $loc['objeto_id'] : $f['objeto'], 'estado' => $loc['estado']);
+    }
+    $vars['oc_nota'] = opg_oc_html_nota($par['invalido'], $par['pide_sesion'], $aviso_objeto);
+    if ($loc['estado'] !== 'en_pagina' && (int) $par['filtros']['pagina'] > $pag['paginas']) {
+        $vars['oc_nota'] .= '<p class="ho-nota"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>La página pedida no existe. '
+            . 'Se muestra la última (' . (int) $pag['paginas'] . ').</span></p>';
+    }
+    $vars['oc_filtros_activos'] = opg_oc_html_filtros_activos($f);
+    $vars['oc_resumen'] = opg_oc_html_resumen($f, $pag, count($todos));
+
+    // Listado y paginación.
+    if (!$pag['items']) {
+        $vars['oc_listado'] = '<section class="oc-listado" aria-label="Objetos del catálogo">' . opg_oc_html_estado($f, false) . '</section>';
+        return $salida(false, $consultas, $pag);
+    }
+    if (!empty($gp['grupos'][0]['plano'])) {
+        $html = opg_oc_html_listado_plano($grupos[0]['items'], $ctx);
+    } else {
+        $html = opg_oc_html_listado_grupos($grupos, $ctx);
+    }
+    $vars['oc_listado'] = $encontrado !== null ? opg_oc_marcar_objeto($html, $encontrado) : $html;
+    $vars['oc_paginacion'] = opg_oc_html_paginacion($f, $pag['pagina'], $pag['paginas']);
+    return $salida(false, $consultas, $pag);
 }

@@ -1,266 +1,338 @@
 <html>
-
 <head>
-	<title>Objetos</title>
-	{$headerinclude}
-	<style>
-	  /* Tarjeta del historial (copia de op_tecnicas.html, prefijo ht-) */
-	  .ht-cta {
-		  display: flex; align-items: center; gap: 16px; box-sizing: border-box;
-		  width: min(640px, calc(100% - 20px)); margin: 28px auto 14px; padding: 14px 20px;
-		  border: 3px solid var(--opg-tinta, #000); border-radius: var(--opg-radio-md, 10px);
-		  background: var(--opg-morado-cta, #460c6e); box-shadow: 4px 4px 0 var(--opg-tinta, #000);
-		  color: #fff !important; text-decoration: none !important; transition: all 0.25s ease;
-	  }
-	  .ht-cta:hover { background: var(--opg-morado-cta-hover, #7e20bf); transform: scale(1.03); }
-	  .ht-cta:focus-visible { outline: 3px solid var(--opg-naranja, #ff8900); outline-offset: 3px; }
-	  .ht-cta__icono {
-		  flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px;
-		  border: 3px solid var(--opg-tinta, #000); border-radius: 50%;
-		  background: var(--opg-naranja, #ff8900); color: var(--opg-tinta, #000); font-size: 22px;
-	  }
-	  .ht-cta__texto { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-	  .ht-cta__titulo {
-		  font-family: moonGetHeavy, Arial, sans-serif; font-size: 22px; line-height: 1.1; font-weight: normal;
-		  color: #fff; text-shadow: -1px 0 #000, 0 1px #000, 1px 0 #000, 0 -1px #000;
-	  }
-	  .ht-cta__desc { font-family: InterRegular, var(--opg-fuente-cuerpo, sans-serif); font-size: 13px; line-height: 1.35; color: #fff; overflow-wrap: anywhere; }
-	  .ht-cta__flecha { flex: 0 0 auto; font-size: 20px; color: var(--opg-naranja, #ff8900); transition: transform 0.25s ease; }
-	  .ht-cta:hover .ht-cta__flecha { transform: translateX(4px); }
-	  @media (max-width: 520px) {
-		  .ht-cta { gap: 12px; padding: 12px 14px; }
-		  .ht-cta__icono { width: 40px; height: 40px; font-size: 18px; }
-		  .ht-cta__titulo { font-size: 18px; }
-	  }
-	  #objetos > .ht-cta { margin: 0 auto 24px; }
-	  .ho-objeto-destacado { outline: 4px solid var(--opg-naranja, #ff8900); outline-offset: 3px; border-radius: var(--opg-radio-sm, 6px); }
-	</style>
+    <title>Catálogo de Objetos</title>
+    {$headerinclude}
+    <style>
+    .ct-pagina *, .ct-pagina *::before, .ct-pagina *::after { box-sizing: border-box; letter-spacing: 0; }
+    .ct-pagina .thirdBackground { width: 100%; max-width: 1120px; gap: var(--opg-espacio-5); text-align: left; }
+
+    /* Colores de rareza: son colores del juego, no de interfaz, y por eso no están en opg-tokens.css (215 sección 9.3,
+       excepción documentada). Solo se usan en la franja de la tarjeta y en el punto de 10 px, siempre junto al nombre
+       de la rareza escrito. Si otra página los adopta, pasarlos a tokens --opg-rareza-*. */
+    .oc-pagina {
+        --oc-rareza-gris: #808080;
+        --oc-rareza-verde: #4dfe45;
+        --oc-rareza-azul: #457bfe;
+        --oc-rareza-morado: var(--opg-morado-neon);
+        --oc-rareza-dorado: #febb46;
+        --oc-rareza-arcoiris: linear-gradient(90deg, #ff4d4d, #ffb84d, #ffee4d, #4dfe45, #457bfe, #cf44ff);
+        --oc-rareza-naranja: var(--opg-naranja);
+    }
+
+    /* Copia de las reglas ct-* y ho-* del historial de objetos que usa esta página */
+    .ct-cabecera { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 18px; padding: 20px 22px; border: 2px solid var(--opg-tinta); border-bottom: 6px solid var(--opg-naranja); background: var(--opg-ciruela); box-shadow: var(--opg-sombra-offset); color: #fff; }
+    .ct-cabecera__eyebrow { display: block; margin-bottom: 4px; color: var(--opg-naranja); font: 12px InterMedium,var(--opg-fuente-cuerpo); text-transform: uppercase; }
+    .ct-cabecera h1 { margin: 0; color: #fff; font: 31px/1.05 var(--opg-fuente-titular); text-shadow: var(--opg-sombra-titular); }
+    .ct-cabecera p { max-width: 720px; margin: 8px 0 0; color: #fff; opacity: .85; font: 13px/1.5 var(--opg-fuente-cuerpo); }
+    .ct-cabecera__enlaces { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+    .ct-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); font: 12px InterMedium,var(--opg-fuente-cuerpo); text-decoration: none; cursor: pointer; }
+    .ct-btn--primario { background: var(--opg-naranja-accion); color: #fff; box-shadow: 2px 2px 0 var(--opg-tinta); font-size: 13px; text-shadow: var(--opg-sombra-titular); }
+    .ct-btn--secundario { background: #fff; color: var(--opg-ciruela); }
+    a.ct-btn--primario:link, a.ct-btn--primario:visited { color: #fff; }
+    a.ct-btn--secundario:link, a.ct-btn--secundario:visited { color: var(--opg-ciruela); }
+    .ct-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    .ct-btn[aria-disabled="true"] { cursor: progress; opacity: .8; }
+    .ct-pagina :focus-visible, .ct-btn:focus-visible, .ct-filtros input:focus-visible, .ct-filtros select:focus-visible, .ct-filtros-avanzados > summary:focus-visible, .oc-resumen:focus-visible, .ct-filtro-chip:focus-visible, .ct-limpiar:focus-visible, .ho-chip-accion:focus-visible, .oc-enlace:focus-visible, .ct-paginacion a:focus-visible, .ho-nota a:focus-visible { outline: none; box-shadow: var(--opg-foco); }
+
+    .ct-filtros { padding: 15px; border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); background: var(--opg-crema-clara); box-shadow: var(--opg-sombra-offset); }
+    .ct-filtros-principales { display: grid; grid-template-columns: minmax(250px,2fr) repeat(2,minmax(140px,.8fr)) auto; align-items: end; gap: 10px; }
+    .ct-campo { display: grid; min-width: 0; gap: 5px; }
+    .ct-campo label { color: var(--opg-ciruela); font: 10px InterMedium,var(--opg-fuente-cuerpo); text-transform: uppercase; }
+    .ct-campo input, .ct-campo select { width: 100%; min-width: 0; min-height: 44px; padding: 7px 10px; border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); background: #fff; color: var(--opg-marron); font: 12px var(--opg-fuente-cuerpo); }
+    .ct-busqueda { position: relative; }
+    .ct-busqueda i { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--opg-gris-texto); pointer-events: none; }
+    .ct-busqueda input { padding-left: 35px; }
+    .ct-filtros-avanzados { margin-top: 12px; border-top: 1px solid rgba(0,0,0,.2); }
+    .ct-filtros-avanzados > summary { display: flex; align-items: center; gap: 8px; width: max-content; max-width: 100%; min-height: 44px; padding: 11px 2px 2px; color: var(--opg-morado-texto); font: 11px InterMedium,var(--opg-fuente-cuerpo); cursor: pointer; list-style: none; }
+    .ct-filtros-avanzados > summary::-webkit-details-marker { display: none; }
+    .ct-filtros-avanzados > summary .ct-chevron { margin-left: 3px; }
+    .ct-filtros-avanzados[open] > summary .ct-chevron { transform: rotate(180deg); }
+    .ct-chevron { transition: transform .18s ease; }
+    .ct-filtros-avanzados__grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; padding-top: 12px; }
+    .ct-filtros-activos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+    .ct-filtro-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 4px 8px; border: 1px solid var(--opg-morado-texto); border-radius: 4px; background: #fff; color: var(--opg-morado-texto); font: 10px InterMedium,var(--opg-fuente-cuerpo); text-decoration: none; overflow-wrap: anywhere; }
+    a.ct-filtro-chip:link, a.ct-filtro-chip:visited { color: var(--opg-morado-texto); }
+    .ct-filtro-chip:hover { background: var(--opg-crema-dorada); }
+    .ct-limpiar { display: inline-flex; align-items: center; min-height: 32px; margin-left: 3px; color: var(--opg-rojo-faccion); font: 10px InterMedium,var(--opg-fuente-cuerpo); }
+
+    .ho-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--opg-espacio-2); margin-top: var(--opg-espacio-3); }
+    .ho-chips__titulo { flex-basis: 100%; color: var(--opg-ciruela); font: 10px InterMedium,var(--opg-fuente-cuerpo); text-transform: uppercase; }
+    .ho-chip-accion { display: inline-flex; align-items: center; gap: var(--opg-espacio-2); min-height: 44px; padding: 6px 14px 6px 8px; border: 2px solid var(--opg-tinta); border-radius: 999px; background: #fff; color: var(--opg-ciruela); font: 12px InterMedium,var(--opg-fuente-cuerpo); text-decoration: none; transition: all .25s ease; }
+    a.ho-chip-accion:link, a.ho-chip-accion:visited { color: var(--opg-ciruela); }
+    a.ho-chip-accion:hover { background: var(--opg-crema-dorada); transform: scale(1.05); }
+    .ho-chip-accion--activa, a.ho-chip-accion--activa:link, a.ho-chip-accion--activa:visited { background: var(--opg-ciruela); color: #fff; box-shadow: 2px 2px 0 var(--opg-tinta); }
+    a.ho-chip-accion--activa:hover { background: var(--opg-ciruela); }
+    .ho-chip-accion--vacia { border-color: var(--opg-gris-bloqueado); background: transparent; color: var(--opg-gris-texto); cursor: default; }
+    .ho-chip-accion__n { min-width: 20px; color: var(--opg-gris-texto); font: 11px InterMedium,var(--opg-fuente-cuerpo); text-align: center; }
+    .ho-chip-accion--activa .ho-chip-accion__n { color: #fff; }
+    .ho-insignia { display: inline-grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border: 2px solid var(--opg-tinta); border-radius: 50%; font-size: 10px; }
+    .ho-insignia--todas, .oc-insignia--todos { background: var(--opg-ciruela); color: #fff; }
+    .oc-insignia--unica { background: var(--opg-naranja); color: var(--opg-tinta); }
+    .oc-insignia--material { background: var(--opg-azul); color: #fff; }
+    .oc-insignia--negro { background: var(--opg-marron); color: var(--opg-crema-dorada); }
+    .oc-insignia--recompensa { background: var(--opg-gris-bloqueado); color: #fff; }
+    .oc-insignia--sin { background: #fff; color: var(--opg-gris-texto); }
+
+    .ho-nota { display: flex; align-items: flex-start; gap: 8px; margin: var(--opg-espacio-3) 0 0; padding: 8px 10px; border-left: 4px solid var(--opg-morado-texto); background: #fff; color: var(--opg-marron); font: 12px/1.45 var(--opg-fuente-cuerpo); overflow-wrap: anywhere; }
+    .ho-nota > i { margin-top: 2px; color: var(--opg-morado-texto); }
+    .ho-nota > span { min-width: 0; }
+    .ho-nota a { color: var(--opg-morado-texto); text-decoration: underline; }
+    .ho-nota--copia { background: color-mix(in srgb, var(--opg-morado-claro) 45%, white); }
+    .oc-pagina .aviso { margin: 0; }
+
+    .ct-resultados-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 9px; border-bottom: 4px solid var(--opg-naranja); }
+    .ct-total { margin: 0; color: var(--opg-gris-texto); font: 12px var(--opg-fuente-cuerpo); overflow-wrap: anywhere; }
+    .ct-total a { color: var(--opg-morado-texto); }
+
+    .ct-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 23px; max-width: 100%; padding: 3px 7px; border: 1px solid rgba(0,0,0,.3); border-radius: 4px; background: #fff; color: var(--opg-marron); font: 10px InterMedium,var(--opg-fuente-cuerpo); overflow-wrap: anywhere; }
+    .ho-chip--tuyo { border-color: var(--opg-verde-exito); background: color-mix(in srgb, var(--opg-verde-exito) 15%, white); color: var(--opg-ciruela); }
+    .ho-chip--copia { border-color: var(--opg-morado-texto); background: var(--opg-morado-claro); color: var(--opg-ciruela); }
+    .ho-chip--negro { border-color: var(--opg-marron); background: var(--opg-crema-dorada); color: var(--opg-marron); }
+    .ho-chip--staff { border-color: var(--opg-tinta); background: var(--opg-gris-bloqueado); color: #fff; }
+    .ct-valor { min-height: 34px; padding: 8px 10px; border-left: 4px solid rgba(0,0,0,.28); background: var(--opg-crema); color: var(--opg-marron); font: 12px/1.5 var(--opg-fuente-cuerpo); overflow-wrap: anywhere; }
+    .ct-vacio { color: var(--opg-gris-texto); font-style: italic; }
+    .ho-miniatura { flex: 0 0 56px; width: 56px; height: 56px; display: grid; place-items: center; border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-sm); background: var(--opg-crema); overflow: hidden; }
+    .ho-miniatura img { width: 100%; height: 100%; object-fit: contain; }
+    .ho-miniatura > i { color: var(--opg-marron); font-size: 22px; }
+    .ho-miniatura--grande { flex-basis: 72px; width: 72px; height: 72px; }
+    .ho-nombres { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+    .ho-nombres li.ct-chip { max-width: 100%; overflow-wrap: anywhere; }
+
+    .ct-sin-resultados { display: grid; justify-items: center; gap: 7px; padding: 45px 20px; border: 2px dashed rgba(0,0,0,.35); text-align: center; color: var(--opg-gris-texto); }
+    .ct-sin-resultados > i { color: var(--opg-morado-texto); font-size: 23px; }
+    .ct-sin-resultados strong { color: var(--opg-ciruela); font: 18px var(--opg-fuente-titular); overflow-wrap: anywhere; }
+    .ct-paginacion { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--opg-gris-texto); font: 12px var(--opg-fuente-cuerpo); }
+    .ct-paginacion a { display: inline-flex; align-items: center; min-height: 44px; }
+
+    /* Listado: categorías, subcategorías y cuadrícula */
+    .oc-listado { display: grid; gap: 14px; }
+    h2.oc-categoria { margin: 14px 0 0; padding-bottom: 6px; border-bottom: 4px solid var(--opg-naranja); color: var(--opg-ciruela); font: 20px/1.15 var(--opg-fuente-titular); overflow-wrap: anywhere; }
+    h3.oc-subcategoria { display: flex; align-items: center; gap: 12px; margin: 4px 0 -2px; color: var(--opg-ciruela); font: 16px var(--opg-fuente-titular); overflow-wrap: anywhere; }
+    h3.oc-subcategoria::after { content: ''; flex: 1; height: 2px; background: rgba(0,0,0,.22); }
+    .oc-continua { margin: 0; color: var(--opg-gris-texto); font: italic 11px var(--opg-fuente-cuerpo); }
+    .oc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px,1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+    .oc-item { min-width: 0; }
+    .oc-item--abierto { grid-column: 1 / -1; }
+    .oc-item:has(> .oc-objeto[open]) { grid-column: 1 / -1; }
+
+    /* Tarjeta */
+    .oc-objeto { --oc-rareza: var(--oc-rareza-naranja); position: relative; scroll-margin-top: 96px; overflow: hidden; border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); background: var(--opg-crema-clara); box-shadow: var(--opg-sombra-offset); transition: transform var(--opg-rapido) ease, box-shadow var(--opg-rapido) ease; }
+    .oc-objeto--gris { --oc-rareza: var(--oc-rareza-gris); }
+    .oc-objeto--verde { --oc-rareza: var(--oc-rareza-verde); }
+    .oc-objeto--azul { --oc-rareza: var(--oc-rareza-azul); }
+    .oc-objeto--morado { --oc-rareza: var(--oc-rareza-morado); }
+    .oc-objeto--dorado { --oc-rareza: var(--oc-rareza-dorado); }
+    .oc-objeto--arcoiris { --oc-rareza: var(--oc-rareza-arcoiris); }
+    .oc-objeto--naranja { --oc-rareza: var(--oc-rareza-naranja); }
+    /* El halo exterior de --opg-foco lo recorta overflow:hidden de la tarjeta: dentro de ella el foco es un contorno. */
+    .oc-resumen:focus-visible { outline: 3px solid var(--opg-ciruela); outline-offset: -3px; box-shadow: none; }
+    .oc-objeto .oc-ficha :focus-visible { outline: 3px solid var(--opg-ciruela); outline-offset: 2px; box-shadow: none; }
+    .oc-objeto:not([open]):hover { transform: translate(-2px,-3px); box-shadow: var(--opg-sombra-offset-hover); }
+    .oc-objeto:target, .oc-objeto--destacado { outline: 4px solid var(--opg-naranja); outline-offset: 3px; }
+    .oc-resumen { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 44px; padding: 18px 12px 12px; cursor: pointer; list-style: none; }
+    .oc-resumen::-webkit-details-marker { display: none; }
+    .oc-resumen::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 6px; background: var(--oc-rareza); }
+    .oc-objeto[open] > .oc-resumen { flex-direction: row; align-items: center; gap: 14px; padding: 16px 44px 16px 22px; background: var(--opg-crema-dorada); border-bottom: 1px solid rgba(0,0,0,.2); }
+    .oc-objeto[open] > .oc-resumen::before { top: 0; bottom: 0; right: auto; width: 6px; height: auto; }
+    .oc-resumen .oc-miniatura { flex: 0 0 64px; width: 64px; height: 64px; }
+    .oc-objeto[open] > .oc-resumen .oc-miniatura { flex-basis: 72px; width: 72px; height: 72px; }
+    .oc-datos-tarjeta { display: grid; gap: 5px; min-width: 0; max-width: 100%; }
+    .oc-nombre { color: var(--opg-ciruela); font: 13px/1.2 var(--opg-fuente-titular); overflow-wrap: anywhere; }
+    .oc-objeto[open] .oc-nombre { font-size: 20px; line-height: 1.15; }
+    .oc-datos-tarjeta .oc-subcategoria { color: var(--opg-gris-texto); font: 11px var(--opg-fuente-cuerpo); overflow-wrap: anywhere; }
+    .oc-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .oc-chevron { position: absolute; top: 18px; right: 10px; color: var(--opg-morado-texto); transition: transform .18s ease; }
+    .oc-objeto[open] > .oc-resumen .oc-chevron { top: 50%; margin-top: -7px; transform: rotate(180deg); }
+    .oc-punto { display: inline-block; flex: 0 0 10px; width: 10px; height: 10px; border: 1px solid var(--opg-tinta); border-radius: 50%; background: var(--oc-rareza-naranja); }
+    .oc-punto--gris { background: var(--oc-rareza-gris); }
+    .oc-punto--verde { background: var(--oc-rareza-verde); }
+    .oc-punto--azul { background: var(--oc-rareza-azul); }
+    .oc-punto--morado { background: var(--oc-rareza-morado); }
+    .oc-punto--dorado { background: var(--oc-rareza-dorado); }
+    .oc-punto--arcoiris { background: var(--oc-rareza-arcoiris); }
+    .oc-punto--naranja { background: var(--oc-rareza-naranja); }
+    .oc-origen--unica { border-color: var(--opg-naranja); background: color-mix(in srgb, var(--opg-naranja) 15%, white); color: var(--opg-ciruela); }
+    .oc-origen--material { border-color: var(--opg-azul); background: color-mix(in srgb, var(--opg-azul) 10%, white); color: var(--opg-ciruela); }
+    .oc-origen--recompensa { border-color: var(--opg-gris-bloqueado); background: #fff; color: var(--opg-ciruela); }
+
+    /* Ficha desplegable */
+    .oc-ficha { display: grid; gap: 14px; min-width: 0; padding: 14px 16px 16px 22px; background: #fff; }
+    .oc-ficha > * { min-width: 0; }
+    .oc-descripcion { margin: 0; }
+    .oc-ficha__columnas { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+    .oc-ficha__titulo { display: block; margin-bottom: 6px; color: var(--opg-ciruela); font: 11px InterMedium,var(--opg-fuente-cuerpo); text-transform: uppercase; }
+    .oc-vias, .oc-datos-seccion { display: grid; align-content: start; gap: 8px; min-width: 0; }
+    .oc-via { --oc-via: var(--opg-gris-bloqueado); display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-left: 4px solid var(--oc-via); background: color-mix(in srgb, var(--oc-via) 8%, white); color: var(--opg-marron); font: 12px/1.45 var(--opg-fuente-cuerpo); overflow-wrap: anywhere; }
+    .oc-via--tienda { --oc-via: var(--opg-verde-exito); }
+    .oc-via--fabricacion { --oc-via: var(--opg-naranja); }
+    .oc-via--negro { --oc-via: var(--opg-marron); }
+    .oc-via--unica { --oc-via: var(--opg-naranja); }
+    .oc-via--ninguna { --oc-via: var(--opg-gris-bloqueado); }
+    .oc-via__icono { flex: 0 0 auto; margin-top: 1px; color: var(--opg-ciruela); font-size: 16px; }
+    .oc-via__texto { display: grid; gap: 4px; min-width: 0; }
+    .oc-via__texto p { margin: 0; }
+    .oc-via__titulo { color: var(--opg-ciruela); font: 13px var(--opg-fuente-titular); }
+    .oc-via__lista { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+    .oc-via__etiqueta { display: inline-block; margin-right: 4px; color: var(--opg-gris-texto); font: 10px InterMedium,var(--opg-fuente-cuerpo); text-transform: uppercase; }
+    .oc-via__texto > .oc-via__etiqueta { display: block; margin: 4px 0 0; }
+    .oc-grupo { display: grid; gap: 4px; margin-bottom: 8px; }
+    .oc-grupo__titulo { padding-bottom: 2px; border-bottom: 2px solid rgba(0,0,0,.14); color: var(--opg-ciruela); font: 10px InterMedium,var(--opg-fuente-cuerpo); text-transform: uppercase; }
+    .oc-datos { display: grid; gap: 4px; margin: 0; }
+    .oc-dato { display: grid; grid-template-columns: minmax(96px,34%) minmax(0,1fr); align-items: start; gap: 8px; }
+    .oc-dato dt { padding-top: 8px; color: var(--opg-gris-texto); font: 10px InterMedium,var(--opg-fuente-cuerpo); text-transform: uppercase; overflow-wrap: anywhere; }
+    .oc-dato dd { margin: 0; min-width: 0; }
+    .oc-dato .ct-valor { min-height: 0; padding: 6px 10px; }
+    .oc-ficha__pie { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(0,0,0,.14); }
+
+    @media (prefers-reduced-motion: reduce) {
+        .oc-objeto, .oc-chevron, .ct-chevron, .ho-chip-accion { transition: none; }
+        .oc-objeto:not([open]):hover, a.ho-chip-accion:hover, .ct-btn:hover { transform: none; }
+    }
+    @media (max-width: 900px) {
+        .ct-filtros-principales { grid-template-columns: repeat(2,minmax(0,1fr)); }
+        .ct-filtros-principales .ct-campo:first-child { grid-column: 1 / -1; }
+        .ct-filtros-avanzados__grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+        .oc-ficha__columnas { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 700px) {
+        .ct-pagina .mainBackground, .ct-pagina .secondBackground, .ct-pagina .thirdBackground { width: 100%; min-width: 0; padding-inline: 8px; }
+        .ct-cabecera { grid-template-columns: 1fr; }
+        .ct-cabecera__enlaces { justify-content: flex-start; }
+        .ct-filtros-principales, .ct-filtros-avanzados__grid { grid-template-columns: 1fr; }
+        .ct-filtros-principales .ct-campo:first-child { grid-column: auto; }
+        .ct-filtros-principales .ct-btn { width: 100%; }
+        .ct-resultados-barra, .ct-paginacion { align-items: stretch; flex-direction: column; }
+        .ct-filtro-chip, .ct-limpiar { min-height: 44px; }
+        .ct-paginacion .ct-btn { width: 100%; }
+        .oc-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+        .oc-dato { grid-template-columns: 1fr; gap: 0; }
+        .oc-dato dt { padding-top: 0; }
+    }
+    @media (max-width: 420px) {
+        .oc-resumen .oc-miniatura, .oc-objeto[open] > .oc-resumen .oc-miniatura { flex-basis: 48px; width: 48px; height: 48px; }
+        .oc-resumen { padding: 16px 8px 10px; }
+        .oc-objeto[open] > .oc-resumen { gap: 10px; padding: 14px 36px 14px 18px; }
+        .oc-objeto[open] .oc-nombre { font-size: 17px; }
+        .oc-ficha { padding: 12px 10px 14px 16px; }
+    }
+    </style>
 </head>
-
 <body>
-	{$header}
-	<div id="objetos" class="fondo-blanco">
+    {$header}
+    <div class="indice ct-pagina oc-pagina">
+    <div class="mainBackground">
+    <div class="secondBackground">
+    <main class="thirdBackground">
+        <header class="ct-cabecera">
+            <div>
+                <span class="ct-cabecera__eyebrow">Objetos</span>
+                <h1>Catálogo de Objetos</h1>
+                <p>Todos los objetos del juego, con su rareza, su origen y cómo conseguirlos. Pulsa un objeto para ver su ficha completa.</p>
+            </div>
+            <nav class="ct-cabecera__enlaces" aria-label="Enlaces de objetos">
+                <a class="ct-btn ct-btn--secundario" href="/op/historial_objetos.php"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historial de objetos</a>
+                <a class="ct-btn ct-btn--secundario" href="/op/historial_tecnicas.php"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historial de técnicas</a>
+            </nav>
+        </header>
 
-		<a class="ht-cta" href="/op/historial_objetos.php">
-			<span class="ht-cta__icono"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span>
-			<span class="ht-cta__texto">
-				<strong class="ht-cta__titulo">Historial de objetos</strong>
-				<span class="ht-cta__desc">Consulta qué objetos se añadieron, cambiaron o se retiraron del catálogo.</span>
-			</span>
-			<span class="ht-cta__flecha"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-		</a>
+        <form class="ct-filtros" method="get" action="/op/objetos.php">
+            {$oc_origen_oculto}
+            <div class="ct-filtros-principales">
+                <div class="ct-campo">
+                    <label for="oc-q">Buscar objeto</label>
+                    <div class="ct-busqueda"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="oc-q" type="search" name="q" value="{$oc_q}" maxlength="120" placeholder="Nombre, ID (actual o anterior) o efecto"></div>
+                </div>
+                <div class="ct-campo"><label for="oc-categoria">Categoría</label><select id="oc-categoria" name="categoria">{$oc_opciones_categoria}</select></div>
+                <div class="ct-campo"><label for="oc-orden">Orden</label><select id="oc-orden" name="orden">{$oc_orden_opciones}</select></div>
+                <button class="ct-btn ct-btn--primario" type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Aplicar</button>
+            </div>
+            {$oc_chips_origen}
+            <details class="ct-filtros-avanzados"{$oc_avanzados_open}>
+                <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filtros avanzados <i class="fa-solid fa-chevron-down ct-chevron" aria-hidden="true"></i></summary>
+                <div class="ct-filtros-avanzados__grid">
+                    <div class="ct-campo"><label for="oc-subcategoria">Subcategoría</label><select id="oc-subcategoria" name="subcategoria">{$oc_opciones_subcategoria}</select></div>
+                    <div class="ct-campo"><label for="oc-tier-min">Tier desde</label><select id="oc-tier-min" name="tier_min">{$oc_opciones_tier_min}</select></div>
+                    <div class="ct-campo"><label for="oc-tier-max">Tier hasta</label><select id="oc-tier-max" name="tier_max">{$oc_opciones_tier_max}</select></div>
+                    <div class="ct-campo"><label for="oc-rareza">Rareza</label><select id="oc-rareza" name="rareza">{$oc_opciones_rareza}</select></div>
+                    <div class="ct-campo"><label for="oc-via">Vía de obtención</label><select id="oc-via" name="via">{$oc_opciones_via}</select></div>
+                    <div class="ct-campo"><label for="oc-oficio">Oficio</label><select id="oc-oficio" name="oficio">{$oc_opciones_oficio}</select></div>
+                    <div class="ct-campo"><label for="oc-comerciable">Se puede intercambiar</label><select id="oc-comerciable" name="comerciable">{$oc_opciones_comerciable}</select></div>
+                    {$oc_campo_alcance}
+                </div>
+            </details>
+            {$oc_nota}
+            {$oc_filtros_activos}
+        </form>
 
-		
-		<div id="objetos_consumibles" style="display: block;">
-			<div><div><div class="objeto_categoria" style="text-align: center;">CONSUMIBLES</div></div></div>
-		</div><br>
-		<div id="objetos_armas" style="display: block;">
-			<div><div><div class="objeto_categoria" style="text-align: center;">ARMAS</div></div></div>
-		</div><br>
-		<div id="objetos_utensilios" style="display: block;">
-			<div><div><div class="objeto_categoria" style="text-align: center;">UTENSILIOS</div></div></div>
-		</div><br>
-		<div id="objetos_estructuras" style="display: block;">
-			<div><div><div class="objeto_categoria" style="text-align: center;">ESTRUCTURAS</div></div></div>
-		</div><br>
-		<div id="objetos_materiales" style="display: block;">
-			<div><div><div class="objeto_categoria" style="text-align: center;">MATERIALES</div></div></div>
-		</div><br>
-		<div id="objetos_especiales" style="display: block;">
-			<div><div><div class="objeto_categoria" style="text-align: center;">ESPECIALES</div></div></div>
-		</div><br>
-		
-	</div>
-	<br><br><br><br><br>
-	{$footer}
+        {$oc_resumen}
+        {$oc_listado}
+        {$oc_paginacion}
+    </main>
+    </div>
+    </div>
+    </div>
+    <script>
+    (function () {
+        function marcarFila(detalle) {
+            var fila = detalle.parentNode;
+            if (fila && fila.classList) { fila.classList.toggle('oc-item--abierto', detalle.open); }
+        }
+        document.querySelectorAll('.oc-objeto').forEach(marcarFila);
+        document.addEventListener('toggle', function (evento) {
+            var detalle = evento.target;
+            if (!detalle || !detalle.classList || !detalle.classList.contains('oc-objeto')) { return; }
+            marcarFila(detalle);
+            if (detalle.open) { detalle.scrollIntoView({ block: 'nearest' }); }
+        }, true);
+
+        function idDelHash() {
+            var marca = window.location.hash || '';
+            if (marca.length < 2) { return ''; }
+            try { return decodeURIComponent(marca.slice(1)); } catch (error) { return marca.slice(1); }
+        }
+        function localizar() {
+            var id = idDelHash();
+            if (!id) { return; }
+            var objeto = document.getElementById(id);
+            if (!objeto || !objeto.classList || !objeto.classList.contains('oc-objeto')) {
+                // El objeto no está en esta página: se pide a la misma dirección con objeto=ID (solo una vez, sin bucles).
+                if (!/[?&]objeto=/.test(window.location.search)) {
+                    var union = window.location.search ? '&' : '?';
+                    window.location.replace(window.location.pathname + window.location.search + union + 'objeto=' + encodeURIComponent(id) + window.location.hash);
+                }
+                return;
+            }
+            objeto.open = true;
+            marcarFila(objeto);
+            objeto.classList.add('oc-objeto--destacado');
+            objeto.scrollIntoView({ block: 'nearest' });
+        }
+        var destacado = document.querySelector('.oc-objeto--destacado');
+        if (destacado && !idDelHash()) { destacado.scrollIntoView({ block: 'nearest' }); }
+        localizar();
+        window.addEventListener('hashchange', localizar);
+
+        var formulario = document.querySelector('form.ct-filtros');
+        if (formulario) {
+            var textoOriginal = null;
+            formulario.addEventListener('submit', function (evento) {
+                var boton = formulario.querySelector('button[type="submit"]');
+                if (!boton) { return; }
+                if (boton.getAttribute('aria-disabled') === 'true') { evento.preventDefault(); return; }
+                textoOriginal = boton.innerHTML;
+                boton.setAttribute('aria-disabled', 'true');
+                boton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Aplicando...';
+            });
+            window.addEventListener('pageshow', function (evento) {
+                var boton = formulario.querySelector('button[type="submit"]');
+                if (evento.persisted && boton && textoOriginal !== null) {
+                    boton.removeAttribute('aria-disabled');
+                    boton.innerHTML = textoOriginal;
+                }
+            });
+        }
+    })();
+    </script>
+    {$footer}
 </body>
-<script>
-let objetos_array_json = {$objetos_array_json};
-let objetos_json = {$objetos_json};
-	
-const subcategorias = { 
-	// armas_de_filo: true
-};
-	
-function calculateBerries(berries) {
-	
-	if (berries.length > 6) {
-		return berries.slice(0, -6) + ' M';
-	} else if (berries.length > 3) {
-		return berries.slice(0, -3) + ' K';
-	} else {
-		return 'Infinito';
-	}
-}	
-	
-for (let i = 0; i < objetos_array_json.length; i++) {
-	
-	let objetoId = objetos_array_json[i];
-	if (objetoId == 'LLST001') { continue; }
-	if (objetoId == 'NEKA') {continue; }
-	let objeto = objetos_json[objetoId][0];
-	
-	if (objeto.invisible == 1) {
-		continue;
-	}
-
-	<if !$g_is_staff then>
-		// if (objeto.invisible == 1) {
-		// 	continue;
-		// }
-	</if>
-	
-	
-	objeto.categoria = objeto.categoria.toLowerCase();
-	const subcategoria = objeto.subcategoria.toLowerCase().split(' ').join('_');
-	const tier = objeto.tier;
-	const imagen_id = objeto.imagen_id;
-	const imagen_avatar = objeto.imagen_avatar;
-	let imagen_nombre = subcategoria + "_" + imagen_id + "_One_Piece_Gaiden_Foro_Rol.jpg";
-	
-	if (subcategoria == 'cofres' || subcategoria == 'akuma_no_mi' || objetoId == 'EANM001' || objetoId == 'LLST001' || objetoId == 'THR001' || subcategoria == 'materiales' || subcategoria == 'tecnicas' || objetoId == 'EPA001' || objetoId ==  'KMP001' || objetoId == 'VCD001' || objetoId == 'VCZ001' || subcategoria == 'documentos' || subcategoria == 'recetas') {
-		imagen_nombre = subcategoria + "_" + imagen_id + "_One_Piece_Gaiden_Foro_Rol.gif";
-	}
-	
-	if (!subcategorias[subcategoria]) {
-		subcategorias[subcategoria] = true;
-		
-		// console.log('#objetos_' + objeto.categoria);
-		// console.log(subcategoria + `_area`);
-		
-		if (objeto.subcategoria == 'cofres') {
-			console.log('#objetos_' + objeto.categoria);
-			console.log(objeto);
-		}
-		$('#objetos_' + objeto.categoria).append(`
-			<div id="` + subcategoria + `_area">
-				<div id="` + subcategoria + `_categoria">
-					<div class="objeto_categoria">` + objeto.subcategoria.toUpperCase() + `</div>
-					<div class="barra_categoria"></div>
-				</div>
-
-				<div id="` + subcategoria + `_objetos" class="objetos_lista">
-					
-				</div>
-			</div>
-		`);
-	}
-	
-	<if $g_is_staff then>
-		let objetoNombre = `<a href="/op/staff/objetos_modificar.php?objeto_id=` + objeto.objeto_id + `">` + objeto.nombre + `</a>`;
-	</if>
-	
-	<if !$g_is_staff then>
-		let objetoNombre = objeto.nombre;
-	</if>
-	
-	let requisitos = '';
-	let escalado = '';
-	let dano = '';
-	let efecto = '';
-	let bloqueo = '';
-	let alcance = '';
-	
-	if (objeto.requisitos) {
-		requisitos = `<div style="font-family: InterRegular;padding: 5px;text-align: justify;border-bottom: 1px solid #5e5e5e;">` + objeto.requisitos + `</div>`;
-	}
-	
-	if (objeto.escalado) {
-		escalado = `<div style="font-family: InterRegular;padding: 5px;text-align: justify;border-bottom: 1px solid #5e5e5e;">` + objeto.escalado + `</div>`;
-	}
-	
-	if (objeto.dano) {
-		dano = `<div style="font-family: InterRegular;padding: 5px;text-align: center;border-top: 1px solid #5e5e5e;">` + objeto.dano + `</div>`;
-	}
-	
-	if (objeto.efecto) {
-		efecto = `<div style="font-family: InterRegular;padding: 5px;text-align: center;border-top: 1px solid #5e5e5e;">` + objeto.efecto + `</div>`;
-	}
-	
-	if (objeto.bloqueo) {
-		bloqueo = `<div style="font-family: InterRegular;padding: 5px;text-align: center;border-top: 1px solid #5e5e5e;">` + objeto.bloqueo + `</div>`;
-	}
-	
-	if (objeto.alcance) {
-		alcance = `<div style="font-family: InterRegular;padding: 5px;text-align: center;border-top: 1px solid #5e5e5e;">` + objeto.alcance + `</div>`;
-	}
-	
-	let colorTier = '#faa500';
-	
-	if (imagen_id == '1') { colorTier = '#808080'; }
-	if (imagen_id == '2') { colorTier = '#4dfe45'; }	
-	if (imagen_id == '3') { colorTier = '#457bfe'; }
-	if (imagen_id == '4') { colorTier = '#cf44ff'; }
-	if (imagen_id == '5') { colorTier = '#febb46'; }
-	if (parseInt(imagen_id) >= 6) { colorTier = 'linear-gradient(315deg, rgba(255,0,0,1) 0%, rgba(255,154,0,1) 10%, rgba(208,222,33,1) 20%, rgba(79,220,74,1) 30%, rgba(63,218,216,1) 40%, rgba(47,201,226,1) 50%, rgba(28,127,238,1) 60%, rgba(95,21,242,1) 70%, rgba(186,12,248,1) 80%, rgba(251,7,217,1) 90%, rgba(255,0,0,1) 100%);'; }
-	
-	
-	let imagen = `/images/op/iconos/` + imagen_nombre;
-	
-	if (imagen_avatar != '') {
-		imagen = imagen_avatar;
-	}
-	
-	let invisibleBackground = '';
-	if (objeto.invisible == '1') {
-		invisibleBackground = 'background-color: #9a8772;';
-	}
-	
-	$('#' + subcategoria + "_objetos").append(`<div>
-		<div class="item-outer" id="` + objeto.objeto_id + `" style="` + invisibleBackground + `">
-			<div class="item-nombre">` + objeto.nombre + `</div>
-			<div class="item-image">
-				
-				<div class="tooltip">
-					<img id=imagen-item src="` + imagen_avatar + `" />
-					<div class="tooltiptext item-tooltip">
-						<div style="font-size: 15px;font-family: moonGetHeavy;letter-spacing: 1px;text-align: center;background: ` + colorTier + `;border-top-left-radius: 6px;border: 0px;border-top-right-radius: 6px;padding: 3px;text-shadow: 1px 1px 3px black;">` + objetoNombre + `</div>
-
-						` + requisitos + `
-						` + escalado + `
-						<div class="mydescripcion" style="font-family: InterRegular;padding: 5px;text-align: justify;">` + objeto.descripcion + `</div>
-						` + dano + `
-						` + efecto + `
-						` + bloqueo + `
-						` + alcance + `
-						<div style="font-family: moonGetHeavy;padding: 2px 5px;display: flex;flex-direction: row;justify-content: space-between;background: ` + colorTier + `;border-top: 1px solid black;border-bottom: 1px solid black;font-size: 9px;text-shadow: 1px 1px 2px black;filter: saturate(0.7);">
-							<div>` + objeto.espacios + ` Espacios</div>
-							<div>ID: <span>` + objeto.objeto_id + `</span></div>
-							<div><span class="itemBerries">` + parseInt(objeto.berries).toLocaleString('es-es') + `</span>B</div>
-						</div>
-						<div style="font-size: 9px;font-family: moonGetHeavy;letter-spacing: 1px;text-align: center;background: ` + colorTier + `;border-bottom-left-radius: 6px;border: 0px;border-bottom-right-radius: 6px;padding: 3px;text-shadow: 1px 1px 3px black;">` + objeto.subcategoria + ` - Tier ` + objeto.tier + `</div>
-					</div>
-				</div>
-
-				
-			</div>
-			
-		</div>
-		
-	</div>
-	`);
-	
-	// <img src="/images/op/uploads/Cartel_Precio_One_Piece_Gaiden_Foro_Rol.png" style=" width: 85px; margin-top: 2px; ">
-	// <div class="item-price">` + calculateBerries(objeto.berries) + `</div>
-}
-
-
-// Ancla objetos.php#ID: el catalogo se pinta con JS, asi que se desplaza al objeto una vez pintado.
-function destacarObjetoDelAncla(desplazar) {
-	try {
-		if (!window.location.hash || window.location.hash.length < 2) { return; }
-		const idAncla = decodeURIComponent(window.location.hash.slice(1));
-		const elementoAncla = document.getElementById(idAncla);
-		if (!elementoAncla || !elementoAncla.classList.contains('item-outer')) { return; }
-		elementoAncla.classList.add('ho-objeto-destacado');
-		if (desplazar) { elementoAncla.scrollIntoView({ block: 'center' }); }
-	} catch (errorAncla) {
-		// El ancla es solo una ayuda: nunca debe romper el catalogo.
-	}
-}
-destacarObjetoDelAncla(true);
-// Las imagenes cargan despues y mueven el diseno: se recoloca una vez al terminar la carga.
-window.addEventListener('load', function () { destacarObjetoDelAncla(true); });
-
-</script>
 </html>

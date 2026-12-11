@@ -1,40 +1,34 @@
 <?php
 /**
- * MyBB 1.8
- * Copyright 2014 MyBB Group, All Rights Reserved
+ * Catálogo unificado de objetos (#57).
  *
- * Website: http://www.mybb.com
- * License: http://www.mybb.com/about/license
- *
+ * Solo lectura y solo GET: no lee $_POST, no escribe en ninguna tabla y no necesita clave CSRF. Todo el trabajo
+ * (parámetros, consultas, filtros, orden, paginación y HTML) está en inc/plugins/lib/objetos_catalogo.php y
+ * inc/plugins/lib/objetos_catalogo_vista.php; esta página solo pasa la petición y pinta la plantilla `op_objetos`.
+ * Subir la plantilla y este archivo juntos: la plantilla antigua no sabe pintar las variables `oc_*`.
  */
-
-define("IN_MYBB", 1);
+define('IN_MYBB', 1);
 define('THIS_SCRIPT', 'objetos.php');
+require_once './../global.php';
+require_once MYBB_ROOT . 'op/functions/op_functions.php';
+require_once MYBB_ROOT . 'inc/plugins/lib/objetos_catalogo_vista.php';
 
 global $templates, $mybb, $db;
 
-require_once "./../global.php";
-require_once "./functions/op_functions.php";
-
-$uid = $mybb->user['uid'];
-$s_uid = $mybb->user['uid'];
-
-$query_objetos = $db->query(" SELECT * FROM `mybb_op_objetos` WHERE custom='0' AND objeto_id NOT LIKE 'CFF010%' ORDER BY categoria, subcategoria, tier, nombre ");
-$objetos = array();
-$objetos_array = array();
-
-while ($q = $db->fetch_array($query_objetos)) { 
-    $objeto_id = $q['objeto_id'];
-    $key = "$objeto_id";
-    if (!$objetos[$key]) { $objetos[$key] = array(); }
-    array_push($objetos[$key], $q);
-    array_push($objetos_array, $objeto_id);
+$metodo = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+if ($metodo !== 'GET' && $metodo !== 'HEAD') {
+    header('Allow: GET, HEAD');
+    http_response_code(405);
+    exit;
 }
 
-$objetos_array_json = json_encode($objetos_array);
-$objetos_json = json_encode($objetos);
+$uid = (int) $mybb->user['uid'];
+$es_staff = $uid > 0 && (is_staff($uid) || is_mod($uid));
 
-eval("\$page = \"".$templates->get("op_objetos")."\";");
+$pagina_catalogo = opg_oc_construir($db, $_GET, array('uid' => $uid, 'es_staff' => $es_staff));
+foreach ($pagina_catalogo['vars'] as $nombre_variable => $valor_variable) {
+    $$nombre_variable = $valor_variable;
+}
+
+eval("\$page = \"" . $templates->get('op_objetos') . "\";");
 output_page($page);
-
-
