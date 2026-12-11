@@ -37,9 +37,11 @@
  *       fabricacion: array('oficio' => string, 'nivel' => int, 'berries' => int (coste), 'horas' => int|float|null
  *                          (null = no fijado), 'desbloquear' => string, 'uids' => lista de UID (cadenas),
  *                          'exclusiva' => bool (hay UID))
- *       negro:       array('berries' => int|null)   (null = sin precio, 9.999.999)
+ *       negro:       array() MARCADOR INTERNO (rediseño compacto, D-19): señala que el objeto cumple la regla del
+ *                    mercado negro. Nunca se pinta, no es filtrable (no está en opg_oc_vias_filtro) y no da origen;
+ *                    solo sirve para que un objeto cuya única vía era esa no se confunda con una recompensa.
  *       unica:       array('intercambio' => bool)
- *   origen           string  'unica' | 'material' | 'negro' | 'recompensa' | ''
+ *   origen           string  'unica' | 'material' | 'recompensa' | ''
  *   uids_receta      array   UID de `crafteo_usuarios` (igual que vias.fabricacion.uids, o vacío): solo sirve para
  *                            consultar nombres; NUNCA se pinta
  *   coincide         bool    `oc_coincide` de la fila (true si la fila no la trae)
@@ -177,7 +179,7 @@ function opg_oc_horas($valor)
 
 /**
  * Vías de obtención de una fila (D-11, D-12). Devuelve clave => datos (ver la cabecera). Una creación única solo
- * tiene la vía 'unica'; si no, pueden sumarse tienda, fabricación y mercado negro.
+ * tiene la vía 'unica'; si no, pueden sumarse tienda y fabricación, más el marcador interno 'negro' (sin precio).
  */
 function opg_oc_vias($fila)
 {
@@ -211,18 +213,18 @@ function opg_oc_vias($fila)
     }
     // Mercado negro: misma regla que op/mercado_negro.php (lineas ~80-100 y ~160-172): negro = '1', tier 1 a 5, el id
     // no termina en -<cifras> (las creaciones unicas ya salieron arriba) y negro_berries > 0 (con 0 el objeto solo se
-    // vende entre jugadores en el bazar). 9999999 sigue siendo via negro, sin precio fijado (berries null).
+    // vende entre jugadores en el bazar). Solo es un marcador interno: no lleva precio ni se muestra (D-19).
     if (opg_oc_es_valor($g('negro'), '1') && $tier >= 1 && $tier <= 5
         && preg_match('/-\d+$/', (string) $g('objeto_id')) !== 1) {
         $precio = opg_oc_entero($g('negro_berries'));
         if ($precio > 0) {
-            $vias['negro'] = array('berries' => $precio >= 9999999 ? null : $precio);
+            $vias['negro'] = array();
         }
     }
     return $vias;
 }
 
-/** Origen del objeto (D-1, requisito 4): 'unica', 'material', 'negro', 'recompensa' o ''. */
+/** Origen del objeto (D-1, requisito 4): 'unica', 'material', 'recompensa' o ''. Solo el marcador 'negro' da ''. */
 function opg_oc_origen($fila, $vias)
 {
     if (!is_array($fila)) {
@@ -237,7 +239,7 @@ function opg_oc_origen($fila, $vias)
         return 'material';
     }
     if (array_keys($vias) === array('negro')) {
-        return 'negro';
+        return '';
     }
     if (count($vias) === 0) {
         return 'recompensa';
@@ -342,13 +344,13 @@ function opg_oc_neutros()
 /** Valores del filtro `via` (clave => etiqueta). `ninguna` = sin vía conocida. */
 function opg_oc_vias_filtro()
 {
-    return array('tienda' => 'Tienda', 'fabricacion' => 'Fabricación', 'negro' => 'Mercado negro', 'ninguna' => 'Sin vía conocida');
+    return array('tienda' => 'Tienda', 'fabricacion' => 'Fabricación', 'ninguna' => 'Sin vía conocida');
 }
 
 /** Valores del filtro `origen` (clave => etiqueta). `sin` = sin etiqueta. */
 function opg_oc_origenes()
 {
-    return array('unica' => 'Creación única', 'material' => 'Material de fabricación', 'negro' => 'Mercado negro',
+    return array('unica' => 'Creación única', 'material' => 'Material de fabricación',
         'recompensa' => 'Recompensa o evento', 'sin' => 'Sin etiqueta');
 }
 
@@ -1001,6 +1003,7 @@ function opg_oc_sql_catalogo($db, $q)
     foreach ($ex['prefijos'] as $p) {
         $cond .= " AND `objeto_id` NOT LIKE '" . $db->escape_string_like($p) . "%'";
     }
+    // `negro` y `negro_berries` siguen en la consulta: la regla interna del marcador 'negro' (opg_oc_vias) las necesita.
     return 'SELECT `id`, `objeto_id`, `nombre`, `categoria`, `subcategoria`, `tier`, `imagen_id`, `imagen_avatar`, `imagen`, `berries`, '
         . '`exclusivo`, `invisible`, `negro`, `negro_berries`, `oficio`, `nivel`, `comerciable`, `crafteo_usuarios`, `berriesCrafteo`, '
         . '`tiempo_creacion`, `desbloquear`, `fecha_creacion`, (' . opg_oc_sql_coincide($db, $q) . ') AS `oc_coincide` '

@@ -39,13 +39,12 @@ function opg_oc_html_clave_rareza($clave)
     return isset($r[$clave]) ? (string) $clave : 'naranja';
 }
 
-/** Etiquetas de origen (215 sección 9.5): clave => array(clase, icono, texto). `negro` usa el chip del historial. */
+/** Etiquetas de origen (215 sección 9.5): clave => array(clase, icono, texto). */
 function opg_oc_html_origenes_def()
 {
     return array(
         'unica' => array('oc-origen--unica', 'fa-wand-magic-sparkles', 'Creación única'),
         'material' => array('oc-origen--material', 'fa-cubes', 'Material de fabricación'),
-        'negro' => array('ho-chip--negro', 'fa-mask', 'Mercado negro'),
         'recompensa' => array('oc-origen--recompensa', 'fa-gift', 'Recompensa o evento'),
     );
 }
@@ -57,9 +56,6 @@ function opg_oc_html_origen($origen)
     $origen = (string) $origen;
     if (!isset($def[$origen])) {
         return '';
-    }
-    if ($origen === 'negro') {
-        return opg_objetos_vh_chip_negro();
     }
     return '<span class="ct-chip oc-origen ' . $def[$origen][0] . '"><i class="fa-solid ' . $def[$origen][1] . '" aria-hidden="true"></i> '
         . opg_objetos_vh_h($def[$origen][2]) . '</span>';
@@ -169,16 +165,15 @@ function opg_oc_html_vias($item, $nombres = array(), $ctx = array())
         $bandas .= opg_oc_html_banda('fabricacion', 'fa-hammer', 'Fabricación', $lista
             . '<span class="oc-via__etiqueta">Quién puede fabricarlo</span>' . $quien);
     }
-    if (isset($vias['negro'])) {
-        $precio = isset($vias['negro']['berries']) ? $vias['negro']['berries'] : null;
-        $txt = $precio === null ? 'Sin precio fijado.' : 'Precio en el mercado negro: ' . opg_objetos_vh_miles($precio) . ' berries.';
-        $bandas .= opg_oc_html_banda('negro', 'fa-mask', 'Mercado negro', '<p>' . opg_objetos_vh_h($txt) . '</p>');
-    }
-    if ($bandas === '') {
+    // La vía 'negro' es un marcador interno: nunca se pinta (D-19).
+    if ($bandas === '' && !isset($vias['negro'])) {
         $bandas = opg_oc_html_banda('ninguna', 'fa-circle-question', 'Sin vía conocida',
             '<p>No se puede conseguir por las vías habituales (recompensa o evento).</p>');
     }
     $bandas .= opg_oc_html_kits($item, $ctx);
+    if ($bandas === '') {
+        return ''; // única vía era el marcador interno 'negro' y sin kits: la sección se omite
+    }
     return '<section class="oc-vias" aria-label="Cómo conseguirlo"><span class="oc-ficha__titulo">Cómo conseguirlo</span>' . $bandas . '</section>';
 }
 
@@ -574,7 +569,7 @@ function opg_oc_html_avanzados_open($f)
 }
 
 /**
- * Chips de origen (`nav.ho-chips`). $recuentos: 'todos', 'unica', 'material', 'negro', 'recompensa', 'sin' => n. Cada
+ * Chips de origen (`nav.ho-chips`). $recuentos: 'todos', 'unica', 'material', 'recompensa', 'sin' => n. Cada
  * chip es el enlace que da el resultado (conserva los demás filtros, página 1); activo con `aria-current`; con 0 y sin
  * estar activo, sin enlace y con `aria-disabled`.
  */
@@ -584,7 +579,6 @@ function opg_oc_html_chips_origen($recuentos, $f)
         array('todos', '', 'Todos', 'fa-layer-group', 'todos'),
         array('unica', 'unica', 'Creación única', 'fa-wand-magic-sparkles', 'unica'),
         array('material', 'material', 'Material de fabricación', 'fa-cubes', 'material'),
-        array('negro', 'negro', 'Mercado negro', 'fa-mask', 'negro'),
         array('recompensa', 'recompensa', 'Recompensa o evento', 'fa-gift', 'recompensa'),
         array('sin', 'sin', 'Sin etiqueta', 'fa-tag', 'sin'),
     );

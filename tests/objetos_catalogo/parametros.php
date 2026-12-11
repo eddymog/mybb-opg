@@ -137,8 +137,8 @@ $r = opg_oc_leer_parametros(array('desconocido' => 'x'));
 p('parametro desconocido ignorado', array($r['filtros'], $r['invalido']), array($n, false));
 
 // Listas públicas
-p('vias filtro', array_keys(opg_oc_vias_filtro()), array('tienda', 'fabricacion', 'negro', 'ninguna'));
-p('origenes', array_keys(opg_oc_origenes()), array('unica', 'material', 'negro', 'recompensa', 'sin'));
+p('vias filtro', array_keys(opg_oc_vias_filtro()), array('tienda', 'fabricacion', 'ninguna'));
+p('origenes', array_keys(opg_oc_origenes()), array('unica', 'material', 'recompensa', 'sin'));
 p('comerciables', array_keys(opg_oc_comerciables()), array('si', 'no'));
 p('ordenes', array_keys(opg_oc_ordenes()), array('categoria', 'nombre', 'tier', 'precio_asc', 'precio_desc', 'recientes'));
 

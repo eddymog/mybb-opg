@@ -60,10 +60,7 @@ $o = opg_oc_html_origen('material');
 tiene('origen material', $o, 'oc-origen--material');
 tiene('origen material icono', $o, 'fa-cubes');
 tiene('origen material texto', $o, 'Material de fabricación');
-$o = opg_oc_html_origen('negro');
-tiene('origen negro', $o, 'ho-chip--negro');
-tiene('origen negro icono', $o, 'fa-mask');
-tiene('origen negro texto', $o, 'Mercado negro');
+p('origen negro ya no existe', opg_oc_html_origen('negro'), '');
 $o = opg_oc_html_origen('recompensa');
 tiene('origen recompensa', $o, 'oc-origen--recompensa');
 tiene('origen recompensa icono', $o, 'fa-gift');
@@ -111,7 +108,7 @@ no_tiene('material no negro', $h, 'ho-chip--negro');
 $neg = item(array('id' => '11', 'objeto_id' => 'NEG201', 'nombre' => 'Elixir', 'categoria' => 'Consumibles', 'subcategoria' => 'Pociones', 'tier' => '3',
     'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '750000', 'imagen_id' => '4'));
 $h = opg_oc_html_objeto($neg, array());
-tiene('negro origen', $h, 'ho-chip--negro');
+no_tiene('negro solo sin etiqueta de origen', $h, 'oc-origen');
 no_tiene('negro sin precio tienda', $h, 'oc-precio');
 tiene('negro rareza morado', $h, 'oc-punto--morado');
 
@@ -209,15 +206,21 @@ no_tiene('tiempo cero sin 0 h', $h, '0 h');
 $h = opg_oc_html_vias(item(array('objeto_id' => 'T002', 'oficio' => 'Cocinero', 'tiempo_creacion' => '12000000')), array());
 tiene('12 millones no fijado', $h, 'Tiempo</span> No fijado</li>');
 
+// Mercado negro: marcador interno, nunca se pinta (D-19)
+$prohibidos = array('mercado negro', 'fa-mask', 'ho-chip--negro', 'oc-via--negro', 'oc-insignia--negro', '750.000', 'sin precio fijado');
 $h = opg_oc_html_vias($neg, array());
-tiene('vias negro', $h, 'oc-via--negro');
-tiene('vias negro icono', $h, 'fa-mask');
-tiene('vias negro precio', $h, 'Precio en el mercado negro: 750.000 berries.');
+p('negro solo: la seccion se omite', $h, '');
 $neg2 = item(array('objeto_id' => 'NEG202', 'tier' => '5', 'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '9999999'));
-$h = opg_oc_html_vias($neg2, array());
-tiene('negro sin precio', $h, '<p>Sin precio fijado.</p>');
-no_tiene('negro sin precio sin frase', $h, 'Precio en el mercado negro');
-no_tiene('negro sin precio sin cifra', $h, '9.999.999');
+p('negro sin precio: la seccion se omite', opg_oc_html_vias($neg2, array()), '');
+$neg3 = item(array('objeto_id' => 'NEG203', 'tier' => '2', 'exclusivo' => '0', 'berries' => '300', 'negro' => '1', 'negro_berries' => '800000'));
+$h = opg_oc_html_vias($neg3, array());
+tiene('negro con tienda: sale la tienda', $h, 'oc-via--tienda');
+no_tiene('negro con tienda sin Sin vía conocida', $h, 'Sin vía conocida');
+foreach (array($h, opg_oc_html_objeto($neg, array()), opg_oc_html_objeto($neg3, array())) as $i => $hh) {
+    foreach ($prohibidos as $x) {
+        no_tiene('sin rastro de mercado negro en el html ' . $i, strtolower($hh), $x);
+    }
+}
 
 $h = opg_oc_html_vias($rec, array());
 tiene('vias ninguna', $h, 'oc-via--ninguna');
@@ -227,7 +230,7 @@ no_tiene('vias ninguna sin tienda', $h, 'oc-via--tienda');
 
 $amb = item(array('objeto_id' => 'ESP102', 'tier' => '2', 'exclusivo' => '0', 'berries' => '300', 'oficio' => 'Herrero', 'negro' => '1', 'negro_berries' => '900'));
 $h = opg_oc_html_vias($amb, array());
-t('tres bandas', substr_count($h, 'class="oc-via oc-via--') === 3);
+t('dos bandas (el marcador negro no se pinta)', substr_count($h, 'class="oc-via oc-via--') === 2);
 no_tiene('con vias sin banda ninguna', $h, 'oc-via--ninguna');
 
 // ── Ficha: datos, no fuga, pie ────────────────────────────────────────────────────────────────────
@@ -349,7 +352,7 @@ p('avanzados abierto', opg_oc_html_avanzados_open(array_merge(opg_oc_neutros(), 
 p('avanzados q no abre', opg_oc_html_avanzados_open(array_merge(opg_oc_neutros(), array('q' => 'x', 'categoria' => 'Armas'))), '');
 
 // Chips de origen
-$rec_o = array('todos' => 100, 'unica' => 10, 'material' => 0, 'negro' => 5, 'recompensa' => 2, 'sin' => 83);
+$rec_o = array('todos' => 100, 'unica' => 10, 'material' => 0, 'recompensa' => 2, 'sin' => 83);
 $f = array_merge(opg_oc_neutros(), array('categoria' => 'Armas', 'pagina' => 4, 'origen' => 'unica'));
 $h = opg_oc_html_chips_origen($rec_o, $f);
 tiene('chips nav', $h, '<nav class="ho-chips" aria-label="Filtrar por origen">');
