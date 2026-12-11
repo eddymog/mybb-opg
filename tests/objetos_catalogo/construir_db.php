@@ -2,14 +2,14 @@
 /**
  * Pruebas con MySQL de pruebas de la página del catálogo de objetos (#57): opg_oc_construir con la base real y la
  * plantilla evaluada como MyBB. Cuenta las consultas por visita (como máximo 5), comprueba la búsqueda con caracteres
- * hostiles, la no fuga con datos reales y mide el peso del HTML de una página de 48 objetos con unas 1.200 filas.
+ * hostiles, la no fuga con datos reales y mide el peso del HTML de la página con todos los objetos (unas 1.200 filas, #64).
  *
- * Usa el MySQL 5.7 desechable (ver tests/aventuras/bootstrap_db.php) con la base propia opg_co_57; mismas tablas que
+ * Usa el MySQL 5.7 desechable (ver tests/aventuras/bootstrap_db.php) con la base propia opg_co_64; mismas tablas que
  * consulta_db.php.
  *
  *   php tests/objetos_catalogo/construir_db.php
  */
-putenv('OPG_TEST_AV_DB=opg_co_57');
+putenv('OPG_TEST_AV_DB=opg_co_64');
 require __DIR__ . '/../aventuras/bootstrap_db.php';
 require MYBB_ROOT . 'inc/plugins/lib/objetos_catalogo_vista.php';
 require __DIR__ . '/harness_db_falso.php';
@@ -155,10 +155,10 @@ sql("INSERT INTO `mybb_op_inventario` (`objeto_id`, `uid`, `cantidad`) VALUES ('
 // ── Consultas por visita (máximo 5) y plantilla sin interpretar ─────────────────────────────────
 $v = visita(array());
 prueba('anónimo: sin error', $v['error'], false);
-prueba('anónimo: consultas (catálogo, detalle y nombres de recetas exclusivas)', $v['n'], 3);
+prueba('anónimo: consultas (solo el catálogo: sin detalle ni nombres)', $v['n'], 1);
 prueba('anónimo: la página evaluada es la esperada', $v['html'] === $v['esperada'], true);
 $v = visita(array('q' => $hostil), 77);
-prueba('jugador con búsqueda: consultas (inventario, catálogo, renombres, detalle y nombres)', $v['n'], 5);
+prueba('jugador con búsqueda: consultas (inventario, catálogo y renombres)', $v['n'], 3);
 prueba('búsqueda hostil: sin error ni interpretación', array($v['error'], $v['html'] === $v['esperada']), array(false, true));
 prueba('búsqueda hostil encuentra el objeto', strpos($v['vars']['oc_listado'], 'HOS001') !== false, true);
 $v = visita(array('q' => '%'));
@@ -168,8 +168,11 @@ prueba('búsqueda con inyección: sin error y sin resultados', array($v['error']
 $v = visita(array('objeto' => 'ESP001', 'q' => 'zzz'), 0);
 prueba('objeto oculto por la búsqueda: aviso', strpos($v['vars']['oc_nota'], 'oculto por los filtros') !== false, true);
 $v = visita(array('objeto' => 'HOS001'));
-prueba('objeto= abre y destaca la tarjeta', strpos($v['vars']['oc_listado'], 'oc-objeto--destacado" id="HOS001" open>') !== false, true);
-prueba('objeto=: consultas (Q2 de renombres incluida)', $v['n'], 4);
+prueba('objeto= destaca el icono y lo marca como expandido', strpos($v['vars']['oc_listado'], 'oc-icono--destacado" id="HOS001"') !== false
+    && strpos($v['vars']['oc_listado'], 'aria-expanded="true"') !== false, true);
+prueba('objeto= abre una sola ficha', substr_count($v['vars']['oc_listado'], '<li class="oc-ficha-fila">'), 1);
+prueba('objeto=: consultas (catálogo, renombres, detalle y nombres de recetas)', $v['n'], 4);
+prueba('objeto=: la página evaluada es la esperada', $v['html'] === $v['esperada'], true);
 
 // ── No fuga con datos reales ─────────────────────────────────────────────────────────────────────
 foreach (array(array(0, false), array(77, false)) as $s) {
@@ -184,9 +187,12 @@ foreach (array(array(0, false), array(77, false)) as $s) {
     prueba("no fuga uid {$s[0]}: ninguna consulta pide fusion_tipo, engastes ni la razón", $pidio, false);
 }
 $v = visita(array(), 5, true);
-prueba('staff ve fusion_tipo', strpos($v['html'], 'FUSIONCENTINELA') !== false, true);
+prueba('staff: el listado ligero no lleva fusion_tipo', strpos($v['html'], 'FUSIONCENTINELA') === false, true);
+$v = visita(array('objeto' => 'HOS001'), 5, true);
+prueba('staff ve fusion_tipo en el panel abierto', strpos($v['html'], 'FUSIONCENTINELA') !== false, true);
 prueba('staff no ve el UID de la receta', strpos($v['html'], '9990777') === false, true);
-$v = visita(array());
+$v = visita(array('objeto' => 'HOS001'));
+prueba('visitante: el panel abierto no lleva fusion_tipo', strpos($v['html'], 'FUSIONCENTINELA') === false, true);
 prueba('nombre de personaje en la receta exclusiva', strpos($v['html'], 'Zoro {$mybb} ${y}') !== false, true);
 prueba('tiempo no fijado sin repetir la etiqueta', array(strpos($v['html'], 'Tiempo</span> No fijado</li>') !== false, strpos($v['html'], 'Tiempo de fabricación no fijado') === false), array(true, true));
 
@@ -216,15 +222,21 @@ $t0 = microtime(true);
 $v = visita(array(), 77);
 $ms = (microtime(true) - $t0) * 1000;
 $bytes = strlen($v['html']);
-$sin_estilos = strlen(preg_replace('#<style>.*?</style>|<script>.*?</script>#s', '', $v['html']));
-echo sprintf("INFO página de 48 de %d objetos, con sesión: HTML %.1f KB (%.1f KB sin la hoja de estilos y el script; %.1f KB con gzip); %d consultas; %.0f ms\n",
-    $v['total'], $bytes / 1024, $sin_estilos / 1024, strlen(gzencode($v['html'])) / 1024, $v['n'], $ms);
-// El objetivo de 150 KB se mide en el QA con datos de producción; aquí solo se vigila que no se dispare.
-prueba('peso del HTML de 48 objetos: menos de 250 KB (objetivo 150 KB, ver INFO)', $bytes < 250 * 1024, true);
-prueba('consultas con 1.200 objetos: máximo 5', $v['n'] <= 5, true);
-prueba('1.200 objetos: 48 tarjetas', substr_count($v['html'], '<details class="oc-objeto'), 48);
+$listado = strlen($v['vars']['oc_listado']);
+echo sprintf("INFO página con todos los objetos (%d), con sesión: HTML %.1f KB (listado %.1f KB; %.1f KB con gzip); %d consultas; %.0f ms\n",
+    $v['total'], $bytes / 1024, $listado / 1024, strlen(gzencode($v['html'])) / 1024, $v['n'], $ms);
+// Con el catálogo real el peso se mide con peso_real.php en el QA; aquí solo se vigila que no se dispare.
+// El HTML total incluye la hoja de estilos y el script de la plantilla vigente (la #65 los saca a archivos): se vigila el listado.
+prueba('peso del listado con 1.200 objetos: menos de 500 KB (objetivo de la #64; el dato real se mide con peso_real.php)', $listado < 500 * 1024, true);
+prueba('consultas con 1.200 objetos: máximo 3', $v['n'] <= 3, true);
+prueba('1.200 objetos: un icono por objeto en una sola página', substr_count($v['html'], '<li class="oc-item">') >= 1200, true);
+prueba('1.200 objetos: sin fichas en línea', substr_count($v['html'], '<li class="oc-ficha-fila">'), 0);
 $v = visita(array('objeto' => 'MAS0600'));
-prueba('objeto lejano: una sola ficha abierta', substr_count($v['html'], ' open>'), 1);
+prueba('objeto lejano: una sola ficha abierta, con el icono expandido', array(substr_count($v['html'], '<li class="oc-ficha-fila">'),
+    substr_count($v['html'], 'aria-expanded="true"')), array(1, 1));
+prueba('objeto lejano: consultas (catálogo, renombres, detalle y nombres)', $v['n'] <= 4, true);
+$v = visita(array('pagina' => '5'));
+prueba('pagina se ignora', array($v['error'], substr_count($v['html'], '<li class="oc-item">') >= 1200, $v['vars']['oc_nota']), array(false, true, ''));
 
 foreach (array('mybb_op_objetos', 'mybb_op_audit_consola_mod', 'mybb_op_inventario', 'mybb_op_fichas') as $t) {
     $db->query("DROP TABLE IF EXISTS `$t`", 1);

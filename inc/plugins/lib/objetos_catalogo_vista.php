@@ -344,8 +344,90 @@ function opg_oc_html_ficha($item, $ctx = array())
 }
 
 /**
- * Tarjeta del listado (215 sección 9.2): `li.oc-item > details.oc-objeto#ID` con el `summary` (miniatura, nombre,
- * subcategoría, "Tier N", rareza, precio si se vende, origen, marcas y chevron) y la ficha.
+ * Insignia de 16 px (`i.oc-marca`) con icono, `title` y `aria-label` (la información nunca va solo en el color). Es un
+ * `<i role="img">` directo (sin envoltorio) para que las 1.191 tarjetas pesen lo menos posible.
+ */
+function opg_oc_html_marca_icono($clase, $icono, $texto)
+{
+    $t = opg_objetos_vh_h($texto);
+    return '<i class="oc-marca ' . $clase . ' fa-solid ' . $icono . '" role="img" title="' . $t . '" aria-label="' . $t . '"></i>';
+}
+
+/**
+ * Insignias de la tarjeta ligera: el origen va como hijo directo del enlace (arriba a la derecha) y, dentro de
+ * `span.oc-marcas` (arriba a la izquierda), las marcas personales ("Lo tienes", "Tienes una copia", solo con sesión) y el
+ * ojo tachado de un objeto invisible (solo staff).
+ */
+function opg_oc_html_insignias($item, $ctx)
+{
+    $html = '';
+    $def = opg_oc_html_origenes_def();
+    $origen = isset($item['origen']) ? (string) $item['origen'] : '';
+    if (isset($def[$origen])) {
+        $html .= opg_oc_html_marca_icono('oc-marca--' . $origen, $def[$origen][1], $def[$origen][2]);
+    }
+    $izq = '';
+    if (!empty($ctx['con_sesion'])) {
+        if (!empty($item['tuyo'])) {
+            $izq .= opg_oc_html_marca_icono('oc-marca--tuyo', 'fa-check', 'Lo tienes');
+        }
+        if (!empty($item['copias'])) {
+            $izq .= opg_oc_html_marca_icono('oc-marca--copia', 'fa-clone', 'Tienes una copia');
+        }
+    }
+    if (!empty($ctx['es_staff']) && !empty($item['invisible'])) {
+        $izq .= opg_oc_html_marca_icono('oc-marca--invisible', 'fa-eye-slash', 'Objeto invisible (solo staff)');
+    }
+    return $html . ($izq !== '' ? '<span class="oc-marcas">' . $izq . '</span>' : '');
+}
+
+/**
+ * Miniatura de la tarjeta ligera: `img` de 56 px directa (sin envoltorio ni clase) o, sin imagen segura, el icono de la
+ * categoría (`i.oc-miniatura`). Una imagen del propio sitio ($ctx['sitio'], por defecto OPG_OC_SITIO) va como ruta
+ * relativa para ahorrar unos 26 bytes por objeto.
+ */
+function opg_oc_html_miniatura_ligera($url, $categoria, $ctx = array())
+{
+    $src = opg_objetos_vh_imagen_segura($url);
+    if ($src === '') {
+        return '<i class="oc-miniatura fa-solid ' . opg_objetos_vh_icono_categoria($categoria) . '" aria-hidden="true"></i>';
+    }
+    $sitio = isset($ctx['sitio']) ? (string) $ctx['sitio'] : OPG_OC_SITIO;
+    if ($sitio !== '' && strncasecmp($src, $sitio . '/', strlen($sitio) + 1) === 0) {
+        $src = substr($src, strlen($sitio));
+    }
+    return '<img src="' . opg_objetos_vh_h($src) . '" alt="" width="56" height="56" loading="lazy" decoding="async">';
+}
+
+/** Sitio para acortar imágenes: `$bburl` sin barra final si es una URL http o https válida; si no, OPG_OC_SITIO. */
+function opg_oc_sitio($bburl)
+{
+    $u = rtrim(trim((string) $bburl), '/');
+    if ($u !== '' && preg_match('#^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$#', $u)) {
+        return $u;
+    }
+    return OPG_OC_SITIO;
+}
+
+/** Enlace de un objeto: conserva los filtros y apunta a `?objeto=ID#ID`. $ctx['url_base'] (opcional) es opg_oc_url($f). */
+function opg_oc_html_url_objeto($id, $ctx = array())
+{
+    $base = isset($ctx['url_base']) ? (string) $ctx['url_base'] : OPG_OC_URL;
+    $id = trim((string) $id);
+    if ($id === '') {
+        return $base; // sin id válido: la misma lista, sin `objeto` ni fragmento
+    }
+    return $base . (strpos($base, '?') === false ? '?' : '&amp;') . 'objeto=' . opg_objetos_vh_h(rawurlencode((string) $id))
+        . '#' . opg_objetos_vh_h(rawurlencode((string) $id));
+}
+
+/**
+ * Tarjeta ligera del listado (215 sección 12.2): `li.oc-item > a.oc-icono.oc-icono--RAREZA#ID[data-id]` con la
+ * miniatura de 56 px, `span.oc-nombre`, `span.oc-sr` ("Rareza X, Tier N") y las insignias. La franja de rareza la pinta
+ * el CSS (`a.oc-icono::after` con el color de `oc-icono--RAREZA`), sin elemento propio. Nunca usa
+ * `.item-outer`, `.tooltip` ni `.tooltiptext` (las captura el manejador global de headerinclude). Si es el objeto de
+ * `$ctx['objeto_abierto']` (el elemento con su `detalle`), el icono sale destacado y con `aria-expanded="true"`, y
+ * justo después va `li.oc-ficha-fila` con el panel completo.
  */
 function opg_oc_html_objeto($item, $ctx = array())
 {
@@ -353,23 +435,26 @@ function opg_oc_html_objeto($item, $ctx = array())
     if (!is_array($item)) {
         return '';
     }
-    $id = isset($item['objeto_id']) ? (string) $item['objeto_id'] : '';
+    $id = isset($item['objeto_id']) ? trim((string) $item['objeto_id']) : '';
     $rareza = opg_oc_html_clave_rareza(isset($item['rareza']) ? $item['rareza'] : '');
+    $rar = opg_oc_rarezas();
     $cat = isset($item['categoria']) ? (string) $item['categoria'] : '';
-    $sub = isset($item['subcategoria']) ? (string) $item['subcategoria'] : '';
-    $clases = 'oc-objeto oc-objeto--' . $rareza . (!empty($ctx['destacado']) ? ' oc-objeto--destacado' : '');
-    $resumen = '<summary class="oc-resumen">'
-        . opg_objetos_vh_miniatura(isset($item['imagen']) ? $item['imagen'] : '', $cat, 64, 'oc-miniatura')
-        . '<span class="oc-datos-tarjeta"><strong class="oc-nombre">' . opg_objetos_vh_h(isset($item['nombre']) ? $item['nombre'] : '') . '</strong>'
-        . ($sub !== '' ? '<span class="oc-subcategoria">' . opg_objetos_vh_h($sub) . '</span>' : '')
-        . '<span class="oc-chips"><span class="ct-chip oc-tier">Tier ' . opg_objetos_vh_h((int) (isset($item['tier']) ? $item['tier'] : 0)) . '</span>'
-        . opg_oc_html_rareza($rareza)
-        . opg_oc_html_precio($item)
-        . opg_oc_html_origen(isset($item['origen']) ? $item['origen'] : '')
-        . opg_oc_html_marcas($item, $ctx)
-        . '</span></span><i class="fa-solid fa-chevron-down oc-chevron" aria-hidden="true"></i></summary>';
-    return '<li class="oc-item"><details class="' . $clases . '"' . ($id !== '' ? ' id="' . opg_objetos_vh_h($id) . '"' : '')
-        . (!empty($ctx['abierto']) ? ' open' : '') . '>' . $resumen . opg_oc_html_ficha($item, $ctx) . '</details></li>';
+    $nombre = isset($item['nombre']) ? (string) $item['nombre'] : '';
+    $abierto = isset($ctx['objeto_abierto']) && is_array($ctx['objeto_abierto']) && isset($ctx['objeto_abierto']['id'])
+        && isset($item['id']) && (int) $ctx['objeto_abierto']['id'] === (int) $item['id'];
+    $tier = (int) (isset($item['tier']) ? $item['tier'] : 0);
+    $enlace = '<a class="oc-icono oc-icono--' . $rareza . ($abierto ? ' oc-icono--destacado' : '') . '"'
+        . ($id !== '' ? ' id="' . opg_objetos_vh_h($id) . '"' : '') . ' data-id="' . (int) (isset($item['id']) ? $item['id'] : 0) . '"'
+        . ' href="' . opg_oc_html_url_objeto($id, $ctx) . '"' . ($abierto ? ' aria-expanded="true"' : '') . '>'
+        . opg_oc_html_miniatura_ligera(isset($item['imagen']) ? $item['imagen'] : '', $cat, $ctx)
+        . '<span class="oc-nombre">' . opg_objetos_vh_h($nombre) . '</span>'
+        . '<span class="oc-sr">' . opg_objetos_vh_h('Rareza ' . $rar[$rareza] . ', Tier ' . $tier) . '</span>'
+        . opg_oc_html_insignias($item, $ctx) . '</a>';
+    $html = '<li class="oc-item">' . $enlace . '</li>';
+    if ($abierto) {
+        $html .= '<li class="oc-ficha-fila">' . opg_oc_html_panel($ctx['objeto_abierto'], $ctx) . '</li>';
+    }
+    return $html;
 }
 
 /** Cuadrícula `ul.oc-grid` de tarjetas. Sin elementos, ''. */
@@ -389,8 +474,8 @@ function opg_oc_html_listado_plano($items, $ctx = array())
 }
 
 /**
- * Listado agrupado por categoría y subcategoría: `h2.oc-categoria` ("Armas · 126"), `h3.oc-subcategoria` y una
- * cuadrícula por grupo, con "(continuación)" y "Esta subcategoría continúa en la página siguiente.".
+ * Listado agrupado por categoría y subcategoría: `h2.oc-categoria` ("Armas · 126"), `h3.oc-subcategoria`
+ * ("Espadas · 40") y una cuadrícula por grupo. Sin paginación no hay continuaciones.
  */
 function opg_oc_html_listado_grupos($grupos, $ctx = array())
 {
@@ -402,25 +487,22 @@ function opg_oc_html_listado_grupos($grupos, $ctx = array())
         }
         $cat = isset($g['categoria']) ? (string) $g['categoria'] : '';
         $sub = isset($g['subcategoria']) ? trim((string) $g['subcategoria']) : '';
-        $cont = !empty($g['continuacion']);
-        $sigue = !empty($g['continua']);
-        $con_h3 = $sub !== '';
-        $marca = $cont ? ' (continuación)' : '';
         if ($cat !== $ultima) {
             $texto = $cat;
             if (isset($g['categoria_total']) && $g['categoria_total'] !== null) {
                 $texto .= ' · ' . opg_objetos_vh_miles($g['categoria_total']);
             }
-            $html .= '<h2 class="oc-categoria">' . opg_objetos_vh_h($texto . ($con_h3 ? '' : $marca)) . '</h2>';
+            $html .= '<h2 class="oc-categoria">' . opg_objetos_vh_h($texto) . '</h2>';
             $ultima = $cat;
         }
-        if ($con_h3) {
-            $html .= '<h3 class="oc-subcategoria">' . opg_objetos_vh_h($sub . $marca) . '</h3>';
+        if ($sub !== '') {
+            $texto = $sub;
+            if (isset($g['subcategoria_total']) && $g['subcategoria_total'] !== null) {
+                $texto .= ' · ' . opg_objetos_vh_miles($g['subcategoria_total']);
+            }
+            $html .= '<h3 class="oc-subcategoria">' . opg_objetos_vh_h($texto) . '</h3>';
         }
         $html .= opg_oc_html_grid(isset($g['items']) ? $g['items'] : array(), $ctx);
-        if ($sigue) {
-            $html .= '<p class="oc-continua">' . ($con_h3 ? 'Esta subcategoría continúa en la página siguiente.' : 'Esta categoría continúa en la página siguiente.') . '</p>';
-        }
     }
     return '<section class="oc-listado" aria-label="Objetos del catálogo">' . $html . '</section>';
 }
@@ -526,6 +608,15 @@ function opg_oc_html_opciones_rareza($recuentos, $elegido)
 function opg_oc_html_opciones_via($recuentos, $elegido)
 {
     return opg_oc_html_select_opciones(opg_oc_html_lista_fija(opg_oc_vias_filtro(), $recuentos), $elegido, 'Cualquier vía');
+}
+
+/**
+ * Opciones del `select` de origen (#64): Todos y las cuatro de opg_oc_origenes, con recuento (las vacías `disabled`).
+ * $recuentos: clave (unica, material, recompensa, sin) => n, o null (sin cifras, como antes de las consultas).
+ */
+function opg_oc_html_opciones_origen($recuentos, $elegido)
+{
+    return opg_oc_html_select_opciones(opg_oc_html_lista_fija(opg_oc_origenes(), $recuentos), $elegido, 'Todos');
 }
 
 /** Opciones de oficio. $oficios: nombre => n|null. */
@@ -665,8 +756,8 @@ function opg_oc_html_filtros_activos($f)
 }
 
 /**
- * Texto del resumen: "Mostrando 1 a 48 de 1.198 objetos" (con filtros, "· 1.198 en el catálogo"). $pag: resultado de
- * opg_objetos_vh_paginar (total, desde, hasta, paginas); $total_catalogo: objetos del catálogo sin filtros.
+ * Texto del resumen: "1.191 objetos" (con filtros, "312 de 1.191 objetos"). $pag: array con `total` (objetos del
+ * resultado); $total_catalogo: objetos del catálogo sin filtros.
  */
 function opg_oc_texto_resumen($f, $pag, $total_catalogo)
 {
@@ -674,15 +765,10 @@ function opg_oc_texto_resumen($f, $pag, $total_catalogo)
     $palabra = function ($n) {
         return opg_objetos_vh_miles($n) . ($n === 1 ? ' objeto' : ' objetos');
     };
-    $hay = opg_oc_hay_filtros($f);
-    $extra = $hay ? ' · ' . opg_objetos_vh_miles($total_catalogo) . ' en el catálogo' : '';
-    if ($total === 0) {
-        return '0 objetos' . $extra;
-    }
-    if (!$hay && (int) $pag['paginas'] <= 1) {
+    if (!opg_oc_hay_filtros($f)) {
         return $palabra($total);
     }
-    return 'Mostrando ' . opg_objetos_vh_miles($pag['desde']) . ' a ' . opg_objetos_vh_miles($pag['hasta']) . ' de ' . $palabra($total) . $extra;
+    return opg_objetos_vh_miles($total) . ' de ' . $palabra((int) $total_catalogo);
 }
 
 /** Barra del resumen (`div.ct-resultados-barra > p.ct-total`). */
@@ -783,6 +869,9 @@ function opg_oc_vars_base($f, $par, $con_sesion)
         'oc_q' => opg_objetos_vh_h($f['q']),
         'oc_orden_opciones' => opg_oc_html_opciones_orden($f['orden']),
         'oc_opciones_categoria' => opg_oc_html_opciones_categoria(null, $f['categoria']),
+        'oc_opciones_origen' => opg_oc_html_opciones_origen(null, $f['origen']),
+        // Compatibilidad con la plantilla vigente (hasta la #65/#66): el campo oculto conserva el origen elegido al
+        // enviar el formulario antiguo; los chips y la paginación ya no existen.
         'oc_origen_oculto' => $f['origen'] !== '' ? '<input type="hidden" name="origen" value="' . opg_objetos_vh_h($f['origen']) . '">' : '',
         'oc_chips_origen' => '',
         'oc_avanzados_open' => opg_oc_html_avanzados_open($f),
@@ -823,12 +912,15 @@ function opg_oc_marcar_objeto($html, $item)
 }
 
 /**
- * Hace todo lo que hace la página salvo leer la petición y pintar la plantilla (215-DP 3 y 4): valida, consulta,
- * filtra, cuenta, ordena, localiza `objeto=`, pagina y devuelve las variables `oc_*` ya escapadas.
+ * Hace todo lo que hace la página salvo leer la petición y pintar la plantilla (215-DP 3 y 4, 12.2): valida, consulta,
+ * filtra, cuenta, ordena, localiza `objeto=` y devuelve las variables `oc_*` ya escapadas. Todos los objetos del
+ * resultado van en una sola página (`pagina` se acepta y se ignora). Solo el objeto abierto con `objeto=ID` necesita el
+ * detalle (Q4) y los nombres de sus recetas (Q5).
  *
  * $entrada: parámetros crudos (por ejemplo $_GET). $sesion: array(uid, es_staff). Devuelve
- * array(vars, error, consultas, pagina, paginas, total). Con un error de lectura el listado es solo el aviso y no queda
- * ningún dato del catálogo en el HTML (ni resumen, ni chips, ni opciones con recuentos).
+ * array(vars, error, consultas, pagina (siempre 1), paginas (siempre 1), total). Con un error de lectura el listado es
+ * solo el aviso y no queda ningún dato del catálogo en el HTML (ni resumen, ni opciones con recuentos).
+ * Las variables `oc_chips_origen` y `oc_paginacion` se definen vacías solo por compatibilidad con la plantilla vigente.
  */
 function opg_oc_construir($db, $entrada, $sesion)
 {
@@ -837,9 +929,8 @@ function opg_oc_construir($db, $entrada, $sesion)
     $par = opg_oc_leer_parametros($entrada, $uid > 0);
     $f = $par['filtros'];
     $vars = opg_oc_vars_base($f, $par, $uid > 0);
-    $salida = function ($error, $consultas, $pag = null) use (&$vars) {
-        return array('vars' => $vars, 'error' => $error, 'consultas' => $consultas, 'pagina' => $pag ? $pag['pagina'] : 1,
-            'paginas' => $pag ? $pag['paginas'] : 1, 'total' => $pag ? $pag['total'] : 0);
+    $salida = function ($error, $consultas, $total = 0) use (&$vars) {
+        return array('vars' => $vars, 'error' => $error, 'consultas' => $consultas, 'pagina' => 1, 'paginas' => 1, 'total' => $total);
     };
     $fallo = function ($consultas) use (&$vars, $salida) {
         $vars['oc_nota'] = '';
@@ -856,35 +947,38 @@ function opg_oc_construir($db, $entrada, $sesion)
     $resultado = opg_oc_ordenar(opg_oc_filtrar($todos, $f), $f['orden']);
     $rec = opg_oc_recuentos($todos, $f);
     $loc = opg_oc_localizar($resultado, $todos, $f['objeto'], $c['mapa']);
-    $pedida = $loc['estado'] === 'en_pagina' ? (int) $loc['pagina'] : (int) $f['pagina'];
-    $gp = opg_oc_grupos_pagina($resultado, $pedida, $f['orden']);
-    $pag = $gp['pag'];
-    $f['pagina'] = $pag['pagina'];
+    $gt = opg_oc_grupos_todos($resultado, $f['orden']);
+    $total = $gt['total'];
+    $consultas = $c['consultas'];
 
-    $d = opg_oc_consultar_pagina($db, $pag['items'], $staff);
-    $consultas = $c['consultas'] + $d['consultas'];
-    if ($d['error']) {
-        return $fallo($consultas);
+    // Q4 y Q5 solo para el objeto abierto.
+    $ctx = array('es_staff' => $staff, 'con_sesion' => $uid > 0, 'nombres' => array(), 'kits' => array(), 'url_base' => opg_oc_url($f),
+        'sitio' => opg_oc_sitio(isset($sesion['sitio']) ? $sesion['sitio'] : ''));
+    if ($loc['estado'] === 'en_pagina') {
+        $encontrado = null;
+        foreach ($resultado as $it) {
+            if ((int) $it['id'] === (int) $loc['id']) {
+                $encontrado = $it;
+                break;
+            }
+        }
+        if ($encontrado !== null) {
+            $d = opg_oc_consultar_pagina($db, array($encontrado), $staff);
+            $consultas += $d['consultas'];
+            if ($d['error']) {
+                return $fallo($consultas);
+            }
+            $encontrado['detalle'] = isset($d['detalle'][$encontrado['id']]) ? $d['detalle'][$encontrado['id']] : array();
+            $ctx['nombres'] = $d['nombres'];
+            $ctx['kits'] = opg_oc_kits_existentes($todos);
+            $ctx['objeto_abierto'] = $encontrado;
+        }
     }
 
-    // Detalle de cada elemento de la página (Q4) y contexto de las tarjetas.
-    $ctx = array('es_staff' => $staff, 'con_sesion' => $uid > 0, 'nombres' => $d['nombres'],
-        'kits' => opg_oc_kits_existentes($todos));
-    $encontrado = null;
     $grupos = array();
-    foreach ($gp['grupos'] as $g) {
-        $items = array();
-        foreach ($g['items'] as $it) {
-            $it['detalle'] = isset($d['detalle'][$it['id']]) ? $d['detalle'][$it['id']] : array();
-            if ($loc['estado'] === 'en_pagina' && (int) $it['id'] === (int) $loc['id']) {
-                $encontrado = $it;
-            }
-            $items[] = $it;
-        }
-        $con_sub = trim((string) $g['subcategoria']) !== '';
+    foreach ($gt['grupos'] as $g) {
         $grupos[] = array('categoria' => $g['categoria'], 'categoria_total' => $g['cat_total'], 'subcategoria' => $g['subcategoria'],
-            'items' => $items, 'continuacion' => $con_sub ? $g['sub_continuacion'] : $g['cat_continuacion'],
-            'continua' => $con_sub ? $g['sub_continua'] : $g['cat_continua']);
+            'subcategoria_total' => $g['sub_total'], 'items' => $g['items']);
     }
 
     // Opciones de los filtros con recuentos (cada dimensión cuenta sin su propio filtro).
@@ -900,11 +994,9 @@ function opg_oc_construir($db, $entrada, $sesion)
     foreach ($rec['oficio'] as $o) {
         $oficios[$o['nombre']] = $o['n'];
     }
-    $rec_origen = $rec['origen'];
-    $rec_origen['todos'] = array_sum($rec['origen']);
 
     $vars['oc_opciones_categoria'] = opg_oc_html_opciones_categoria($rec['categoria'], $f['categoria']);
-    $vars['oc_chips_origen'] = opg_oc_html_chips_origen($rec_origen, $f);
+    $vars['oc_opciones_origen'] = opg_oc_html_opciones_origen($rec['origen'], $f['origen']);
     $vars['oc_opciones_subcategoria'] = opg_oc_html_opciones_subcategoria($subs, $f['subcategoria']);
     $vars['oc_opciones_tier_min'] = opg_oc_html_opciones_tier(array_keys($rec['tier']), $f['tier_min'], 'Cualquiera');
     $vars['oc_opciones_tier_max'] = opg_oc_html_opciones_tier(array_keys($rec['tier']), $f['tier_max'], 'Cualquiera');
@@ -913,32 +1005,25 @@ function opg_oc_construir($db, $entrada, $sesion)
     $vars['oc_opciones_oficio'] = opg_oc_html_opciones_oficio($oficios, $f['oficio']);
     $vars['oc_opciones_comerciable'] = opg_oc_html_opciones_comerciable($rec['comerciable'], $f['comerciable']);
 
-    // Notas: filtros no válidos, "Mis objetos" sin sesión, objeto pedido que no se ve y página fuera de rango.
+    // Notas: filtros no válidos, "Mis objetos" sin sesión y objeto pedido que no se ve.
     $aviso_objeto = null;
     if ($loc['estado'] === 'oculto' || $loc['estado'] === 'no_existe') {
         $aviso_objeto = array('id' => $loc['estado'] === 'oculto' && $loc['objeto_id'] !== '' ? $loc['objeto_id'] : $f['objeto'], 'estado' => $loc['estado']);
     }
     $vars['oc_nota'] = opg_oc_html_nota($par['invalido'], $par['pide_sesion'], $aviso_objeto);
-    if ($loc['estado'] !== 'en_pagina' && (int) $par['filtros']['pagina'] > $pag['paginas']) {
-        $vars['oc_nota'] .= '<p class="ho-nota"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>La página pedida no existe. '
-            . 'Se muestra la última (' . (int) $pag['paginas'] . ').</span></p>';
-    }
     $vars['oc_filtros_activos'] = opg_oc_html_filtros_activos($f);
-    $vars['oc_resumen'] = opg_oc_html_resumen($f, $pag, count($todos));
+    $vars['oc_resumen'] = opg_oc_html_resumen($f, array('total' => $total), count($todos));
 
-    // Listado y paginación.
-    if (!$pag['items']) {
+    if (!$total) {
         $vars['oc_listado'] = '<section class="oc-listado" aria-label="Objetos del catálogo">' . opg_oc_html_estado($f, false) . '</section>';
-        return $salida(false, $consultas, $pag);
+        return $salida(false, $consultas, 0);
     }
-    if (!empty($gp['grupos'][0]['plano'])) {
-        $html = opg_oc_html_listado_plano($grupos[0]['items'], $ctx);
+    if (!empty($gt['grupos'][0]['plano'])) {
+        $vars['oc_listado'] = opg_oc_html_listado_plano($gt['grupos'][0]['items'], $ctx);
     } else {
-        $html = opg_oc_html_listado_grupos($grupos, $ctx);
+        $vars['oc_listado'] = opg_oc_html_listado_grupos($grupos, $ctx);
     }
-    $vars['oc_listado'] = $encontrado !== null ? opg_oc_marcar_objeto($html, $encontrado) : $html;
-    $vars['oc_paginacion'] = opg_oc_html_paginacion($f, $pag['pagina'], $pag['paginas']);
-    return $salida(false, $consultas, $pag);
+    return $salida(false, $consultas, $total);
 }
 
 // ── Ficha bajo demanda (#63, 215 sección 12.3) ────────────────────────────────────────────────────

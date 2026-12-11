@@ -1,7 +1,7 @@
 <?php
 /**
  * Pruebas puras del HTML del catálogo de objetos (#56): tarjeta, ficha, vías, etiquetas de origen, filtros,
- * resumen, paginación y estados, con ejemplos reales de cada vía y cada origen y valores centinela de no fuga.
+ * resumen y estados (listado de iconos de la #64), con ejemplos reales de cada vía y cada origen y valores centinela de no fuga.
  * Sin base de datos.
  */
 define('IN_MYBB', 1);
@@ -68,62 +68,85 @@ tiene('origen recompensa texto', $o, 'Recompensa o evento');
 p('origen vacio', opg_oc_html_origen(''), '');
 p('origen raro', opg_oc_html_origen('<script>'), '');
 
-// ── Tarjeta: ejemplos reales de cada origen ───────────────────────────────────────────────────────
+// ── Tarjeta ligera: ejemplos reales de cada origen (215 12.2) ────────────────────────────────────
 $unica = item(array('id' => '5', 'objeto_id' => '261INV305', 'nombre' => 'Invento de Eddy', 'categoria' => 'Utensilios', 'subcategoria' => 'Inventos',
     'exclusivo' => '0', 'tier' => '2', 'oficio' => 'Inventor', 'negro' => '1', 'comerciable' => '0', 'imagen_id' => '3', 'imagen' => '/images/op/inv.png'));
 $h = opg_oc_html_objeto($unica, array());
-tiene('unica li', $h, '<li class="oc-item"><details class="oc-objeto oc-objeto--azul" id="261INV305">');
-tiene('unica summary', $h, '<summary class="oc-resumen">');
-tiene('unica nombre', $h, '<strong class="oc-nombre">Invento de Eddy</strong>');
-tiene('unica subcat', $h, '<span class="oc-subcategoria">Inventos</span>');
-tiene('unica tier', $h, 'Tier 2');
-tiene('unica rareza punto', $h, 'oc-punto--azul');
-tiene('unica rareza nombre', $h, '</span>Azul</span>');
-tiene('unica origen', $h, 'oc-origen--unica');
-no_tiene('unica sin precio de tienda', $h, 'oc-precio');
+tiene('unica li', $h, '<li class="oc-item"><a class="oc-icono oc-icono--azul" id="261INV305" data-id="5" href="/op/objetos.php?objeto=261INV305#261INV305">');
+t('unica una sola li', substr_count($h, '<li') === 1 && substr($h, -9) === '</a></li>');
+tiene('unica nombre', $h, '<span class="oc-nombre">Invento de Eddy</span>');
+no_tiene('la franja de rareza la pinta el CSS (sin elemento)', $h, 'oc-franja');
+tiene('unica texto para lectores', $h, '<span class="oc-sr">Rareza Azul, Tier 2</span>');
+tiene('unica origen', $h, '<i class="oc-marca oc-marca--unica fa-solid fa-wand-magic-sparkles" role="img" title="Creación única" aria-label="Creación única"></i>');
+no_tiene('sin subcategoría ni chips', $h, 'oc-subcategoria');
+no_tiene('sin precio de tienda', $h, 'oc-precio');
+no_tiene('sin ficha en línea', $h, 'oc-ficha');
+no_tiene('sin details', $h, '<details');
 tiene('unica imagen lazy', $h, 'loading="lazy" decoding="async"');
-tiene('unica imagen tam', $h, 'width="64" height="64" ');
+tiene('unica imagen tam', $h, 'width="56" height="56" ');
+tiene('unica imagen directa en el enlace (sin envoltorio)', $h, '"><img src="/images/op/inv.png" alt="" width="56" height="56" loading="lazy" decoding="async"><span class="oc-nombre">');
 tiene('unica imagen src', $h, 'src="/images/op/inv.png"');
 tiene('unica alt vacio', $h, 'alt=""');
-tiene('unica chevron', $h, 'oc-chevron');
-tiene('unica ficha', $h, '<div class="oc-ficha">');
-t('unica cierra', substr($h, -strlen('</details></li>')) === '</details></li>');
-no_tiene('unica cerrada', $h, ' open>');
+no_tiene('unica cerrada: sin aria-expanded', $h, 'aria-expanded');
+no_tiene('unica sin destacado', $h, 'oc-icono--destacado');
 no_tiene('sin style en linea', $h, 'style=');
+no_tiene('sin marcas personales sin sesión', $h, 'Lo tienes');
 
-$ab = opg_oc_html_objeto($unica, array('abierto' => true, 'destacado' => true));
-tiene('abierto', $ab, ' open>');
-tiene('destacado', $ab, 'oc-objeto--destacado');
+// Objeto abierto: icono destacado y fila de ficha justo después (con el panel completo)
+$ab = opg_oc_html_objeto($unica, array('objeto_abierto' => $unica));
+tiene('abierto: destacado', $ab, 'oc-icono oc-icono--azul oc-icono--destacado"');
+tiene('abierto: aria-expanded', $ab, ' aria-expanded="true">');
+tiene('abierto: fila de ficha', $ab, '</a></li><li class="oc-ficha-fila"><header class="oc-panel__cabecera oc-panel__cabecera--azul">');
+tiene('abierto: ficha completa', $ab, '<div class="oc-ficha">');
+$otro = item(array('id' => '6', 'objeto_id' => 'OTRO1'));
+$ab2 = opg_oc_html_objeto($otro, array('objeto_abierto' => $unica));
+no_tiene('otro objeto: sin destacado', $ab2, 'oc-icono--destacado');
+no_tiene('otro objeto: sin ficha', $ab2, 'oc-ficha-fila');
+
+// Enlace con filtros
+$h = opg_oc_html_objeto($unica, array('url_base' => opg_oc_url(array_merge(opg_oc_neutros(), array('categoria' => 'Armas', 'orden' => 'nombre', 'pagina' => 3)))));
+tiene('enlace conserva filtros, sin pagina', $h, 'href="/op/objetos.php?categoria=Armas&amp;orden=nombre&amp;objeto=261INV305#261INV305"');
 
 $mat = item(array('id' => '9', 'objeto_id' => 'PLC001', 'nombre' => 'Parte de Lámina', 'categoria' => 'MATERIALES', 'subcategoria' => 'Partes',
     'tier' => '1', 'exclusivo' => '0', 'berries' => '5000', 'invisible' => '1', 'imagen_id' => '9'));
 $h = opg_oc_html_objeto($mat, array());
-tiene('material origen', $h, 'oc-origen--material');
-tiene('material precio', $h, '<span class="ct-chip oc-precio" title="Precio en la tienda"><i class="fa-solid fa-store" aria-hidden="true"></i> 5.000 B</span>');
-tiene('material rareza arcoiris', $h, 'oc-objeto--arcoiris');
-tiene('material rareza texto', $h, 'Arcoíris');
+tiene('material origen', $h, 'oc-marca--material fa-solid fa-cubes" role="img" title="Material de fabricación" aria-label="Material de fabricación"');
+tiene('material rareza arcoiris', $h, 'oc-icono--arcoiris');
+tiene('material rareza texto', $h, 'Rareza Arcoíris, Tier 1');
 tiene('material icono categoria', $h, 'fa-cubes');
 no_tiene('material no negro', $h, 'ho-chip--negro');
+no_tiene('invisible sin staff: sin ojo tachado', $h, 'fa-eye-slash');
+$h = opg_oc_html_objeto($mat, array('es_staff' => true));
+tiene('invisible para staff: ojo tachado', $h, 'oc-marca--invisible fa-solid fa-eye-slash" role="img" title="Objeto invisible (solo staff)" aria-label="Objeto invisible (solo staff)"');
+tiene('invisible para staff: icono', $h, 'fa-eye-slash');
+$vis = item(array('id' => '10', 'objeto_id' => 'VIS001', 'invisible' => '0'));
+no_tiene('visible para staff: sin ojo', opg_oc_html_objeto($vis, array('es_staff' => true)), 'fa-eye-slash');
 
 $neg = item(array('id' => '11', 'objeto_id' => 'NEG201', 'nombre' => 'Elixir', 'categoria' => 'Consumibles', 'subcategoria' => 'Pociones', 'tier' => '3',
     'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '750000', 'imagen_id' => '4'));
 $h = opg_oc_html_objeto($neg, array());
-no_tiene('negro solo sin etiqueta de origen', $h, 'oc-origen');
-no_tiene('negro sin precio tienda', $h, 'oc-precio');
-tiene('negro rareza morado', $h, 'oc-punto--morado');
+no_tiene('negro solo sin insignia de origen', $h, 'oc-marca--origen');
+tiene('negro rareza morado', $h, 'oc-icono--morado');
 
 $rec = item(array('id' => '12', 'objeto_id' => 'WAZ501', 'nombre' => 'Wazamono', 'categoria' => 'Especiales', 'subcategoria' => 'Wazamono', 'tier' => '5',
     'exclusivo' => '1', 'invisible' => '1', 'imagen_id' => '0'));
 $h = opg_oc_html_objeto($rec, array());
-tiene('recompensa origen', $h, 'oc-origen--recompensa');
-tiene('recompensa rareza naranja', $h, 'oc-punto--naranja');
+tiene('recompensa origen', $h, 'oc-marca--recompensa fa-solid fa-gift" role="img" title="Recompensa o evento" aria-label="Recompensa o evento"');
+tiene('recompensa rareza naranja', $h, 'oc-icono--naranja');
 
 $sin = item(array('id' => '13', 'objeto_id' => 'ESP101', 'nombre' => 'Espada', 'tier' => '2', 'exclusivo' => '0', 'berries' => '1500', 'oficio' => 'Herrero',
     'nivel' => '1', 'berriesCrafteo' => '200', 'tiempo_creacion' => '2'));
 $h = opg_oc_html_objeto($sin, array());
-no_tiene('sin etiqueta de origen', $h, 'oc-origen');
+no_tiene('sin etiqueta de origen', $h, 'oc-marca');
 no_tiene('sin etiqueta mercado negro', $h, 'ho-chip--negro');
-tiene('tienda precio miles', $h, '1.500 B');
+
+// Imagen del propio sitio: ruta relativa; de otro sitio: URL completa
+$h = opg_oc_html_objeto(item(array('imagen' => 'https://onepiecegaiden.com/images/op/a.png')), array());
+tiene('imagen del sitio: ruta relativa', $h, '<img src="/images/op/a.png"');
+$h = opg_oc_html_objeto(item(array('imagen' => 'https://otro.example/a.png')), array());
+tiene('imagen externa: URL completa', $h, '<img src="https://otro.example/a.png"');
+$h = opg_oc_html_objeto(item(array('imagen' => 'https://onepiecegaiden.com.evil.example/a.png')), array());
+tiene('imagen de un dominio parecido: URL completa', $h, '<img src="https://onepiecegaiden.com.evil.example/a.png"');
 
 // Sin imagen o imagen peligrosa: icono de categoría
 foreach (array('javascript:alert(1)' => 'js', '//evil.example/x.png' => 'doble barra', 'data:text/html,x' => 'data', '' => 'vacia') as $url => $n) {
@@ -133,21 +156,66 @@ foreach (array('javascript:alert(1)' => 'js', '//evil.example/x.png' => 'doble b
     tiene('imagen ' . $n . ' icono', $h, 'fa-khanda');
 }
 
+// objeto_id vacío o con solo espacios: sin id ni fragmento, enlace a la misma lista
+foreach (array('' => 'vacío', '   ' => 'espacios') as $vacio => $nom) {
+    $sinid = item(array('id' => '77', 'objeto_id' => $vacio, 'nombre' => 'Sin id'));
+    $h = opg_oc_html_objeto($sinid, array());
+    no_tiene("id {$nom}: sin atributo id", $h, ' id="');
+    no_tiene("id {$nom}: sin fragmento", $h, '#');
+    no_tiene("id {$nom}: sin objeto=", $h, 'objeto=');
+    tiene("id {$nom}: data-id entero", $h, 'data-id="77"');
+    tiene("id {$nom}: enlace a la misma lista", $h, 'href="/op/objetos.php"');
+    $h = opg_oc_html_objeto($sinid, array('url_base' => '/op/objetos.php?categoria=Armas'));
+    tiene("id {$nom}: la lista conserva los filtros", $h, 'href="/op/objetos.php?categoria=Armas"');
+}
+
+// Sitio para acortar imágenes (O1)
+p('sitio: bburl con barra final', opg_oc_sitio('https://foro.example/'), 'https://foro.example');
+p('sitio: http válido', opg_oc_sitio('http://foro.example'), 'http://foro.example');
+foreach (array('', 'foro.example', 'javascript:alert(1)', 'ftp://x.example', 'https://', 'https://a b.example', '//x.example') as $mal) {
+    p('sitio inválido (' . $mal . '): constante', opg_oc_sitio($mal), OPG_OC_SITIO);
+}
+$h = opg_oc_html_objeto(item(array('imagen' => 'https://foro.example/images/a.png')), array('sitio' => 'https://foro.example'));
+tiene('sitio propio: ruta relativa', $h, '<img src="/images/a.png"');
+$h = opg_oc_html_objeto(item(array('imagen' => 'https://foro.example.evil.test/a.png')), array('sitio' => 'https://foro.example'));
+tiene('sitio parecido: no se acorta', $h, '<img src="https://foro.example.evil.test/a.png"');
+
 // Marcas personales solo con sesión
 $mio = $unica;
 $mio['tuyo'] = true;
 $mio['cantidad'] = 3;
 $mio['copias'] = 1;
 $h = opg_oc_html_objeto($mio, array('con_sesion' => true));
-tiene('marca tuyo', $h, 'Lo tienes</span>');
-tiene('marca copia', $h, 'Tienes una copia</span>');
-tiene('aviso copias', $h, 'Lo tienes en tu inventario (3 copias).');
-tiene('aviso una copia', $h, 'Tienes una copia de este objeto.');
+tiene('marca tuyo', $h, '<i class="oc-marca oc-marca--tuyo fa-solid fa-check" role="img" title="Lo tienes" aria-label="Lo tienes"></i>');
+tiene('marca copia', $h, '<i class="oc-marca oc-marca--copia fa-solid fa-clone" role="img" title="Tienes una copia" aria-label="Tienes una copia"></i>');
+tiene('marcas en su contenedor', $h, '<span class="oc-marcas">');
 $h = opg_oc_html_objeto($mio, array());
 no_tiene('sin sesion sin tuyo', $h, 'Lo tienes');
 no_tiene('sin sesion sin copia', $h, 'Tienes una copia');
+// El aviso de copias vive en el panel
+$h = opg_oc_html_panel($mio, array('con_sesion' => true));
+tiene('aviso copias', $h, 'Lo tienes en tu inventario (3 copias).');
+tiene('aviso una copia', $h, 'Tienes una copia de este objeto.');
 $mio['cantidad'] = 1;
-tiene('aviso una', opg_oc_html_objeto($mio, array('con_sesion' => true)), '(1 copia).');
+tiene('aviso una', opg_oc_html_panel($mio, array('con_sesion' => true)), '(1 copia).');
+
+// Clases que captura el manejador global de headerinclude: nunca en el listado ni en el panel
+$todo = opg_oc_html_objeto($mio, array('con_sesion' => true, 'es_staff' => true, 'objeto_abierto' => $mio))
+    . opg_oc_html_listado_plano(array($unica, $mat, $neg, $rec, $sin), array('es_staff' => true, 'con_sesion' => true));
+foreach (array('item-outer', 'tooltiptext', 'item-tooltip', 'tooltip') as $prohibida) {
+    no_tiene('sin la clase ' . $prohibida . ' (headerinclude)', $todo, $prohibida);
+}
+preg_match_all('/class="([^"]*)"/', $todo, $clases);
+$sueltas = array();
+foreach ($clases[1] as $lista_clases) {
+    foreach (preg_split('/\s+/', $lista_clases) as $c1) {
+        if (in_array($c1, array('item-outer', 'tooltiptext', 'item-tooltip', 'tooltip'), true)) {
+            $sueltas[] = $c1;
+        }
+    }
+}
+p('ninguna clase capturada por headerinclude', $sueltas, array());
+no_tiene('sin mercado negro', strtolower($todo), 'mercado negro');
 
 // ── Ficha: cómo conseguirlo ───────────────────────────────────────────────────────────────────────
 $h = opg_oc_html_vias($unica, array());
@@ -216,7 +284,7 @@ $neg3 = item(array('objeto_id' => 'NEG203', 'tier' => '2', 'exclusivo' => '0', '
 $h = opg_oc_html_vias($neg3, array());
 tiene('negro con tienda: sale la tienda', $h, 'oc-via--tienda');
 no_tiene('negro con tienda sin Sin vía conocida', $h, 'Sin vía conocida');
-foreach (array($h, opg_oc_html_objeto($neg, array()), opg_oc_html_objeto($neg3, array())) as $i => $hh) {
+foreach (array($h, opg_oc_html_objeto($neg, array()), opg_oc_html_objeto($neg3, array()), opg_oc_html_panel($neg, array()), opg_oc_html_panel($neg3, array())) as $i => $hh) {
     foreach ($prohibidos as $x) {
         no_tiene('sin rastro de mercado negro en el html ' . $i, strtolower($hh), $x);
     }
@@ -239,7 +307,7 @@ $det = array('descripcion' => "Línea 1\nLínea <script>alert(1)</script> \"x\""
     'fusion_tipo' => 'SENTINELA_FUSION', 'engastes' => '7777');
 $it = item(array('id' => '20', 'objeto_id' => 'ARM001', 'nombre' => 'Espada <i>', 'tier' => '3', 'exclusivo' => '0', 'berries' => '1200', 'imagen_id' => '2',
     'comerciable' => '0'), $det);
-$h = opg_oc_html_objeto($it, array('es_staff' => false));
+$h = opg_oc_html_panel($it, array('es_staff' => false));
 no_tiene('nofuga fusion_tipo', $h, 'SENTINELA_FUSION');
 no_tiene('nofuga engastes', $h, '7777');
 no_tiene('nofuga etiqueta fusion', $h, 'Tipo de fusión');
@@ -272,7 +340,7 @@ t('orden: descripcion, vias, datos, pie', strpos($h, 'oc-descripcion') < strpos(
     && strpos($h, 'class="oc-datos-seccion"') < strpos($h, 'oc-ficha__pie'));
 
 // Staff
-$h = opg_oc_html_objeto($it, array('es_staff' => true));
+$h = opg_oc_html_panel($it, array('es_staff' => true));
 tiene('staff fusion', $h, 'SENTINELA_FUSION');
 tiene('staff engastes', $h, '7777');
 tiene('staff etiqueta', $h, '<dt>Tipo de fusión ');
@@ -290,9 +358,11 @@ tiene('con detalle minimo identidad', $h, 'oc-grupo--identidad');
 
 // ID raro: escapado en id, href y consulta
 $raro = item(array('objeto_id' => 'A"B<C&D', 'nombre' => 'Raro'));
-$h = opg_oc_html_objeto($raro, array('es_staff' => true));
-no_tiene('id raro sin comilla cruda', $h, 'id="A"B');
-tiene('id raro attr', $h, 'id="A&quot;B&lt;C&amp;D"');
+$h = opg_oc_html_panel($raro, array('es_staff' => true));
+$hl = opg_oc_html_objeto($raro, array('es_staff' => true));
+no_tiene('id raro sin comilla cruda', $hl, 'id="A"B');
+tiene('id raro attr', $hl, 'id="A&quot;B&lt;C&amp;D"');
+tiene('id raro enlace', $hl, 'objeto=A%22B%3CC%26D#A%22B%3CC%26D"');
 tiene('id raro url', $h, 'q=A%22B%3CC%26D&amp;periodo=todo');
 tiene('id raro editar', $h, 'objeto_id=A%22B%3CC%26D"');
 
@@ -302,27 +372,55 @@ tiene('plano seccion', $plano, '<section class="oc-listado"');
 t('plano una grid', substr_count($plano, '<ul class="oc-grid">') === 1);
 no_tiene('plano sin h2', $plano, '<h2');
 no_tiene('plano sin h3', $plano, '<h3');
-t('plano dos tarjetas', substr_count($plano, '<details') === 2);
+t('plano dos iconos', substr_count($plano, '<li class="oc-item">') === 2);
 
 $grupos = array(
-    array('categoria' => 'Armas', 'categoria_total' => 126, 'subcategoria' => 'Espadas', 'items' => array($it), 'continuacion' => false, 'continua' => false),
-    array('categoria' => 'Armas', 'categoria_total' => 126, 'subcategoria' => 'Lanzas', 'items' => array($sin), 'continuacion' => false, 'continua' => true),
-    array('categoria' => 'Materiales', 'categoria_total' => 263, 'subcategoria' => 'Partes', 'items' => array($mat), 'continuacion' => true, 'continua' => false),
+    array('categoria' => 'Armas', 'categoria_total' => 126, 'subcategoria' => 'Espadas', 'subcategoria_total' => 40, 'items' => array($it)),
+    array('categoria' => 'Armas', 'categoria_total' => 126, 'subcategoria' => 'Lanzas', 'subcategoria_total' => 1, 'items' => array($sin)),
+    array('categoria' => 'Materiales', 'categoria_total' => 263, 'subcategoria' => 'Partes', 'subcategoria_total' => 12, 'items' => array($mat)),
 );
 $h = opg_oc_html_listado_grupos($grupos, array());
 t('un h2 por categoria', substr_count($h, '<h2 class="oc-categoria">') === 2);
 tiene('h2 Armas', $h, '<h2 class="oc-categoria">Armas · 126</h2>');
 tiene('h2 Materiales', $h, '<h2 class="oc-categoria">Materiales · 263</h2>');
 t('un h3 por grupo', substr_count($h, '<h3 class="oc-subcategoria">') === 3);
-tiene('h3 continuacion', $h, '<h3 class="oc-subcategoria">Partes (continuación)</h3>');
-tiene('h3 normal', $h, '<h3 class="oc-subcategoria">Espadas</h3>');
-tiene('continua', $h, '<p class="oc-continua">Esta subcategoría continúa en la página siguiente.</p>');
-t('continua una vez', substr_count($h, 'oc-continua') === 1);
+tiene('h3 con recuento', $h, '<h3 class="oc-subcategoria">Partes · 12</h3>');
+tiene('h3 normal', $h, '<h3 class="oc-subcategoria">Espadas · 40</h3>');
+no_tiene('sin continuaciones', $h, 'continúa');
+no_tiene('sin continuación', $h, 'continuación');
 t('una grid por grupo', substr_count($h, '<ul class="oc-grid">') === 3);
 t('no h1', strpos($h, '<h1') === false);
 $h = opg_oc_html_listado_grupos(array(array('categoria' => 'Armas<script>', 'subcategoria' => '', 'items' => array())), array());
 tiene('h2 escapado', $h, 'Armas&lt;script&gt;');
 no_tiene('h2 sin h3 sin subcat', $h, '<h3');
+
+// opg_oc_grupos_todos: todo en una página, sin continuaciones
+$lista = array();
+for ($i = 1; $i <= 130; $i++) {
+    $lista[] = item(array('id' => (string) $i, 'objeto_id' => 'G' . $i, 'nombre' => 'G' . $i, 'categoria' => $i <= 100 ? 'Armas' : 'Consumibles',
+        'subcategoria' => $i % 2 ? 'Impares' : 'Pares'));
+}
+$lista = opg_oc_ordenar($lista, 'categoria');
+$gt = opg_oc_grupos_todos($lista, 'categoria');
+p('grupos_todos total', $gt['total'], 130);
+p('grupos_todos: cuatro grupos', count($gt['grupos']), 4);
+$n_items = 0;
+$banderas = array();
+foreach ($gt['grupos'] as $g) {
+    $n_items += count($g['items']);
+    $banderas[] = array($g['cat_continuacion'], $g['cat_continua'], $g['sub_continuacion'], $g['sub_continua']);
+}
+p('grupos_todos: todos los elementos', $n_items, 130);
+p('grupos_todos: banderas siempre false', array_unique(array_map('json_encode', $banderas)), array(json_encode(array(false, false, false, false))));
+$tot = array();
+foreach ($gt['grupos'] as $g) {
+    $tot[$g['categoria'] . '/' . $g['subcategoria']] = array($g['cat_total'], $g['sub_total']);
+}
+p('grupos_todos: totales de categoría y subcategoría', $tot, array('Consumibles/Impares' => array(30, 15), 'Consumibles/Pares' => array(30, 15),
+    'Armas/Impares' => array(100, 50), 'Armas/Pares' => array(100, 50)));
+$gp = opg_oc_grupos_todos($lista, 'nombre');
+p('grupos_todos plano: un grupo con todo', array(count($gp['grupos']), count($gp['grupos'][0]['items']), $gp['grupos'][0]['plano']), array(1, 130, true));
+p('grupos_todos vacío', opg_oc_grupos_todos(array(), 'categoria'), array('total' => 0, 'grupos' => array()));
 
 // ── Controles ─────────────────────────────────────────────────────────────────────────────────────
 $o = opg_oc_html_opciones_categoria(array('Armas' => 126, 'Consumibles' => 0, 'Utensilios' => 5), 'Utensilios');
@@ -351,18 +449,21 @@ p('avanzados cerrado', opg_oc_html_avanzados_open(opg_oc_neutros()), '');
 p('avanzados abierto', opg_oc_html_avanzados_open(array_merge(opg_oc_neutros(), array('rareza' => 'gris'))), ' open');
 p('avanzados q no abre', opg_oc_html_avanzados_open(array_merge(opg_oc_neutros(), array('q' => 'x', 'categoria' => 'Armas'))), '');
 
-// Chips de origen
-$rec_o = array('todos' => 100, 'unica' => 10, 'material' => 0, 'recompensa' => 2, 'sin' => 83);
+// Select de origen (#64)
+$rec_o = array('unica' => 10, 'material' => 0, 'recompensa' => 2, 'sin' => 83);
 $f = array_merge(opg_oc_neutros(), array('categoria' => 'Armas', 'pagina' => 4, 'origen' => 'unica'));
-$h = opg_oc_html_chips_origen($rec_o, $f);
-tiene('chips nav', $h, '<nav class="ho-chips" aria-label="Filtrar por origen">');
-tiene('chips titulo', $h, 'Origen</span>');
-tiene('chip activo', $h, 'ho-chip-accion ho-chip-accion--activa" aria-current="true" href="/op/objetos.php?categoria=Armas&amp;origen=unica"');
-tiene('chip todos quita origen y pagina', $h, 'href="/op/objetos.php?categoria=Armas"');
-tiene('chip vacio sin enlace', $h, '<span class="ho-chip-accion ho-chip-accion--vacia" aria-disabled="true">');
-tiene('chip texto material', $h, 'Material de fabricación');
-tiene('chip recuento', $h, '<span class="ho-chip-accion__n">83</span>');
-tiene('chip sin etiqueta', $h, 'origen=sin');
+$h = opg_oc_html_opciones_origen($rec_o, 'unica');
+tiene('origen todos', $h, '<option value="">Todos</option>');
+tiene('origen elegido', $h, '<option value="unica" selected>Creación única (10)</option>');
+tiene('origen vacio desactivado', $h, '<option value="material" disabled>Material de fabricación (0)</option>');
+tiene('origen recompensa', $h, '<option value="recompensa">Recompensa o evento (2)</option>');
+tiene('origen sin etiqueta', $h, '<option value="sin">Sin etiqueta (83)</option>');
+p('origen: cuatro opciones más Todos', substr_count($h, '<option '), 5);
+no_tiene('origen sin mercado negro', strtolower($h), 'negro');
+$h = opg_oc_html_opciones_origen(array('unica' => 0, 'material' => 0, 'recompensa' => 0, 'sin' => 0), 'unica');
+tiene('origen elegido con 0 no se desactiva', $h, '<option value="unica" selected>Creación única (0)</option>');
+no_tiene('origen sin recuentos: sin cifras', opg_oc_html_opciones_origen(null, ''), '(');
+tiene('origen valor extraño se conserva escapado', opg_oc_html_opciones_origen($rec_o, 'x<y'), '<option value="x&lt;y" selected>x&lt;y</option>');
 
 // Filtros activos
 p('activos vacio', opg_oc_html_filtros_activos(opg_oc_neutros()), '');
@@ -389,29 +490,20 @@ tiene('quitar categoria', $solo, 'href="/op/objetos.php?rareza=gris"');
 tiene('quitar rareza', $solo, 'href="/op/objetos.php?categoria=Armas"');
 
 // Resumen
-$pag = array('total' => 1198, 'desde' => 1, 'hasta' => 48, 'paginas' => 25);
-p('resumen sin filtros', opg_oc_texto_resumen(opg_oc_neutros(), $pag, 1198), 'Mostrando 1 a 48 de 1.198 objetos');
-p('resumen con filtros', opg_oc_texto_resumen(array_merge(opg_oc_neutros(), array('categoria' => 'Armas')), array('total' => 126, 'desde' => 49, 'hasta' => 96, 'paginas' => 3), 1198),
-    'Mostrando 49 a 96 de 126 objetos · 1.198 en el catálogo');
-p('resumen una pagina', opg_oc_texto_resumen(opg_oc_neutros(), array('total' => 30, 'desde' => 1, 'hasta' => 30, 'paginas' => 1), 30), '30 objetos');
-p('resumen uno', opg_oc_texto_resumen(array_merge(opg_oc_neutros(), array('q' => 'a')), array('total' => 1, 'desde' => 1, 'hasta' => 1, 'paginas' => 1), 1198),
-    'Mostrando 1 a 1 de 1 objeto · 1.198 en el catálogo');
-p('resumen cero', opg_oc_texto_resumen(array_merge(opg_oc_neutros(), array('q' => 'zz')), array('total' => 0, 'desde' => 0, 'hasta' => 0, 'paginas' => 1), 1198), '0 objetos · 1.198 en el catálogo');
-tiene('resumen html', opg_oc_html_resumen(opg_oc_neutros(), $pag, 1198), '<p class="ct-total">Mostrando 1 a 48 de 1.198 objetos</p>');
+$pag = array('total' => 1198);
+p('resumen sin filtros', opg_oc_texto_resumen(opg_oc_neutros(), $pag, 1198), '1.198 objetos');
+p('resumen con filtros', opg_oc_texto_resumen(array_merge(opg_oc_neutros(), array('categoria' => 'Armas')), array('total' => 126), 1198), '126 de 1.198 objetos');
+p('resumen sin filtros, pocos', opg_oc_texto_resumen(opg_oc_neutros(), array('total' => 30), 30), '30 objetos');
+p('resumen uno', opg_oc_texto_resumen(array_merge(opg_oc_neutros(), array('q' => 'a')), array('total' => 1), 1198), '1 de 1.198 objetos');
+p('resumen un objeto', opg_oc_texto_resumen(opg_oc_neutros(), array('total' => 1), 1), '1 objeto');
+p('resumen cero', opg_oc_texto_resumen(array_merge(opg_oc_neutros(), array('q' => 'zz')), array('total' => 0), 1198), '0 de 1.198 objetos');
+p('resumen ignora pagina', opg_oc_texto_resumen(array_merge(opg_oc_neutros(), array('pagina' => 5)), $pag, 1198), '1.198 objetos');
+tiene('resumen html', opg_oc_html_resumen(opg_oc_neutros(), $pag, 1198), '<p class="ct-total">1.198 objetos</p>');
 
-// Paginación
-p('paginacion una', opg_oc_html_paginacion(opg_oc_neutros(), 1, 1), '');
+// opg_oc_html_paginacion ya no se usa en la página (la limpieza es la #66), pero sigue existiendo
 $f = array_merge(opg_oc_neutros(), array('q' => 'sable', 'orden' => 'tier'));
-$h = opg_oc_html_paginacion($f, 2, 5);
-tiene('pag prev', $h, 'rel="prev" href="/op/objetos.php?q=sable&amp;orden=tier"');
-tiene('pag next', $h, 'rel="next" href="/op/objetos.php?q=sable&amp;orden=tier&amp;pagina=3"');
-tiene('pag texto', $h, 'Página 2 de 5');
-tiene('pag aria', $h, 'aria-label="Páginas del catálogo"');
-$h = opg_oc_html_paginacion($f, 99, 5);
-tiene('pag recorta', $h, 'Página 5 de 5');
-no_tiene('pag ultima sin siguiente', $h, 'rel="next"');
-$h = opg_oc_html_paginacion($f, 1, 5);
-no_tiene('pag primera sin anterior', $h, 'rel="prev"');
+p('paginacion una', opg_oc_html_paginacion($f, 1, 1), '');
+tiene('paginacion sigue siendo válida', opg_oc_html_paginacion($f, 2, 5), 'Página 2 de 5');
 
 // Notas y estados
 p('nota vacia', opg_oc_html_nota(false, false), '');
@@ -440,7 +532,7 @@ tiene('error alert', $h, 'role="alert"');
 
 // ── Global: sin rayas largas, sin style en línea ──────────────────────────────────────────────────
 $pagina = opg_oc_html_listado_grupos($grupos, array('es_staff' => true, 'con_sesion' => true))
-    . opg_oc_html_chips_origen($rec_o, $f) . opg_oc_html_filtros_activos($f) . opg_oc_html_paginacion($f, 2, 5) . opg_oc_html_estado($f)
+    . opg_oc_html_opciones_origen($rec_o, '') . opg_oc_html_filtros_activos($f) . opg_oc_html_estado($f)
     . opg_oc_html_vias($ddmn, array('352' => 'A', '410' => 'B'));
 no_tiene('global sin raya larga', $pagina, "\u{2014}");
 no_tiene('global sin style', $pagina, ' style=');

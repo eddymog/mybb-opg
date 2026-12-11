@@ -80,6 +80,8 @@ $escenarios = array(
     'jugador' => array(array(), array('uid' => 77)),
     'jugador con Mis objetos' => array(array('alcance' => 'mios'), array('uid' => 77)),
     'staff' => array(array(), array('uid' => 5, 'es_staff' => true)),
+    'staff con objeto' => array(array('objeto' => 'HOS001'), array('uid' => 5, 'es_staff' => true)),
+    'jugador con objeto' => array(array('objeto' => 'HOS001'), array('uid' => 77)),
 );
 $paginas = array();
 foreach ($escenarios as $nombre => $e) {
@@ -94,7 +96,6 @@ foreach ($escenarios as $nombre => $e) {
 // Los datos hostiles llegan escapados y completos: una sola vez, sin interpretarse.
 $p = $paginas['visitante'];
 tiene('nombre hostil escapado', $p, 'Hostil {$mybb-&gt;user[&#039;username&#039;]} ${x} {$db} &quot;comillas&quot;');
-tiene('nombre de personaje hostil escapado', $p, 'Nami {$mybb} ${y}');
 no_tiene('sin etiqueta b crudo', $p, '<b>negrita</b>');
 $p = $paginas['visitante con búsqueda hostil'];
 tiene('búsqueda hostil en el campo', $p, 'value="{$mybb-&gt;user[&#039;username&#039;]} ${x} {$db} &quot;comillas&quot;');
@@ -103,9 +104,9 @@ no_tiene('búsqueda hostil sin comillas sueltas', $p, 'value="{$mybb->user');
 // ── No fuga de datos reservados y de filas excluidas ───────────────────────────────────────────────
 $centinelas = array('FUSIONCENTINELA', '9990777', 'RAZONCENTINELA', 'STAFFCENTINELA', 'EXCLUIDOLLST', 'EXCLUIDONEKA', 'EXCLUIDOCFF',
     'EXCLUIDOTRANSPORTE', 'EXCLUIDACOPIA', 'LLST001', 'CFF010X', 'TRA001');
-foreach (array('visitante', 'visitante con objeto real', 'jugador', 'jugador con Mis objetos', 'staff') as $nombre) {
+foreach (array('visitante', 'visitante con objeto real', 'jugador', 'jugador con objeto', 'jugador con Mis objetos', 'staff', 'staff con objeto') as $nombre) {
     foreach ($centinelas as $c) {
-        if ($nombre === 'staff' && $c === 'FUSIONCENTINELA') {
+        if ($nombre === 'staff con objeto' && $c === 'FUSIONCENTINELA') {
             continue;
         }
         no_tiene($nombre, $paginas[$nombre], $c);
@@ -113,36 +114,60 @@ foreach (array('visitante', 'visitante con objeto real', 'jugador', 'jugador con
 }
 foreach (array('Fusión', 'Engastes', 'Solo staff', 'Editar') as $c) {
     no_tiene('visitante sin ' . $c, $paginas['visitante'], $c);
+    no_tiene('visitante con objeto sin ' . $c, $paginas['visitante con objeto real'], $c);
     no_tiene('jugador sin ' . $c, $paginas['jugador'], $c);
+    no_tiene('jugador con objeto sin ' . $c, $paginas['jugador con objeto'], $c);
 }
-tiene('staff ve fusion_tipo', $paginas['staff'], 'FUSIONCENTINELA');
-tiene('staff ve Editar', $paginas['staff'], 'Editar');
-tiene('staff ve Solo staff', $paginas['staff'], 'Solo staff');
-no_tiene('UID de la receta no se pinta para el staff', $paginas['staff'], '9990777');
-tiene('nombre de la receta exclusiva', $paginas['visitante'], 'Nami {$mybb} ${y}');
+// El listado ligero nunca lleva la ficha: ni siquiera para el staff.
+no_tiene('staff: el listado ligero sin fusion_tipo', $paginas['staff'], 'FUSIONCENTINELA');
+no_tiene('staff: el listado ligero sin Editar', $paginas['staff'], 'Editar');
+tiene('staff ve fusion_tipo en el panel abierto', $paginas['staff con objeto'], 'FUSIONCENTINELA');
+tiene('staff ve Editar en el panel abierto', $paginas['staff con objeto'], 'Editar');
+tiene('staff ve Solo staff en el panel abierto', $paginas['staff con objeto'], 'Solo staff');
+no_tiene('UID de la receta no se pinta para el staff', $paginas['staff con objeto'], '9990777');
+tiene('nombre de la receta exclusiva en el panel abierto', $paginas['visitante con objeto real'], 'Nami {$mybb} ${y}');
+tiene('descripción hostil escapada en el panel abierto', $paginas['visitante con objeto real'], 'Desc {$mybb-&gt;user[&#039;username&#039;]} ${x}');
+t('el panel abierto es uno solo', substr_count($paginas['visitante con objeto real'], 'oc-ficha-fila') === 1);
+t('sin objeto= no hay panel', substr_count($paginas['visitante'], 'oc-ficha-fila') === 0);
 
 // Los invisibles salen con su etiqueta; ningún visitante necesita sesión para ver el catálogo.
 tiene('invisible visible para visitante', $paginas['visitante'], 'Invisible visible');
 no_tiene('sin mercado negro para visitante', strtolower($paginas['visitante']), 'mercado negro');
 no_tiene('sin precio de mercado negro', $paginas['visitante'], '500.000');
 no_tiene('sin fa-mask', $paginas['visitante'], 'fa-mask');
-tiene('creación única para visitante', $paginas['visitante'], 'Creación única');
+tiene('creación única para visitante', $paginas['visitante'], 'title="Creación única"');
 no_tiene('sin marcas personales para visitante', $paginas['visitante'], 'Lo tienes');
 tiene('marca personal para jugador', $paginas['jugador'], 'Lo tienes');
 
 // Estado de error de lectura: ningún dato parcial.
 $db->fallar = '/WHERE `id` IN \(/';
-$v = visita_hostil(array(), array('uid' => 0));
+$v = visita_hostil(array('objeto' => 'HOS001'), array('uid' => 0));
 t('error de Q4: error', $v['r']['error'] === true);
 tiene('error de Q4: aviso', $v['pagina'], 'No se pudo cargar el catálogo');
 no_tiene('error de Q4: sin datos', $v['pagina'], 'Hostil');
-no_tiene('error de Q4: sin tarjetas', $v['pagina'], '<details class="oc-objeto');
+no_tiene('error de Q4: sin iconos', $v['r']['vars']['oc_listado'], 'oc-item');
 no_tiene('error de Q4: sin resumen', $v['pagina'], '<p class="ct-total"');
 $db->fallar = '/FROM `mybb_op_objetos` WHERE `custom`/';
 $v = visita_hostil(array(), array('uid' => 0));
 t('error de Q3: error', $v['r']['error'] === true);
 no_tiene('error de Q3: sin datos', $v['pagina'], 'Hostil');
 $db->fallar = null;
+
+// El manejador global de headerinclude secuestra .item-outer, .tooltiptext y .tooltip: nunca en el HTML del catálogo.
+foreach (array('visitante', 'visitante con objeto real', 'staff con objeto', 'jugador con objeto') as $nombre) {
+    $r1 = opg_oc_construir($db, $escenarios[$nombre][0], $escenarios[$nombre][1]);
+    preg_match_all('/class="([^"]*)"/', $r1['vars']['oc_listado'], $cl);
+    $prohibidas = array();
+    foreach ($cl[1] as $lc) {
+        foreach (preg_split('/\s+/', $lc) as $c1) {
+            if (in_array($c1, array('item-outer', 'tooltiptext', 'item-tooltip', 'tooltip'), true)) {
+                $prohibidas[] = $c1;
+            }
+        }
+    }
+    t($nombre . ': ninguna clase capturada por headerinclude', $prohibidas === array());
+    no_tiene($nombre . ': el listado no menciona mercado negro', strtolower($r1['vars']['oc_listado']), 'mercado negro');
+}
 
 // ── Comprobaciones estáticas de CSS de la plantilla ────────────────────────────────────────────────
 $css = file_get_contents($plantilla);
