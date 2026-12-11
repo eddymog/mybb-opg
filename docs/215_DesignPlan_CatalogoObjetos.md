@@ -136,7 +136,7 @@ ORDER BY `categoria`, `subcategoria`, `tier`, `nombre`, `id`
 - Solo GET y HEAD; no escribe. A SQL solo llegan `q` (con `escape_string_like`), el `uid` de la sesión y `id` enteros; el resto se valida y se compara en PHP.
 - Salida escapada; imágenes por `opg_objetos_vh_imagen_segura`; `fusion_tipo` y `engastes` ni se seleccionan para quien no es staff; `crafteo_usuarios` solo como nombres; sin JSON; "Editar" solo staff.
 - Pruebas de no fuga sobre la salida completa de `opg_oc_construir` con centinelas en los campos reservados, un UID raro en `crafteo_usuarios` y filas excluidas (`LLST001`, `CFF010X`, Transportes, `custom=1`).
-- **La #34** incluye además `op/armas_todas.php` (envía `fusion_tipo` y `engastes`, y copias con `?incluir_custom=1`) y `op/objetos_armas_todas.php` (`SELECT *`: copias, campos reservados y UID de `crafteo_usuarios`), ambos sin sesión y sin enlaces en el código. Se tratan en su propia issue (I-11, decisión D-15). La #34 se cierra con I-5 e I-11 publicadas.
+- **La #34** incluye además `op/armas_todas.php` (envía `fusion_tipo` y `engastes`, y copias con `?incluir_custom=1`) y `op/objetos_armas_todas.php` (`SELECT *`: copias, campos reservados y UID de `crafteo_usuarios`), ambos sin sesión y sin enlaces en el código. Se tratan en su propia issue (I-11, decisión D-15). La #34 se cierra al publicar el catálogo (la parte de `op/objetos.php`).
 
 ## 8. Plantillas, publicación y riesgos
 
@@ -231,11 +231,11 @@ Orden en el `<style>`: marco; copia de `ct-*`/`ho-*` usadas (V-1 B); lo nuevo `o
 
 - **I-7. Coherencia del historial:** "Ver en el catálogo" con `objetos.php?objeto=ID#ID` también para los invisibles, y quitar la nota "ya no está en el catálogo público". Se publica con el catálogo.
 - **I-8. Fallo del historial (ya publicado):** `tiempo_creacion` son horas; el historial lo pinta como segundos (`objetos_historial_vista.php:172-174`, `tests/objetos/vista.php:127`, `docs/112_Reglas_HistorialObjetos.md:227`). Corrección inmediata, independiente del catálogo.
-- **I-11. Resto de la #34:** restringir `op/armas_todas.php` y `op/objetos_armas_todas.php` (D-15).
+- **I-11 (descartada):** restringir `op/armas_todas.php` y `op/objetos_armas_todas.php`. El usuario decidió dejarlos como están (D-15).
 
 ## 11. Decisiones nuevas para el usuario
 
 | ID | Decisión | Opciones | Recomendación |
 |---|---|---|---|
-| D-14 | Mostrar los kits de fabricación en la ficha (sustituye a "Materiales necesarios", que no existe como dato) | A: sí (texto y enlace al filtro). B: no. | **A**, con visto bueno del Game Designer sobre el texto. |
-| D-15 | Qué hacer con `op/armas_todas.php` y `op/objetos_armas_todas.php` (JSON públicos con campos reservados, copias y UID) | A: solo para el staff. B: quitarles los campos reservados, las copias y los UID. C: borrarlos si no se usan. | **B** si algo externo los usa; si no, **A**. |
+| D-14 | Mostrar los kits de fabricación en la ficha (sustituye a "Materiales necesarios", que no existe como dato) | A: sí (texto y enlace al filtro). B: no. | **Decidido: A** (2026-12-10), con visto bueno del Game Designer sobre el texto. |
+| D-15 | Qué hacer con `op/armas_todas.php` y `op/objetos_armas_todas.php` (JSON públicos con campos reservados, copias y UID) | A: solo para el staff. B: quitarles los campos reservados, las copias y los UID. C: borrarlos si no se usan. | **Decidido por el usuario: dejarlos tal cual, públicos** (2026-12-10). Quedan fuera de alcance; la issue I-11 no se crea. |

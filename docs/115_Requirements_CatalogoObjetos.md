@@ -116,7 +116,7 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
     - **Creación única** (id que empieza por número): "Creación única: solo la puede fabricar su creador." Si el objeto es comerciable, añade "Se puede conseguir por intercambio." (D-12). Esta vía sustituye a las anteriores para las creaciones únicas.
     - **Sin vía conocida:** si no aplica ninguna, el texto "No se puede conseguir por las vías habituales (recompensa o evento)."
     La regla de la tienda (`exclusivo=0` y `tier <= 3`) está confirmada por el usuario (D-11).
-24. Si la relación entre materiales y objetos existe en la base de datos (D-8, lo comprueba el Developer en el diseño), se muestra en los dos sentidos: en la ficha de un objeto fabricable, "Materiales necesarios"; en la ficha de un material, "Se usa para fabricar: ..." con enlaces a esos objetos (D-13). Si el dato no existe, la ficha no lo inventa y el requisito queda para otra fase.
+24. **(Sustituido por D-14.)** La relación entre materiales y objetos no existe como dato (comprobado en el diseño, 215 sección 1). En su lugar, la ficha muestra los kits de fabricación: en un objeto fabricable, "Puedes abaratar su fabricación con un kit de [familia]: −10 % por tier del kit, en coste y tiempo" y en un kit, "Abarata la fabricación de los objetos de [oficio] un [tier × 10] %", con enlaces a los filtros correspondientes. (Texto original del requisito: si la relación existe se muestra en los dos sentidos: en la ficha de un objeto fabricable, "Materiales necesarios"; en la ficha de un material, "Se usa para fabricar: ..." con enlaces a esos objetos (D-13). Si el dato no existe, la ficha no lo inventa y el requisito queda para otra fase.)
 25. La ficha incluye "Ver historial", que enlaza a `/op/historial_objetos.php` filtrado por ese objeto. Si el objeto no tiene ningún cambio registrado, el enlace sigue funcionando y el historial muestra su estado vacío.
 26. Para el visor con sesión, la ficha indica si lo tiene y cuántas copias propias tiene.
 27. Todo texto del objeto se escapa; las imágenes con URL peligrosa (`javascript:`, `//`) no se pintan y se usa el icono de la categoría, igual que en el historial.
@@ -186,7 +186,9 @@ Hallazgo para una fase futura: como el id de una creación única empieza por el
 | D-10 | Objetos que parecen de prueba o internos (armas "BAD ... defensiva", "Steam Raft testing", barcos con códigos) | A: ocultarlos. B: mostrarlos. | **Decidido: B, se muestran todos** (2026-12-10), con su etiqueta de origen. |
 | D-11 | Regla de la tienda | `exclusivo=0` y `tier <= 3` | **Confirmada por el usuario** (2026-12-10). |
 | D-12 | "Cómo conseguirlo" de una creación única | A: "solo la puede fabricar su creador" (más "se puede conseguir por intercambio" si es comerciable). B: "por intercambio". | **Decidido: A** (2026-12-10). |
-| D-13 | Materiales: "Se usa para fabricar" | A: mostrarlo si el dato existe. B: no hace falta. | **Decidido: A** (2026-12-10), sujeto a D-8. |
+| D-13 | Materiales: "Se usa para fabricar" | A: mostrarlo si el dato existe. B: no hace falta. | **Decidido: A** (2026-12-10), sujeto a D-8. Resultado de D-8: la relación no existe; ver D-14. |
+| D-14 | Kits de fabricación (los "materiales" reales: abaratan la fabricación un 10 % por tier del kit, por oficio) | A: mostrarlos en la ficha. B: no. | **Decidido: A** (2026-12-10). Sustituye al requisito 24. |
+| D-15 | `op/armas_todas.php` y `op/objetos_armas_todas.php` (JSON públicos con campos reservados, copias y UID) | Restringir, recortar, borrar o dejar. | **Decidido: dejarlos como están** (2026-12-10); fuera de alcance. La #34 se cierra con este catálogo. |
 
 ## 13. Criterios de aceptación
 
