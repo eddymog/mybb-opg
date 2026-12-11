@@ -160,9 +160,10 @@ $db->query("CREATE TABLE IF NOT EXISTS `mybb_op_crafteo_npcs` (
             $bloqueo_raw   = $obj_custom['bloqueo'];
             $alcance_raw   = $obj_custom['alcance'];
 
-            // Cocina sala: +25% a todos los números del campo efecto si subcategoría es plato
+            // Salas del barco: multiplica todos los números del campo efecto. Quién recibe qué
+            // multiplicador lo decide getBarcoSalaEfectoMult() (Cocina: platos x1.25; Quirófano: Doctor x2).
             $efecto_val = $obj_custom['efecto'];
-            if ($efecto_mult > 1.0 && strtolower(trim($obj_custom['subcategoria'])) === 'plato') {
+            if ($efecto_mult > 1.0) {
                 $efecto_val = preg_replace_callback('/(\d+(?:\.\d+)?)/', function ($m) use ($efecto_mult) {
                     $n = floatval($m[1]);
                     return strpos($m[1], '.') !== false
@@ -417,8 +418,38 @@ function _getBarcoSalas($uid) {
     return $cache;
 }
 
+/**
+ * Salas de los barcos en cuya tripulación está un NPC (mybb_op_barco_npcs) y no
+ * está marcado como ausente: mismas salas que tendría un jugador tripulante.
+ */
+function _getBarcoSalasNPC($npc_id) {
+    global $db;
+    static $cache = array();
+    $npc_id = (string)$npc_id;
+    if (isset($cache[$npc_id])) return $cache[$npc_id];
+    $ref = $db->escape_string($npc_id);
+    $q = $db->query("
+        SELECT DISTINCT s.tipo
+        FROM mybb_op_barco_salas s
+        INNER JOIN mybb_op_barco_npcs n
+            ON n.barco_id = s.barco_id AND n.owner_uid = s.owner_uid
+        WHERE n.ref_id = '$ref' AND COALESCE(n.ausente, 0) = 0
+    ");
+    $salas = array();
+    while ($r = $db->fetch_array($q)) { $salas[$r['tipo']] = true; }
+    $cache[$npc_id] = $salas;
+    return $salas;
+}
+
 function getBarcoSalaTimeMult($uid, $oficioObjeto) {
-    $salas = _getBarcoSalas($uid);
+    return getBarcoSalaTimeMultSalas(_getBarcoSalas($uid), $oficioObjeto);
+}
+
+function getBarcoSalaQuantityMult($uid, $oficioObjeto) {
+    return getBarcoSalaQuantityMultSalas(_getBarcoSalas($uid), $oficioObjeto);
+}
+
+function getBarcoSalaTimeMultSalas($salas, $oficioObjeto) {
     if (empty($salas)) return 1.0;
     $map = [
         // Artesano base: sin beneficio de sala (Forja=Herrero, Taller=Modista)
@@ -441,13 +472,29 @@ function getBarcoSalaTimeMult($uid, $oficioObjeto) {
     return 1.0;
 }
 
-function getBarcoSalaQuantityMult($uid, $oficioObjeto) {
-    $salas = _getBarcoSalas($uid);
+/**
+ * Multiplicador del campo efecto al recoger un crafteo, según las salas del barco:
+ *  - Cocina: platos (subcategoría 'plato') +25 %.
+ *  - Quirófano: recetas de Doctor, el doble de eficacia (x2). Antes se daban dos unidades.
+ * (Biólogo: implantes -1 espacio en quirófano; es otro sistema, no el crafteo.)
+ */
+function getBarcoSalaEfectoMult($salas, $objeto_id) {
+    global $db;
+    if (empty($salas)) return 1.0;
+    $q = $db->query("SELECT subcategoria, oficio FROM mybb_op_objetos WHERE objeto_id='".$db->escape_string($objeto_id)."' LIMIT 1");
+    $obj = $db->fetch_array($q);
+    if (!$obj) return 1.0;
+    if (!empty($salas['quirofano']) && $obj['oficio'] === 'Doctor') return 2.0;
+    if (!empty($salas['cocina']) && strtolower(trim($obj['subcategoria'])) === 'plato') return 1.25;
+    return 1.0;
+}
+
+function getBarcoSalaQuantityMultSalas($salas, $oficioObjeto) {
     if (empty($salas)) return 1;
-    // Enfermería: Farmacólogo → fármacos x2 (Doctor tiene Quirófano, no Enfermería)
-    if (!empty($salas['enfermeria']) && in_array($oficioObjeto, ['Médico', 'Farmacólogo'])) return 2;
-    // Quirófano: Doctor → crafteos x2 eficacia (Biólogo: implantes -1 Espacio, sistema aparte)
-    if (!empty($salas['quirofano']) && in_array($oficioObjeto, ['Médico', 'Doctor'])) return 2;
+    // Enfermería: los crafteos de fármacos del Farmacólogo se duplican. Sólo recetas de Farmacólogo:
+    // las del oficio base (Médico) no, igual que en el resto de salas.
+    if (!empty($salas['enfermeria']) && $oficioObjeto === 'Farmacólogo') return 2;
+    // Quirófano: NO duplica unidades; da el doble de eficacia (ver getBarcoSalaEfectoMult).
     // Invernadero: Mayorista/Agreste → Pop Green x2
     if (!empty($salas['invernadero']) && in_array($oficioObjeto, ['Recolector', 'Agreste', 'Mayorista'])) return 2;
     return 1;
@@ -627,7 +674,10 @@ if ($accion == 'craftear') {
             $cantidadEntregar = $cantidadCraftear * getBarcoSalaQuantityMult($uid, $oficioObjeto);
 
             for ($i = 0; $i < $cantidadEntregar; $i++) {
-                $db->query(" INSERT INTO `mybb_op_crafteo_usuarios` (`uid`, `objeto_id`, `nombre`, `material_id`, `timestamp_end`, `duracion`, `costo`) VALUES ('$uid','$objetoIdPost', '$nombreObjeto','$materialId','$timestamp_end','$duracion','$berriesCosto'); ");
+                // Las unidades extra de una sala del barco no se pagan: coste 0, para que
+                // cancelar devuelva sólo lo pagado (antes devolvía también las extra).
+                $costoFila = ($i < $cantidadCraftear) ? $berriesCosto : 0;
+                $db->query(" INSERT INTO `mybb_op_crafteo_usuarios` (`uid`, `objeto_id`, `nombre`, `material_id`, `timestamp_end`, `duracion`, `costo`) VALUES ('$uid','$objetoIdPost', '$nombreObjeto','$materialId','$timestamp_end','$duracion','$costoFila'); ");
             }
 
             $db->query(" UPDATE `mybb_op_fichas` SET `berries`='$berriesNuevo' WHERE `fid`='$uid'; ");
@@ -685,18 +735,20 @@ if ($accion == 'craftear') {
         $nombreObjeto = $objeto['nombre'];
         $oficioObjeto = $objeto['oficio'];
 
-        // Verificar que el NPC puede craftear ese oficio (nivel y especializaciones, especializaciones cuentan +1)
+        // Verificar que el NPC puede craftear ese oficio (nivel y especializaciones). Mismo criterio que la
+        // lista de recetas del NPC y que el personaje: nivel >= nivel de la receta, sin bonificación.
         $npc_oficios = json_decode($npc_row['oficios']);
         $puede = false;
         // Si NPC tiene el oficio principal
         if (isset($npc_oficios->{$oficioObjeto}) && intval($npc_oficios->{$oficioObjeto}->{'nivel'}) >= intval($objeto['nivel'])) {
             $puede = true;
         } else {
-            // comprobar especializaciones del NPC (sumando +1 al nivel)
+            // comprobar especializaciones del NPC (antes sumaba +1 al nivel: dejaba craftear, enviando la
+            // petición a mano, recetas un nivel por encima de las que la lista le mostraba)
             foreach ($npc_oficios as $main => $data) {
                 if (isset($data->sub) && is_object($data->sub)) {
                     foreach ($data->sub as $sub => $lvl) {
-                        if ($sub === $oficioObjeto && (intval($lvl) + 1) >= intval($objeto['nivel'])) {
+                        if ($sub === $oficioObjeto && intval($lvl) >= intval($objeto['nivel'])) {
                             $puede = true;
                             break 2;
                         }
@@ -757,11 +809,39 @@ if ($accion == 'craftear') {
             return 1.0;
         }
 
-        // Aplicar descuentos del NPC (material_pct y posible ajustes de mayorista no aplican automáticamente)
-        $berriesCosto = $berriesCosto * getBerriesCostoNPC($oficioObjeto, $npc_oficios) * $material_pct;
+        // Recolector / Agreste / Mayorista del NPC: mismas reglas que para el personaje
+        // (getRecolectorDescuento, getReduccionTiempoTotal y la cantidad), pero leyendo
+        // SÓLO los oficios del NPC, nunca los del jugador que lo usa.
+        $npc_recolector = (is_object($npc_oficios) && isset($npc_oficios->{'Recolector'})) ? $npc_oficios->{'Recolector'} : null;
+        $npc_recolector_nivel = $npc_recolector ? intval($npc_recolector->{'nivel'} ?? 0) : 0;
+        $npc_agreste_nivel    = ($npc_recolector && isset($npc_recolector->{'sub'}->{'Agreste'}))   ? intval($npc_recolector->{'sub'}->{'Agreste'})   : 0;
+        $npc_mayorista_nivel  = ($npc_recolector && isset($npc_recolector->{'sub'}->{'Mayorista'})) ? intval($npc_recolector->{'sub'}->{'Mayorista'}) : 0;
 
-        // Cantidad: por ahora NPC craftea solo 1 por defecto (si quieres permitirlo, se puede extender similar a recolector)
+        // Coste: Recolector R1 -10 %; Mayorista R2/R3 (-15 %/-20 %) lo sustituyen, no se acumulan.
+        $npc_desc_recolector = $npc_recolector_nivel >= 1 ? 0.9 : 1.0;
+        $npc_desc_mayorista  = $npc_mayorista_nivel == 3 ? 0.80 : ($npc_mayorista_nivel == 2 ? 0.85 : 1.0);
+        $npc_descuento_recolector = min($npc_desc_recolector, $npc_desc_mayorista);
+        // Tiempo: Mayorista R1/R2/R3 -10 %/-15 %/-20 %.
+        $npc_reduccion_tiempo = $npc_mayorista_nivel == 3 ? 0.80 : ($npc_mayorista_nivel == 2 ? 0.85 : ($npc_mayorista_nivel == 1 ? 0.90 : 1.0));
+
+        // Aplicar descuentos del NPC: especialización, material y Recolector/Mayorista (el mejor)
+        $berriesCosto = $berriesCosto * getBerriesCostoNPC($oficioObjeto, $npc_oficios) * $material_pct * $npc_descuento_recolector;
+
+        // Cantidad: sólo recetas de Recolector/Agreste/Mayorista y si el NPC tiene Recolector.
+        // Recolector R2: 2 unidades (sólo recetas de Recolector). Agreste R1/R2/R3: 3/5/10.
         $cantidadCraftear = 1;
+        if ($npc_recolector && in_array($oficioObjeto, array('Recolector', 'Agreste', 'Mayorista'))) {
+            $cantidadMaxima = ($oficioObjeto === 'Recolector' && $npc_recolector_nivel >= 2) ? 2 : 1;
+            if ($npc_agreste_nivel == 3) {
+                $cantidadMaxima = 10;
+            } else if ($npc_agreste_nivel == 2) {
+                $cantidadMaxima = max($cantidadMaxima, 5);
+            } else if ($npc_agreste_nivel == 1) {
+                $cantidadMaxima = max($cantidadMaxima, 3);
+            }
+            $cantidadCraftear = isset($_POST['cantidadCraftear']) ? intval($_POST['cantidadCraftear']) : 1;
+            $cantidadCraftear = max(1, min($cantidadCraftear, $cantidadMaxima));
+        }
         $costoTotal = $berriesCosto * $cantidadCraftear;
 
         // Verificar que el jugador puede pagar el costo de iniciar el crafteo del NPC
@@ -771,12 +851,17 @@ if ($accion == 'craftear') {
 
             $berriesNuevo = $berries - $costoTotal;
             $duracion = floatval($tiempoCreacion) * 3600.0 * getTiempoCreacionNPC($oficioObjeto, $npc_oficios);
-            $duracion = $duracion * 1.0 * $material_pct; // No aplicamos virtudes del jugador al NPC
+            // No aplicamos virtudes del jugador al NPC; sí la reducción de Mayorista del propio NPC.
+            // Salas del barco en el que está el NPC (no las del jugador).
+            $npc_salas = _getBarcoSalasNPC($npcIdPost);
+            $duracion = $duracion * 1.0 * $material_pct * $npc_reduccion_tiempo * getBarcoSalaTimeMultSalas($npc_salas, $oficioObjeto);
             $duracion = floor($duracion);
             $timestamp_end = time() + intval($duracion);
 
-            for ($i = 0; $i < $cantidadCraftear; $i++) {
-                $db->query(" INSERT INTO `mybb_op_crafteo_npcs` (`uid`, `npc_id`, `objeto_id`, `nombre`, `material_id`, `timestamp_end`, `duracion`, `costo`) VALUES ('".intval($uid)."','".$db->escape_string($npcIdPost)."','".$db->escape_string($objetoIdPost)."','".$db->escape_string($nombreObjeto)."','".$db->escape_string($materialId)."','".intval($timestamp_end)."','".intval($duracion)."','".intval($berriesCosto)."'); ");
+            $cantidadEntregarNpc = $cantidadCraftear * getBarcoSalaQuantityMultSalas($npc_salas, $oficioObjeto);
+            for ($i = 0; $i < $cantidadEntregarNpc; $i++) {
+                $costoFilaNpc = ($i < $cantidadCraftear) ? intval($berriesCosto) : 0; // extra de sala: sin coste
+                $db->query(" INSERT INTO `mybb_op_crafteo_npcs` (`uid`, `npc_id`, `objeto_id`, `nombre`, `material_id`, `timestamp_end`, `duracion`, `costo`) VALUES ('".intval($uid)."','".$db->escape_string($npcIdPost)."','".$db->escape_string($objetoIdPost)."','".$db->escape_string($nombreObjeto)."','".$db->escape_string($materialId)."','".intval($timestamp_end)."','".intval($duracion)."','".$costoFilaNpc."'); ");
             }
 
             $db->query(" UPDATE `mybb_op_fichas` SET `berries`='$berriesNuevo' WHERE `fid`='$uid'; ");
@@ -785,7 +870,8 @@ if ($accion == 'craftear') {
                 quitarObjeto($materialId);
             }
 
-            $log = "El NPC {$npc_row['npc_nombre']} está creando $nombreObjeto ($objetoIdPost). Costo: $costoTotal berries. Usuario ahora $berriesNuevo";
+            $mensajeCantidadNpc = ($cantidadEntregarNpc > 1) ? " (x$cantidadEntregarNpc unidades)" : "";
+            $log = "El NPC {$npc_row['npc_nombre']} está creando $nombreObjeto$mensajeCantidadNpc ($objetoIdPost). Costo: $costoTotal berries. Usuario ahora $berriesNuevo";
             $db->query(" INSERT INTO `mybb_op_audit_crafteo` (`uid`, `nombre`, `log`) VALUES ('$uid', 'NPC_CRAFTEO', '".$db->escape_string($log)."'); ");
             $db->query("COMMIT");
 
@@ -839,15 +925,8 @@ if ($accion == 'reclamar') {
                 $npc_oficios_json_raw = json_encode($npc_oficios_obj, JSON_UNESCAPED_UNICODE);
 
                 foreach ($completos as $it) {
-                    // Cocina sala: +25% efecto en platos
-                    $npc_efecto_mult = 1.0;
-                    $q_nplato = $db->query("SELECT subcategoria FROM mybb_op_objetos WHERE objeto_id='".$db->escape_string($it['objeto_id'])."' LIMIT 1");
-                    if ($rnp2 = $db->fetch_array($q_nplato)) {
-                        if (strtolower(trim($rnp2['subcategoria'])) === 'plato') {
-                            $salas_cl = _getBarcoSalas($uid);
-                            if (!empty($salas_cl['cocina'])) $npc_efecto_mult = 1.25;
-                        }
-                    }
+                    // Salas del barco del NPC (no del jugador): Cocina en platos, Quirófano en Doctor
+                    $npc_efecto_mult = getBarcoSalaEfectoMult(_getBarcoSalasNPC($npcIdPost), $it['objeto_id']);
                     darObjeto($it['objeto_id'], $uid, $username, $npc_oficios_json_raw, true, $npc_efecto_mult);
                 }
 
@@ -878,15 +957,8 @@ if ($accion == 'reclamar') {
 
             $db->query("DELETE FROM mybb_op_crafteo_usuarios WHERE uid='$uid'");
 
-            // Cocina sala: +25% efecto en platos
-            $sala_efecto_mult = 1.0;
-            $q_plato = $db->query("SELECT subcategoria FROM mybb_op_objetos WHERE objeto_id='".$db->escape_string($objetoIdReclamar)."' LIMIT 1");
-            if ($rp = $db->fetch_array($q_plato)) {
-                if (strtolower(trim($rp['subcategoria'])) === 'plato') {
-                    $salas_cl = _getBarcoSalas($uid);
-                    if (!empty($salas_cl['cocina'])) $sala_efecto_mult = 1.25;
-                }
-            }
+            // Salas del barco: Cocina en platos, Quirófano en Doctor
+            $sala_efecto_mult = getBarcoSalaEfectoMult(_getBarcoSalas($uid), $objetoIdReclamar);
 
             // Entregar todos los crafteos completados
             for ($i = 0; $i < $cantidadReclamada; $i++) {
@@ -1254,12 +1326,25 @@ if ($ficha_existe == true && $ficha_aprobada == true && $has_sin_oficio == false
 
     // Si hay crafteo en curso y no estamos en modo_vista, mostrar la página de progreso (la craft más cercana a terminar)
     if ($en_curso && !$modo_vista && $display) {
-        $cantidad_crafteo = $display['cantidad'];
-        if ($display['type'] === 'user') {
-            // Contar todas las unidades de la misma tanda (mismo objeto y mismo timestamp_end)
-            $q_cant = $db->query(" SELECT COUNT(*) AS total FROM mybb_op_crafteo_usuarios WHERE uid='$uid' AND objeto_id='".$db->escape_string($display['objeto_id'])."' AND timestamp_end='".intval($display['timestamp_end'])."' ");
-            $r_cant = $db->fetch_array($q_cant);
-            if ($r_cant && intval($r_cant['total']) > 0) { $cantidad_crafteo = intval($r_cant['total']); }
+        // Unidades de la misma tanda (mismo objeto y timestamp_end; en NPCs, además, el mismo NPC).
+        // Las unidades extra de una sala del barco se guardan con coste 0: se muestran aparte para
+        // que el número principal sea el que se eligió (antes el NPC salía siempre como 1 y el
+        // personaje mezclaba las elegidas con las de la sala).
+        $cantidad_crafteo = 1;
+        $cantidad_extra_texto = '';
+        $tabla_cant = $display['type'] === 'npc' ? 'mybb_op_crafteo_npcs' : 'mybb_op_crafteo_usuarios';
+        $where_npc  = $display['type'] === 'npc' ? " AND npc_id='".$db->escape_string($display['npc_id'])."'" : '';
+        $q_cant = $db->query(" SELECT COUNT(*) AS total, SUM(CASE WHEN costo = 0 THEN 1 ELSE 0 END) AS gratis FROM {$tabla_cant} WHERE uid='".intval($uid)."' AND objeto_id='".$db->escape_string($display['objeto_id'])."' AND timestamp_end='".intval($display['timestamp_end'])."'{$where_npc} ");
+        $r_cant = $db->fetch_array($q_cant);
+        if ($r_cant && intval($r_cant['total']) > 0) {
+            $total_cant  = intval($r_cant['total']);
+            $gratis_cant = intval($r_cant['gratis']);
+            if ($gratis_cant > 0 && $gratis_cant < $total_cant) {
+                $cantidad_crafteo = $total_cant - $gratis_cant;
+                $cantidad_extra_texto = ' +' . $gratis_cant . ' por sala del barco';
+            } else {
+                $cantidad_crafteo = $total_cant; // receta sin coste o tanda sin extras
+            }
         }
         $nombre_objeto = $display['nombre'];
         $objeto_id = $display['objeto_id'];
