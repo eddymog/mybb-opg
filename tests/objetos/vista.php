@@ -124,7 +124,11 @@ p('tabla: orden de grupos fijo', strpos($h, 'Combate y uso') < strpos($h, 'Preci
 
 // ── Formato de valores (C-5) ─────────────────────────────────────────────────────────────────────
 p('valor: miles', opg_objetos_vh_valor_html('berries', '1500000'), '1.500.000');
-p('valor: tiempo 10.000 s', opg_objetos_vh_valor_html('tiempo_creacion', '10000'), '2 h 47 min');
+// tiempo_creacion está en HORAS. Formato: "N h" hasta 23 h, "D d" o "D d H h" desde 24 h (1 día = 24 h).
+p('valor: tiempo_creacion en horas', array(opg_objetos_vh_valor_html('tiempo_creacion', '10'), opg_objetos_vh_valor_html('tiempo_creacion', '30'), opg_objetos_vh_valor_html('tiempo_creacion', '48'), opg_objetos_vh_valor_html('tiempo_creacion', '168')),
+    array('10 h', '1 d 6 h', '2 d', '7 d'));
+p('valor: tiempo_creacion cero y no fijado', array(opg_objetos_vh_valor_html('tiempo_creacion', '0'), opg_objetos_vh_valor_html('tiempo_creacion', '999999'), opg_objetos_vh_valor_html('tiempo_creacion', '12000000')),
+    array('Sin tiempo de fabricación', 'Tiempo de fabricación no fijado', 'Tiempo de fabricación no fijado'));
 p('valor: tiempo redondeos', array(opg_objetos_vh_tiempo(7200), opg_objetos_vh_tiempo(2700), opg_objetos_vh_tiempo(0)), array('2 h', '45 min', '0 min'));
 p('valor: 9999999 sin precio fijado', opg_objetos_vh_valor_html('negro_berries', '9999999'), 'Sin precio fijado');
 p('valor: comerciable invertido', array(opg_objetos_vh_valor_html('comerciable', '0'), opg_objetos_vh_valor_html('comerciable', '1')), array('Sí', 'No'));
@@ -137,8 +141,10 @@ p('valor: vacío', opg_objetos_vh_valor_html('dano', ''), '<span class="ct-vacio
 p('valor: abreviado', opg_objetos_vh_valor_html('efecto', 'abc', true, true), 'abc <span class="ho-abreviado">(texto abreviado en el registro)</span>');
 p('delta: porcentaje con signo menos U+2212', opg_objetos_vh_delta('berries', '1000', '850'), '<span class="ho-delta">(' . "\u{2212}" . '15 %)</span>');
 p('delta: antes sin valor', opg_objetos_vh_delta('berriesCrafteo', '0', '500'), '<span class="ho-delta">(antes sin valor)</span>');
-p('delta: absoluta en las demás cifras', array(opg_objetos_vh_delta('espacios', '1', '3'), opg_objetos_vh_delta('cantidadMaxima', '1000', '998'), opg_objetos_vh_delta('tiempo_creacion', '3600', '7200')),
-    array('<span class="ho-delta">(+2)</span>', '<span class="ho-delta">(' . "\u{2212}" . '2)</span>', '<span class="ho-delta">(+1 h)</span>'));
+p('delta: absoluta en las demás cifras', array(opg_objetos_vh_delta('espacios', '1', '3'), opg_objetos_vh_delta('cantidadMaxima', '1000', '998'), opg_objetos_vh_delta('tiempo_creacion', '10', '20')),
+    array('<span class="ho-delta">(+2)</span>', '<span class="ho-delta">(' . "\u{2212}" . '2)</span>', '<span class="ho-delta">(+10 h)</span>'));
+p('delta: tiempo_creacion en horas y sin marcador', array(opg_objetos_vh_delta('tiempo_creacion', '10', '34'), opg_objetos_vh_delta('tiempo_creacion', '48', '24'), opg_objetos_vh_delta('tiempo_creacion', '999999', '10')),
+    array('<span class="ho-delta">(+1 d)</span>', '<span class="ho-delta">(' . "\u{2212}" . '1 d)</span>', ''));
 p('delta: no en sí/no ni texto ni 9999999', array(opg_objetos_vh_delta('comerciable', '0', '1'), opg_objetos_vh_delta('dano', '1', '2'), opg_objetos_vh_delta('negro_berries', '9999999', '500')), array('', '', ''));
 $neg = html(editar(array('negro' => 1, 'negro_berries' => 7777777, 'comerciable' => 1)), $VIS);
 p('negro: precio con miles y Mercado negro como chip con icono', array(tiene($neg, '7.777.777'), tiene($neg, '<span class="ct-chip ho-chip--negro"><i class="fa-solid fa-mask" aria-hidden="true"></i> Mercado negro</span>'),

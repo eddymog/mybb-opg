@@ -134,7 +134,7 @@ Los nombres de grupo son los que se usan en el filtro "Grupo de campo" y como et
 | **Fabricación** | `oficio` | Oficio | Pública |
 | | `nivel` | Nivel de oficio | Pública |
 | | `berriesCrafteo` | Coste de fabricación | Pública (D-6) |
-| | `tiempo_creacion` | Tiempo de fabricación | Pública (en horas y minutos) |
+| | `tiempo_creacion` | Tiempo de fabricación | Pública (en horas y días) |
 | | `desbloquear` | Puntos para desbloquear la receta | Pública |
 | | `crafteo_usuarios` | Quién puede fabricarlo | **Nunca los valores**; solo el texto de la sección 3.4 (D-9) |
 | **Inventario** | `espacios` | Espacios | Pública |
@@ -224,7 +224,7 @@ Otros títulos: "Cambio de precio: ...", "Cambio en la fabricación: ...", "Camb
 - `berries` se etiqueta "Valor en berries", no "precio de tienda": es el precio de la tienda solo si el objeto se vende allí, y además es la base de lo que paga la tienda cuando el jugador vende (`vender.php`). Bajo el valor se añade, una vez por página, la nota: "La tienda puede aplicar recargos por defectos del personaje."
 - **Variación porcentual** en `berries`, `berriesCrafteo` y `negro_berries`: `(nuevo − anterior) / anterior × 100`, redondeado a entero, con signo (`+20 %`, `−15 %`). Si el valor anterior era 0, no se calcula el porcentaje y se escribe "antes sin valor".
 - `negro_berries = 9.999.999` (valor por defecto de la tabla) se muestra como "Sin precio fijado".
-- `tiempo_creacion` (segundos) se muestra en horas y minutos redondeados al minuto (10.000 s = "2 h 47 min").
+- `tiempo_creacion` está en horas y se muestra como "10 h", "1 d 6 h" o "2 d" (1 día = 24 h); 0 es "Sin tiempo de fabricación" y 999.999 o más es "Tiempo de fabricación no fijado". La diferencia usa la misma unidad (y no se muestra si un lado es el marcador).
 
 ### 5.2 Tier
 
