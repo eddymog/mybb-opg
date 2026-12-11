@@ -193,7 +193,8 @@ tiene('desbloqueo singular', opg_oc_html_vias($un, array()), 'Se desbloquea con 
 $ddmn = item(array('objeto_id' => 'DDMN003-352-01', 'categoria' => 'Utensilios', 'subcategoria' => 'Den Den Mushi', 'tier' => '3', 'oficio' => 'Ingeniero',
     'nivel' => '2', 'crafteo_usuarios' => '352, 410, 999', 'tiempo_creacion' => '999999'));
 $h = opg_oc_html_vias($ddmn, array('352' => 'Eddy <b>Luffy</b>', '410' => 'Nami'));
-tiene('no fijado', $h, 'Tiempo de fabricación no fijado');
+tiene('no fijado', $h, 'Tiempo</span> No fijado</li>');
+no_tiene('no fijado sin repetir la etiqueta', $h, 'Tiempo de fabricación no fijado');
 no_tiene('no fijado sin 0 h', $h, '0 h');
 tiene('exclusiva nombre', $h, '<li class="ct-chip">Nami</li>');
 tiene('exclusiva nombre escapado', $h, 'Eddy &lt;b&gt;Luffy&lt;/b&gt;');
@@ -206,7 +207,7 @@ $h = opg_oc_html_vias(item(array('objeto_id' => 'T001', 'oficio' => 'Cocinero', 
 tiene('tiempo cero', $h, 'Sin tiempo de fabricación');
 no_tiene('tiempo cero sin 0 h', $h, '0 h');
 $h = opg_oc_html_vias(item(array('objeto_id' => 'T002', 'oficio' => 'Cocinero', 'tiempo_creacion' => '12000000')), array());
-tiene('12 millones no fijado', $h, 'Tiempo de fabricación no fijado');
+tiene('12 millones no fijado', $h, 'Tiempo</span> No fijado</li>');
 
 $h = opg_oc_html_vias($neg, array());
 tiene('vias negro', $h, 'oc-via--negro');
