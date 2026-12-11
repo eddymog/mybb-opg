@@ -129,7 +129,7 @@ function opg_oc_html_banda($clave, $icono, $titulo, $contenido)
  * Sección "Cómo conseguirlo" (215 sección 9.4): una banda por vía con los textos exactos. $nombres: UID => nombre
  * (solo para las recetas exclusivas). Sin vías, la banda de "no se puede conseguir".
  */
-function opg_oc_html_vias($item, $nombres = array())
+function opg_oc_html_vias($item, $nombres = array(), $ctx = array())
 {
     $vias = is_array($item) && isset($item['vias']) && is_array($item['vias']) ? $item['vias'] : array();
     $nombres = is_array($nombres) ? $nombres : array();
@@ -178,7 +178,38 @@ function opg_oc_html_vias($item, $nombres = array())
         $bandas = opg_oc_html_banda('ninguna', 'fa-circle-question', 'Sin vía conocida',
             '<p>No se puede conseguir por las vías habituales (recompensa o evento).</p>');
     }
+    $bandas .= opg_oc_html_kits($item, $ctx);
     return '<section class="oc-vias" aria-label="Cómo conseguirlo"><span class="oc-ficha__titulo">Cómo conseguirlo</span>' . $bandas . '</section>';
+}
+
+/**
+ * Banda de kits de fabricación (#61, D-14) o ''. En un objeto fabricable: que un kit abarata su fabricación, con
+ * enlace al filtro de esos kits. En un kit: cuánto abarata, con enlace al filtro por oficio. Una subcategoría de
+ * Materiales que no es un oficio (Partes) no pinta nada. $ctx['kits']: salida de opg_oc_kits_existentes; sin ella
+ * (o si el oficio no tiene kits en el catálogo) un objeto fabricable no pinta la nota. Los textos están en opg_oc_texto_kits().
+ */
+function opg_oc_html_kits($item, $ctx = array())
+{
+    $kits = is_array($ctx) && isset($ctx['kits']) && is_array($ctx['kits']) ? $ctx['kits'] : null;
+    $enlace = function ($url, $texto) {
+        return '<a class="oc-enlace" href="' . $url . '"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> '
+            . opg_objetos_vh_h($texto) . '</a>';
+    };
+    $kit = opg_oc_datos_kit($item);
+    if ($kit !== null) {
+        return opg_oc_html_banda('kit', 'fa-screwdriver-wrench', opg_oc_texto_kits('titulo_kit'),
+            '<p>' . opg_objetos_vh_h(opg_oc_texto_kits('kit', $kit)) . '</p>'
+            . $enlace(opg_oc_url(array(), array('oficio' => $kit['oficio'])), opg_oc_texto_kits('enlace_kit', $kit)));
+    }
+    // La nota de un objeto fabricable solo sale cuando la página aporta los kits que hay (así no enlaza a un filtro vacío).
+    $para = $kits === null ? null : opg_oc_kits_para($item, $kits);
+    if ($para === null) {
+        return '';
+    }
+    return opg_oc_html_banda('kit', 'fa-screwdriver-wrench', opg_oc_texto_kits('titulo_fabricable'),
+        '<p>' . opg_objetos_vh_h(opg_oc_texto_kits('fabricable', $para)) . '</p>'
+        . $enlace(opg_oc_url(array(), array('categoria' => 'Materiales', 'subcategoria' => $para['subcategoria'])),
+            opg_oc_texto_kits('enlace_fabricable', $para)));
 }
 
 // ── Datos del objeto ──────────────────────────────────────────────────────────────────────────────
@@ -300,7 +331,7 @@ function opg_oc_html_ficha($item, $ctx = array())
     if ($desc !== '') {
         $html .= '<div class="ct-valor oc-descripcion">' . $desc . '</div>';
     }
-    $html .= '<div class="oc-ficha__columnas">' . opg_oc_html_vias($item, isset($ctx['nombres']) ? $ctx['nombres'] : array())
+    $html .= '<div class="oc-ficha__columnas">' . opg_oc_html_vias($item, isset($ctx['nombres']) ? $ctx['nombres'] : array(), $ctx)
         . opg_oc_html_datos($item, $ctx) . '</div>';
     $html .= opg_oc_html_avisos($item, $ctx);
     $pie = '<a class="ct-btn ct-btn--secundario oc-enlace" href="' . opg_oc_html_url_historial($id)
@@ -838,7 +869,8 @@ function opg_oc_construir($db, $entrada, $sesion)
     }
 
     // Detalle de cada elemento de la página (Q4) y contexto de las tarjetas.
-    $ctx = array('es_staff' => $staff, 'con_sesion' => $uid > 0, 'nombres' => $d['nombres']);
+    $ctx = array('es_staff' => $staff, 'con_sesion' => $uid > 0, 'nombres' => $d['nombres'],
+        'kits' => opg_oc_kits_existentes($todos));
     $encontrado = null;
     $grupos = array();
     foreach ($gp['grupos'] as $g) {
