@@ -109,7 +109,11 @@ function opg_oc_html_texto_tiempo($horas)
     if ((float) $horas <= 0) {
         return 'Sin tiempo de fabricación';
     }
-    return opg_objetos_vh_tiempo((int) round((float) $horas * 3600));
+    $h = (float) $horas;
+    if ($h == floor($h)) {
+        return opg_objetos_vh_horas((int) $h);
+    }
+    return opg_objetos_vh_tiempo((int) round($h * 3600));
 }
 
 // ── Cómo conseguirlo ──────────────────────────────────────────────────────────────────────────────
@@ -148,7 +152,7 @@ function opg_oc_html_vias($item, $nombres = array())
         $lista .= '<li><span class="oc-via__etiqueta">Nivel de oficio</span> ' . opg_objetos_vh_h(opg_objetos_vh_miles(isset($fa['nivel']) ? $fa['nivel'] : 0)) . '</li>';
         $lista .= '<li><span class="oc-via__etiqueta">Coste de fabricación</span> '
             . opg_objetos_vh_h(opg_objetos_vh_miles(isset($fa['berries']) ? $fa['berries'] : 0)) . ' berries</li>';
-        $lista .= '<li>' . opg_objetos_vh_h(opg_oc_html_texto_tiempo(array_key_exists('horas', $fa) ? $fa['horas'] : null)) . '</li>';
+        $lista .= '<li><span class="oc-via__etiqueta">Tiempo</span> ' . opg_objetos_vh_h(opg_oc_html_texto_tiempo(array_key_exists('horas', $fa) ? $fa['horas'] : null)) . '</li>';
         $des = isset($fa['desbloquear']) ? trim((string) $fa['desbloquear']) : '';
         if ($des !== '' && is_numeric($des) && (int) $des > 0) {
             $n = (int) $des;
@@ -166,8 +170,8 @@ function opg_oc_html_vias($item, $nombres = array())
     }
     if (isset($vias['negro'])) {
         $precio = isset($vias['negro']['berries']) ? $vias['negro']['berries'] : null;
-        $txt = $precio === null ? 'Sin precio fijado' : opg_objetos_vh_miles($precio) . ' berries';
-        $bandas .= opg_oc_html_banda('negro', 'fa-mask', 'Mercado negro', '<p>Precio en el mercado negro: ' . opg_objetos_vh_h($txt) . '.</p>');
+        $txt = $precio === null ? 'Sin precio fijado.' : 'Precio en el mercado negro: ' . opg_objetos_vh_miles($precio) . ' berries.';
+        $bandas .= opg_oc_html_banda('negro', 'fa-mask', 'Mercado negro', '<p>' . opg_objetos_vh_h($txt) . '</p>');
     }
     if ($bandas === '') {
         $bandas = opg_oc_html_banda('ninguna', 'fa-circle-question', 'Sin vía conocida',

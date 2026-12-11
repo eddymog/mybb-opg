@@ -176,12 +176,17 @@ no_tiene('vias fab sin desbloqueo', $h, 'Se desbloquea');
 $ptb = item(array('objeto_id' => 'PTBYS005', 'categoria' => 'Materiales', 'subcategoria' => 'Partes', 'tier' => '5', 'oficio' => 'Herrero', 'nivel' => '4',
     'berriesCrafteo' => '250000', 'tiempo_creacion' => '48', 'desbloquear' => '40'));
 $h = opg_oc_html_vias($ptb, array());
-tiene('PTBYS005 tiempo horas', $h, '48 h');
+tiene('PTBYS005 tiempo dias', $h, '2 d');
+tiene('etiqueta Tiempo', $h, '<li><span class="oc-via__etiqueta">Tiempo</span> 2 d</li>');
 tiene('PTBYS005 desbloqueo', $h, 'Se desbloquea con 40 puntos');
 tiene('PTBYS005 coste', $h, '250.000 berries');
 $pges = item(array('objeto_id' => 'PGES005', 'tier' => '5', 'oficio' => 'Ingeniero', 'tiempo_creacion' => '2.5'));
 tiene('horas decimales', opg_oc_html_vias($pges, array()), '2 h 30 min');
 $un = item(array('objeto_id' => 'PGES006', 'tier' => '5', 'oficio' => 'Ingeniero', 'tiempo_creacion' => '1', 'desbloquear' => '1'));
+$t30 = item(array('objeto_id' => 'T030', 'oficio' => 'Cocinero', 'tiempo_creacion' => '30'));
+tiene('30 h', opg_oc_html_vias($t30, array()), 'Tiempo</span> 1 d 6 h</li>');
+$t10 = item(array('objeto_id' => 'T010', 'oficio' => 'Cocinero', 'tiempo_creacion' => '10'));
+tiene('10 h', opg_oc_html_vias($t10, array()), 'Tiempo</span> 10 h</li>');
 tiene('desbloqueo singular', opg_oc_html_vias($un, array()), 'Se desbloquea con 1 punto<');
 
 // Tiempo no fijado: nunca "0 h"
@@ -209,7 +214,8 @@ tiene('vias negro icono', $h, 'fa-mask');
 tiene('vias negro precio', $h, 'Precio en el mercado negro: 750.000 berries.');
 $neg2 = item(array('objeto_id' => 'NEG202', 'tier' => '5', 'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '9999999'));
 $h = opg_oc_html_vias($neg2, array());
-tiene('negro sin precio', $h, 'Sin precio fijado');
+tiene('negro sin precio', $h, '<p>Sin precio fijado.</p>');
+no_tiene('negro sin precio sin frase', $h, 'Precio en el mercado negro');
 no_tiene('negro sin precio sin cifra', $h, '9.999.999');
 
 $h = opg_oc_html_vias($rec, array());
