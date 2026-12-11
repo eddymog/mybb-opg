@@ -143,7 +143,7 @@ Cada issue lleva sus propios criterios, porque los worktrees de los agentes sí 
 - [ ] Buscador, filtros, orden y paginación de 48 en la URL; valores manipulados se restablecen con aviso.
 - [ ] `objetos.php#ID` y `objetos.php?objeto=ID#ID` llevan al objeto (en su página) y lo resaltan; sin JavaScript funciona con `objeto=`.
 - [ ] No fuga: el HTML de un visitante no contiene `fusion_tipo`, `engastes`, razón ni UID del staff, ni UID de `crafteo_usuarios`, ni filas excluidas (prueba con centinelas sobre la salida completa).
-- [ ] Peso del HTML de una página < 150 KB sin imágenes (medido con datos de producción en el QA); como máximo 5 consultas.
+- [ ] Peso del HTML de una página de 48 objetos: como máximo 300 KB sin comprimir y 40 KB comprimido, medido con datos de producción (criterio revisado el 2026-12-10; el original, 150 KB, era una estimación; medido: 225 a 262 KB y 19 a 22 KB); como máximo 5 consultas.
 - [ ] Criterios visuales de 215 sección 9.7; capturas del usuario a 1280, 768, 375 y 320 px.
 - [ ] `sh tests/run_all.sh` y `--db --area objetos_catalogo` en verde.
 

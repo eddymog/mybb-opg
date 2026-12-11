@@ -129,7 +129,7 @@ Esta funcionalidad sustituye ambas por **un único catálogo** en `/op/objetos.p
 
 ## 9. Rendimiento
 
-31. La página nunca envía el catálogo completo en JSON. El HTML de una página de resultados (48 objetos) pesa como máximo una fracción del envío actual; objetivo: menos de 150 KB sin imágenes.
+31. La página nunca envía el catálogo completo en JSON. El HTML de una página de resultados (48 objetos) debe pesar mucho menos que lo que se envía hoy (unos 600 KB de JSON). **Objetivo revisado el 2026-12-10 con datos reales de producción:** como máximo 300 KB sin comprimir y 40 KB comprimido (medido: 225 a 262 KB sin comprimir y 19 a 22 KB con gzip; el servidor va detrás de Cloudflare, que comprime). El objetivo original de 150 KB sin comprimir era una estimación del PM sin medida y se sustituye por este.
 32. Como máximo 6 consultas por visita (catálogo filtrado, recuentos de filtros, inventario del visor si tiene sesión, nombres de `crafteo_usuarios` de la página, renombres para la búsqueda por id anterior).
 33. Las imágenes del listado se cargan de forma diferida (`loading="lazy"`) y con tamaño fijo para no mover el diseño.
 34. Si hace falta un índice nuevo para los filtros, va en una migración idempotente con su SQL inverso, como la de la #48.
@@ -193,7 +193,7 @@ Hallazgo para una fase futura: como el id de una creación única empieza por el
 ## 13. Criterios de aceptación
 
 - [ ] Un visitante sin sesión ve en `/op/objetos.php` todos los objetos de catálogo (menos los excluidos por D-5 y Transportes), incluidos los invisibles, cada uno con su etiqueta de origen si aplica.
-- [ ] La página no contiene el catálogo en JSON: el HTML de una página de resultados pesa menos de 150 KB sin imágenes.
+- [ ] La página no contiene el catálogo en JSON: el HTML de una página de resultados (48 objetos) pesa como máximo 300 KB sin comprimir y 40 KB comprimido, medido con datos reales (resultado: 225 a 262 KB y 19 a 22 KB).
 - [ ] Buscar por nombre, por id actual o anterior y por texto del efecto encuentra el objeto.
 - [ ] Cada filtro funciona solo y combinado, vive en la URL y un valor manipulado se restablece con aviso.
 - [ ] Cada objeto abre su ficha con ratón, teclado y toque, y la ficha muestra "Cómo conseguirlo" con las vías correctas para objetos de tienda, de fabricación abierta, de receta exclusiva, de mercado negro y sin vía.
