@@ -686,9 +686,8 @@ function opg_objetos_vh_ficha($v, $ctx)
         }
     }
     $enlaces = '';
-    $transporte = mb_strtolower($cat, 'UTF-8') === 'transportes';
-    if ($visible && !$transporte && $id !== '') {
-        $enlaces .= '<a class="opg-chip" href="/op/objetos.php#' . opg_objetos_vh_h(rawurlencode($id))
+    if ($visible && $id !== '' && opg_objetos_vh_en_catalogo(array('objeto_id' => $id, 'categoria' => $cat))) {
+        $enlaces .= '<a class="opg-chip" href="/op/objetos.php?objeto=' . opg_objetos_vh_h(rawurlencode($id)) . '#' . opg_objetos_vh_h(rawurlencode($id))
             . '"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Ver en el catálogo</a>';
     }
     if ($ctx['es_staff'] && $id !== '') {
@@ -1601,11 +1600,32 @@ function opg_objetos_vh_dia($tiempo)
     return $fecha === null ? '' : substr($fecha[0], 0, 10);
 }
 
+/**
+ * ¿El objeto está en el catálogo unificado? Copia de opg_oc_en_catalogo (objetos_catalogo.php, que ya carga esta
+ * librería: requerirla de vuelta crearía una dependencia circular). tests/objetos/vista.php comprueba que ambas
+ * coinciden. Regla: custom = 0, categoría de la lista blanca (sin Transportes) y id no excluido (LLST001, NEKA, CFF010%).
+ */
+function opg_objetos_vh_en_catalogo($fila)
+{
+    if (!is_array($fila)) {
+        return false;
+    }
+    if (array_key_exists('custom', $fila) && trim((string) $fila['custom']) !== '0') {
+        return false;
+    }
+    $cat = mb_strtolower(trim(isset($fila['categoria']) && !is_array($fila['categoria']) ? (string) $fila['categoria'] : ''), 'UTF-8');
+    if (!in_array($cat, array('consumibles', 'armas', 'utensilios', 'estructuras', 'materiales', 'especiales'), true)) {
+        return false;
+    }
+    $clave = opg_objetos_clave_id(isset($fila['objeto_id']) && !is_array($fila['objeto_id']) ? $fila['objeto_id'] : '');
+    return !in_array($clave, array('LLST001', 'NEKA'), true) && strpos($clave, 'CFF010') !== 0;
+}
+
 // ── Ficha del estado actual ───────────────────────────────────────────────────────────────────────
 
 /**
  * Ficha compacta (contexto de opg_objetos_vh_entrada) a partir de la fila actual del catálogo. Con enlace al
- * catálogo solo si el objeto es público hoy, no es invisible ni una copia de jugador; si no, la entrada lleva la nota
+ * catálogo solo si el objeto es público hoy y está en el catálogo unificado (también los invisibles); si no, la entrada lleva la nota
  * "Este objeto ya no está en el catálogo público." (el staff ve la ficha sin enlace).
  */
 function opg_objetos_vh_ficha_ctx($fila)
@@ -1615,9 +1635,8 @@ function opg_objetos_vh_ficha_ctx($fila)
     }
     $politica = array_merge(opg_objetos_hist_politica(), array('excluir_cff010' => 'no'));
     $publico = opg_objetos_hist_es_publico(opg_objetos_instantanea($fila), $fila['objeto_id'], $politica);
-    $invisible = isset($fila['invisible']) ? (int) $fila['invisible'] : 0;
-    $custom = isset($fila['custom']) ? (int) $fila['custom'] : 0;
-    $ficha = array('existe' => true, 'visible' => $publico && $invisible === 0 && $custom === 0);
+    // Un objeto invisible también está en el catálogo unificado (#59): ya no cuenta `invisible`.
+    $ficha = array('existe' => true, 'visible' => $publico && opg_objetos_vh_en_catalogo($fila));
     foreach (array('objeto_id', 'nombre', 'categoria', 'subcategoria', 'tier', 'berries', 'espacios', 'dano', 'bloqueo', 'alcance', 'imagen_avatar', 'imagen') as $k) {
         $ficha[$k] = isset($fila[$k]) && !is_array($fila[$k]) ? $fila[$k] : '';
     }
