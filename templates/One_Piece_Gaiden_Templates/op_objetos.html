@@ -112,7 +112,8 @@
     .oc-continua { margin: 0; color: var(--opg-gris-texto); font: italic 11px var(--opg-fuente-cuerpo); }
     .oc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px,1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
     .oc-item { min-width: 0; }
-    .oc-item--abierto, .oc-item:has(> .oc-objeto[open]) { grid-column: 1 / -1; }
+    .oc-item--abierto { grid-column: 1 / -1; }
+    .oc-item:has(> .oc-objeto[open]) { grid-column: 1 / -1; }
 
     /* Tarjeta */
     .oc-objeto { --oc-rareza: var(--oc-rareza-naranja); position: relative; scroll-margin-top: 96px; overflow: hidden; border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); background: var(--opg-crema-clara); box-shadow: var(--opg-sombra-offset); transition: transform var(--opg-rapido) ease, box-shadow var(--opg-rapido) ease; }
@@ -123,6 +124,9 @@
     .oc-objeto--dorado { --oc-rareza: var(--oc-rareza-dorado); }
     .oc-objeto--arcoiris { --oc-rareza: var(--oc-rareza-arcoiris); }
     .oc-objeto--naranja { --oc-rareza: var(--oc-rareza-naranja); }
+    /* El halo exterior de --opg-foco lo recorta overflow:hidden de la tarjeta: dentro de ella el foco es un contorno. */
+    .oc-resumen:focus-visible { outline: 3px solid var(--opg-ciruela); outline-offset: -3px; box-shadow: none; }
+    .oc-objeto .oc-ficha :focus-visible { outline: 3px solid var(--opg-ciruela); outline-offset: 2px; box-shadow: none; }
     .oc-objeto:not([open]):hover { transform: translate(-2px,-3px); box-shadow: var(--opg-sombra-offset-hover); }
     .oc-objeto:target, .oc-objeto--destacado { outline: 4px solid var(--opg-naranja); outline-offset: 3px; }
     .oc-resumen { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 44px; padding: 18px 12px 12px; cursor: pointer; list-style: none; }

@@ -142,6 +142,17 @@ t('error de Q3: error', $v['r']['error'] === true);
 no_tiene('error de Q3: sin datos', $v['pagina'], 'Hostil');
 $db->fallar = null;
 
+// ── Comprobaciones estáticas de CSS de la plantilla ────────────────────────────────────────────────
+$css = file_get_contents($plantilla);
+t('foco del resumen: contorno interior (el halo exterior lo recorta overflow:hidden)',
+    preg_match('/\.oc-resumen:focus-visible\s*\{[^}]*outline:\s*3px solid[^}]*outline-offset:\s*-3px[^}]*box-shadow:\s*none/', $css) === 1);
+t('foco de los enlaces de la ficha: contorno',
+    preg_match('/\.oc-objeto \.oc-ficha :focus-visible\s*\{[^}]*outline:\s*3px solid[^}]*box-shadow:\s*none/', $css) === 1);
+t('respaldo de :has separado: regla propia de .oc-item--abierto',
+    preg_match('/^\s*\.oc-item--abierto\s*\{\s*grid-column:\s*1 \/ -1;\s*\}/m', $css) === 1);
+t('regla :has propia', preg_match('/^\s*\.oc-item:has\(> \.oc-objeto\[open\]\)\s*\{\s*grid-column:\s*1 \/ -1;\s*\}/m', $css) === 1);
+t('ninguna regla junta :has con la clase de respaldo', preg_match('/\.oc-item--abierto\s*,[^{]*:has\(/', $css) === 0);
+
 if ($fallos > 0) {
     echo "FALLARON {$fallos} de {$total} comprobaciones\n";
     exit(1);
