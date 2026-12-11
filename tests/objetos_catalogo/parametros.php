@@ -47,7 +47,7 @@ p('valido filtros', $r['filtros'], array('q' => 'espada', 'categoria' => 'Materi
 
 // Listas fijas: cada valor malo vuelve al neutro y marca invalido
 foreach (array('rareza' => 'rojo', 'via' => 'regalo', 'origen' => 'x', 'comerciable' => 'quizas', 'orden' => 'random', 'categoria' => 'Transportes',
-    'alcance' => 'todo', 'tier_min' => 'a', 'tier_max' => '-1', 'pagina' => '1x', 'subcategoria' => "a\nb", 'oficio' => "a\x00b") as $k => $v) {
+    'alcance' => 'todo', 'tier_min' => 'a', 'tier_max' => '-1', 'subcategoria' => "a\nb", 'oficio' => "a\x00b") as $k => $v) {
     $r = opg_oc_leer_parametros(array($k => $v), true);
     p("malo {$k} invalido", $r['invalido'], true);
     p("malo {$k} neutro", $r['filtros'][$k], $n[$k]);
@@ -97,7 +97,13 @@ p('tier_max 0', array($r['invalido'], $r['filtros']['tier_max']), array(false, '
 $r = opg_oc_leer_parametros(array('pagina' => '0'));
 p('pagina 0', array($r['filtros']['pagina'], $r['invalido']), array(1, false));
 $r = opg_oc_leer_parametros(array('pagina' => '9999999'));
-p('pagina enorme', array($r['filtros']['pagina'], $r['invalido']), array(1, true));
+p('pagina enorme: se ignora sin aviso', array($r['filtros']['pagina'], $r['invalido']), array(1, false));
+foreach (array('x', '-3', '2.5', '99999999999', '1x', ' ', '0x1') as $pg) {
+    $r = opg_oc_leer_parametros(array('pagina' => $pg));
+    p("pagina {$pg}: sin aviso", array($r['filtros']['pagina'], $r['invalido']), array(1, false));
+}
+$r = opg_oc_leer_parametros(array('pagina' => array('1')));
+p('pagina como array: sin aviso', array($r['filtros']['pagina'], $r['invalido']), array(1, false));
 $r = opg_oc_leer_parametros(array('pagina' => '12'));
 p('pagina 12', $r['filtros']['pagina'], 12);
 

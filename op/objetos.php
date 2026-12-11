@@ -39,7 +39,8 @@ if ($metodo !== 'GET' && $metodo !== 'HEAD') {
 $uid = (int) $mybb->user['uid'];
 $es_staff = $uid > 0 && (is_staff($uid) || is_mod($uid));
 
-$pagina_catalogo = opg_oc_construir($db, $_GET, array('uid' => $uid, 'es_staff' => $es_staff));
+$pagina_catalogo = opg_oc_construir($db, $_GET, array('uid' => $uid, 'es_staff' => $es_staff,
+    'sitio' => isset($mybb->settings['bburl']) ? $mybb->settings['bburl'] : ''));
 foreach ($pagina_catalogo['vars'] as $nombre_variable => $valor_variable) {
     $$nombre_variable = $valor_variable;
 }

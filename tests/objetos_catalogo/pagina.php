@@ -176,6 +176,19 @@ p('objeto oculto: sin ficha ni detalle (Q4)', array(cuenta($r['vars']['oc_listad
 $r = visita(array('objeto' => '<script>alert(1)</script>'));
 no_tiene('objeto hostil escapado', $r['vars']['oc_nota'], '<script>');
 
+// ── sitio desde bburl llega a las imágenes ────────────────────────────────────────────────────────
+$db->catalogo[0]['imagen'] = 'https://foro.example/img/a.png';
+$db->catalogo[1]['imagen'] = 'https://onepiecegaiden.com/img/b.png';
+$r = opg_oc_construir($db, array(), array('uid' => 0, 'sitio' => 'https://foro.example/'));
+tiene('sitio de bburl: su imagen sale relativa', $r['vars']['oc_listado'], '<img src="/img/a.png"');
+tiene('sitio de bburl: la constante ya no se acorta', $r['vars']['oc_listado'], '<img src="https://onepiecegaiden.com/img/b.png"');
+$r = opg_oc_construir($db, array(), array('uid' => 0, 'sitio' => 'no es una url'));
+tiene('sitio inválido: se usa la constante', $r['vars']['oc_listado'], '<img src="/img/b.png"');
+$r = opg_oc_construir($db, array(), array('uid' => 0));
+tiene('sin sitio: se usa la constante', $r['vars']['oc_listado'], '<img src="/img/b.png"');
+$db->catalogo[0]['imagen'] = '';
+$db->catalogo[1]['imagen'] = '';
+
 // ── Orden plano y staff ───────────────────────────────────────────────────────────────────────────
 $r = visita(array('orden' => 'precio_desc'));
 p('orden plano: una cuadrícula', cuenta($r['vars']['oc_listado'], '<ul class="oc-grid">'), 1);

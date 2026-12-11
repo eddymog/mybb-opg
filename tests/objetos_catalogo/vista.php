@@ -156,6 +156,30 @@ foreach (array('javascript:alert(1)' => 'js', '//evil.example/x.png' => 'doble b
     tiene('imagen ' . $n . ' icono', $h, 'fa-khanda');
 }
 
+// objeto_id vacío o con solo espacios: sin id ni fragmento, enlace a la misma lista
+foreach (array('' => 'vacío', '   ' => 'espacios') as $vacio => $nom) {
+    $sinid = item(array('id' => '77', 'objeto_id' => $vacio, 'nombre' => 'Sin id'));
+    $h = opg_oc_html_objeto($sinid, array());
+    no_tiene("id {$nom}: sin atributo id", $h, ' id="');
+    no_tiene("id {$nom}: sin fragmento", $h, '#');
+    no_tiene("id {$nom}: sin objeto=", $h, 'objeto=');
+    tiene("id {$nom}: data-id entero", $h, 'data-id="77"');
+    tiene("id {$nom}: enlace a la misma lista", $h, 'href="/op/objetos.php"');
+    $h = opg_oc_html_objeto($sinid, array('url_base' => '/op/objetos.php?categoria=Armas'));
+    tiene("id {$nom}: la lista conserva los filtros", $h, 'href="/op/objetos.php?categoria=Armas"');
+}
+
+// Sitio para acortar imágenes (O1)
+p('sitio: bburl con barra final', opg_oc_sitio('https://foro.example/'), 'https://foro.example');
+p('sitio: http válido', opg_oc_sitio('http://foro.example'), 'http://foro.example');
+foreach (array('', 'foro.example', 'javascript:alert(1)', 'ftp://x.example', 'https://', 'https://a b.example', '//x.example') as $mal) {
+    p('sitio inválido (' . $mal . '): constante', opg_oc_sitio($mal), OPG_OC_SITIO);
+}
+$h = opg_oc_html_objeto(item(array('imagen' => 'https://foro.example/images/a.png')), array('sitio' => 'https://foro.example'));
+tiene('sitio propio: ruta relativa', $h, '<img src="/images/a.png"');
+$h = opg_oc_html_objeto(item(array('imagen' => 'https://foro.example.evil.test/a.png')), array('sitio' => 'https://foro.example'));
+tiene('sitio parecido: no se acorta', $h, '<img src="https://foro.example.evil.test/a.png"');
+
 // Marcas personales solo con sesión
 $mio = $unica;
 $mio['tuyo'] = true;

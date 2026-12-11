@@ -483,9 +483,10 @@ function opg_oc_leer_parametros($entrada, $con_sesion = false)
         }
     }
 
-    $p = $entero('pagina', 6);
-    if ($p !== null) {
-        $f['pagina'] = max(1, $p);
+    // `pagina` se acepta y se ignora (#64): nunca marca el filtro como inválido; solo se conserva si es un entero corto.
+    $p = isset($entrada['pagina']) && is_string($entrada['pagina']) ? trim($entrada['pagina']) : '';
+    if ($p !== '' && ctype_digit($p) && strlen($p) <= 6) {
+        $f['pagina'] = max(1, (int) $p);
     }
     $forma('objeto', 255);
 

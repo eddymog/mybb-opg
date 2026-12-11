@@ -399,10 +399,24 @@ function opg_oc_html_miniatura_ligera($url, $categoria, $ctx = array())
     return '<img src="' . opg_objetos_vh_h($src) . '" alt="" width="56" height="56" loading="lazy" decoding="async">';
 }
 
+/** Sitio para acortar imágenes: `$bburl` sin barra final si es una URL http o https válida; si no, OPG_OC_SITIO. */
+function opg_oc_sitio($bburl)
+{
+    $u = rtrim(trim((string) $bburl), '/');
+    if ($u !== '' && preg_match('#^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$#', $u)) {
+        return $u;
+    }
+    return OPG_OC_SITIO;
+}
+
 /** Enlace de un objeto: conserva los filtros y apunta a `?objeto=ID#ID`. $ctx['url_base'] (opcional) es opg_oc_url($f). */
 function opg_oc_html_url_objeto($id, $ctx = array())
 {
     $base = isset($ctx['url_base']) ? (string) $ctx['url_base'] : OPG_OC_URL;
+    $id = trim((string) $id);
+    if ($id === '') {
+        return $base; // sin id válido: la misma lista, sin `objeto` ni fragmento
+    }
     return $base . (strpos($base, '?') === false ? '?' : '&amp;') . 'objeto=' . opg_objetos_vh_h(rawurlencode((string) $id))
         . '#' . opg_objetos_vh_h(rawurlencode((string) $id));
 }
@@ -421,7 +435,7 @@ function opg_oc_html_objeto($item, $ctx = array())
     if (!is_array($item)) {
         return '';
     }
-    $id = isset($item['objeto_id']) ? (string) $item['objeto_id'] : '';
+    $id = isset($item['objeto_id']) ? trim((string) $item['objeto_id']) : '';
     $rareza = opg_oc_html_clave_rareza(isset($item['rareza']) ? $item['rareza'] : '');
     $rar = opg_oc_rarezas();
     $cat = isset($item['categoria']) ? (string) $item['categoria'] : '';
@@ -938,7 +952,8 @@ function opg_oc_construir($db, $entrada, $sesion)
     $consultas = $c['consultas'];
 
     // Q4 y Q5 solo para el objeto abierto.
-    $ctx = array('es_staff' => $staff, 'con_sesion' => $uid > 0, 'nombres' => array(), 'kits' => array(), 'url_base' => opg_oc_url($f));
+    $ctx = array('es_staff' => $staff, 'con_sesion' => $uid > 0, 'nombres' => array(), 'kits' => array(), 'url_base' => opg_oc_url($f),
+        'sitio' => opg_oc_sitio(isset($sesion['sitio']) ? $sesion['sitio'] : ''));
     if ($loc['estado'] === 'en_pagina') {
         $encontrado = null;
         foreach ($resultado as $it) {
