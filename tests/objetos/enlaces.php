@@ -11,13 +11,19 @@ $tec = file_get_contents($base . 'op_historial_tecnicas.html');
 $comprobar(strpos($obj, 'href="/op/historial_objetos.php"') !== false, 'op_objetos: falta el enlace al historial');
 $comprobar(strpos($obj, 'Historial de objetos') !== false, 'op_objetos: falta el titulo del enlace');
 $comprobar(strpos($obj, 'ht-cta') === false, 'op_objetos: la tarjeta .ht-cta debe haber desaparecido');
-$comprobar(strpos($obj, 'oc-objeto--destacado') !== false, 'op_objetos: falta .oc-objeto--destacado');
-$comprobar(strpos($obj, 'location.hash') !== false, 'op_objetos: falta el script del ancla');
-$comprobar(strpos($obj, 'headerinclude}') < strpos($obj, '<style>'), 'op_objetos: el <style> va despues de headerinclude');
+// Desde la #65 el CSS y el script del catálogo son archivos estáticos (jscripts/objetos_catalogo.*): la plantilla los enlaza
+// después de headerinclude y el ancla #ID se resuelve en el script.
+$css = file_get_contents(__DIR__ . '/../../jscripts/objetos_catalogo.css');
+$js = file_get_contents(__DIR__ . '/../../jscripts/objetos_catalogo.js');
+$comprobar(strpos($css, 'oc-icono--destacado') !== false, 'op_objetos: falta .oc-icono--destacado en la hoja');
+$comprobar(strpos($js, 'location.hash') !== false, 'op_objetos: falta el script del ancla');
+$comprobar(strpos($obj, 'headerinclude}') < strpos($obj, 'objetos_catalogo.css'), 'op_objetos: la hoja va despues de headerinclude');
+$comprobar(strpos($obj, 'objetos_catalogo.js') !== false, 'op_objetos: falta el enlace al script');
 
-// Sin "$" en el script (la interpolacion {$..} de MyBB lo rompe): solo se comprueba el script.
-$i = strpos($obj, '<script>');
-$comprobar($i !== false && strpos(substr($obj, $i, strpos($obj, '</script>') - $i), '$') === false, 'op_objetos: hay "$" en el script');
+// Sin "$" en la plantilla fuera de las variables (la interpolacion {$..} de MyBB lo rompe) y sin script en linea.
+$sin_variables = preg_replace('/\{\$[A-Za-z_>\'\[\]-]+\}/', '', $obj);
+$comprobar(strpos($sin_variables, '$') === false, 'op_objetos: hay "$" fuera de las variables');
+$comprobar(!preg_match('#<script(?![^>]*\ssrc=)#i', $obj), 'op_objetos: hay un script en linea');
 
 $comprobar(strpos($tec, 'ct-btn ct-btn--secundario" href="/op/historial_objetos.php"') !== false && strpos($tec, 'fa-boxes-stacked') !== false, 'historial_tecnicas: falta el enlace');
 $comprobar(strpos($obj, "\xE2\x80\x94") === false, 'op_objetos: raya larga');

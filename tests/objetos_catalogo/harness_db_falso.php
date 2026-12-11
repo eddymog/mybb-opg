@@ -106,6 +106,7 @@ function evaluar_plantilla($ruta, $vars)
     foreach ($vars as $nombre_variable => $valor_variable) {
         $$nombre_variable = $valor_variable;
     }
+    $mybb = (object) array('asset_url' => 'https://foro.example');
     $headerinclude = '';
     $header = '';
     $footer = '';
@@ -117,7 +118,7 @@ function evaluar_plantilla($ruta, $vars)
 /** Lo que debe salir: la plantilla en bruto con cada {$variable} sustituida por su valor, sin interpretar nada. */
 function pagina_esperada($ruta, $vars)
 {
-    $pares = array('{$headerinclude}' => '', '{$header}' => '', '{$footer}' => '');
+    $pares = array('{$headerinclude}' => '', '{$header}' => '', '{$footer}' => '', '{$mybb->asset_url}' => 'https://foro.example');
     foreach ($vars as $nombre => $valor) {
         $pares['{$' . $nombre . '}'] = $valor;
     }
