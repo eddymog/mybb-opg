@@ -116,7 +116,12 @@ $neg2 = fila(array('objeto_id' => 'NEG202', 'tier' => '5', 'exclusivo' => '1', '
 p('negro sin precio', opg_oc_vias($neg2), array('negro' => array('berries' => null)));
 p('negro tier 6 no', opg_oc_vias(fila(array('tier' => '6', 'exclusivo' => '1', 'negro' => '1'))), array());
 p('negro tier 0 no', opg_oc_vias(fila(array('tier' => '0', 'exclusivo' => '1', 'negro' => '1'))), array());
-p('negro precio vacio', opg_oc_vias(fila(array('tier' => '2', 'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '')))['negro']['berries'], null);
+p('negro precio vacio sin via', opg_oc_vias(fila(array('tier' => '2', 'exclusivo' => '1', 'negro' => '1', 'negro_berries' => ''))), array());
+p('negro precio 0 sin via', opg_oc_vias(fila(array('tier' => '2', 'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '0'))), array());
+p('negro precio 0 origen recompensa', opg_oc_origen(fila(array('tier' => '2', 'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '0')), array()), 'recompensa');
+p('negro id con sufijo sin via', opg_oc_vias(fila(array('objeto_id' => 'ABC001-2', 'tier' => '2', 'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '500'))), array());
+p('negro id con guion sin cifras si', array_keys(opg_oc_vias(fila(array('objeto_id' => 'ABC-X', 'tier' => '2', 'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '500')))), array('negro'));
+p('negro precio normal', opg_oc_vias(fila(array('tier' => '2', 'exclusivo' => '1', 'negro' => '1', 'negro_berries' => '1200'))), array('negro' => array('berries' => 1200)));
 
 // Tienda y fabricación a la vez; negro con tienda no es origen negro
 $ambas = fila(array('objeto_id' => 'ESP101', 'tier' => '2', 'exclusivo' => '0', 'berries' => '300', 'oficio' => 'Herrero', 'nivel' => '1', 'berriesCrafteo' => '200', 'tiempo_creacion' => '2'));

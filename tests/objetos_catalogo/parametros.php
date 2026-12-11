@@ -109,6 +109,8 @@ p('q 4 bytes', $r['filtros']['q'], 'espada  fuego');
 p('q 4 bytes sin bytes largos', preg_match('/[\x{10000}-\x{10FFFF}]/u', $r['filtros']['q']), 0);
 $r = opg_oc_leer_parametros(array('q' => str_repeat('ñ', 300)));
 p('q largo', mb_strlen($r['filtros']['q'], 'UTF-8'), 120);
+$r = opg_oc_leer_parametros(array('q' => str_repeat('a', 119) . ' bbb'));
+p('q recorte sin espacio final', $r['filtros']['q'], str_repeat('a', 119));
 $r = opg_oc_leer_parametros(array('q' => "a\xFFb"));
 p('q utf8 roto', array($r['filtros']['q'], $r['invalido']), array('', true));
 $r = opg_oc_leer_parametros(array('q' => "' OR 1=1 --"));

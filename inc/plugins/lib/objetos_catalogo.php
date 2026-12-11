@@ -209,9 +209,15 @@ function opg_oc_vias($fila)
             'exclusiva' => count($uids) > 0,
         );
     }
-    if (opg_oc_es_valor($g('negro'), '1') && $tier >= 1 && $tier <= 5) {
-        $precio = trim((string) $g('negro_berries'));
-        $vias['negro'] = array('berries' => (!is_numeric($precio) || (int) $precio >= 9999999) ? null : (int) $precio);
+    // Mercado negro: misma regla que op/mercado_negro.php (lineas ~80-100 y ~160-172): negro = '1', tier 1 a 5, el id
+    // no termina en -<cifras> (las creaciones unicas ya salieron arriba) y negro_berries > 0 (con 0 el objeto solo se
+    // vende entre jugadores en el bazar). 9999999 sigue siendo via negro, sin precio fijado (berries null).
+    if (opg_oc_es_valor($g('negro'), '1') && $tier >= 1 && $tier <= 5
+        && preg_match('/-\d+$/', (string) $g('objeto_id')) !== 1) {
+        $precio = opg_oc_entero($g('negro_berries'));
+        if ($precio > 0) {
+            $vias['negro'] = array('berries' => $precio >= 9999999 ? null : $precio);
+        }
     }
     return $vias;
 }
@@ -428,7 +434,7 @@ function opg_oc_leer_parametros($entrada, $con_sesion = false)
         } else {
             $q = (string) preg_replace('/[\x{10000}-\x{10FFFF}]/u', '', $q);
             $q = trim((string) preg_replace('/[\x00-\x1f\x7f]+/', ' ', $q));
-            $f['q'] = mb_substr($q, 0, 120, 'UTF-8');
+            $f['q'] = rtrim(mb_substr($q, 0, 120, 'UTF-8'));
         }
     }
 
