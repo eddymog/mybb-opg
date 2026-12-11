@@ -197,9 +197,14 @@ function opg_oc_html_kits($item, $ctx = array())
     };
     $kit = opg_oc_datos_kit($item);
     if ($kit !== null) {
+        // Un enlace por oficio al que sirve el kit: el filtro `oficio` es exacto, así que la familia no recoge a sus especialidades.
+        $enlaces = '';
+        foreach (array_merge(array($kit['oficio']), $kit['especialidades']) as $of) {
+            $enlaces .= $enlace(opg_oc_url(array(), array('oficio' => $of)), opg_oc_texto_kits('enlace_kit', array('oficio' => $of)));
+        }
         return opg_oc_html_banda('kit', 'fa-screwdriver-wrench', opg_oc_texto_kits('titulo_kit'),
             '<p>' . opg_objetos_vh_h(opg_oc_texto_kits('kit', $kit)) . '</p>'
-            . $enlace(opg_oc_url(array(), array('oficio' => $kit['oficio'])), opg_oc_texto_kits('enlace_kit', $kit)));
+            . $enlaces);
     }
     // La nota de un objeto fabricable solo sale cuando la página aporta los kits que hay (así no enlaza a un filtro vacío).
     $para = $kits === null ? null : opg_oc_kits_para($item, $kits);

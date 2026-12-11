@@ -1262,20 +1262,16 @@ function opg_oc_kits_para($item, $kits = null)
     return null;
 }
 
-/** Oficio con sus especialidades: "Artesano (y sus especialidades: Herrero y Modista)". */
-function opg_oc_texto_con_especialidades($oficio, $especialidades)
+/** Lista "A", "A y B" o "A, B y C". */
+function opg_oc_texto_lista($nombres)
 {
-    if (!$especialidades) {
-        return $oficio;
-    }
-    $ultimo = array_pop($especialidades);
-    $lista = $especialidades ? implode(', ', $especialidades) . ' y ' . $ultimo : $ultimo;
-    return $oficio . ' (y sus especialidades: ' . $lista . ')';
+    $ultimo = array_pop($nombres);
+    return $nombres ? implode(', ', $nombres) . ' y ' . $ultimo : (string) $ultimo;
 }
 
 /**
- * Textos de los kits, en un solo sitio para ajustarlos (los valida el Game Designer). Devuelve texto plano, sin escapar.
- * Claves: 'titulo_fabricable', 'titulo_kit', 'fabricable' (v: familia), 'kit' (v: oficio, pct, especialidades),
+ * Textos de los kits, en un solo sitio para ajustarlos (validados por el Game Designer). Devuelve texto plano, sin
+ * escapar. Claves: 'titulo_fabricable', 'titulo_kit', 'fabricable' (v: familia), 'kit' (v: oficio, pct, especialidades),
  * 'enlace_fabricable' (v: familia), 'enlace_kit' (v: oficio).
  */
 function opg_oc_texto_kits($clave, $v = array())
@@ -1290,11 +1286,13 @@ function opg_oc_texto_kits($clave, $v = array())
             return 'Kit de fabricación';
         case 'fabricable':
             return 'Puedes abaratar su fabricación con un kit de ' . $g('familia')
-                . ': −10 % por tier del kit (de T1 a T5), en coste y en tiempo.';
+                . ': reduce el coste y el tiempo un 10 % por cada tier del kit (de T1 a T5, hasta un 50 %). '
+                . 'El kit se consume al fabricar y su descuento se acumula con los demás.';
         case 'kit':
-            return 'Abarata la fabricación de los objetos de '
-                . opg_oc_texto_con_especialidades($g('oficio'), isset($v['especialidades']) ? $v['especialidades'] : array())
-                . ' un ' . (int) $g('pct') . ' %, en coste y en tiempo.';
+            $esp = isset($v['especialidades']) && is_array($v['especialidades']) ? $v['especialidades'] : array();
+            $de = $g('oficio') . ($esp ? ' (y de sus especialidades, ' . opg_oc_texto_lista($esp) . ')' : '');
+            return 'Con este kit, fabricar objetos de ' . $de . ' cuesta un ' . (int) $g('pct') . ' % menos y tarda un '
+                . (int) $g('pct') . ' % menos. Se consume al fabricar y su descuento se acumula con los demás.';
         case 'enlace_fabricable':
             return 'Ver los kits de ' . $g('familia');
         case 'enlace_kit':

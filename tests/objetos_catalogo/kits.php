@@ -68,7 +68,8 @@ p('cartografo sin tilde', opg_oc_familia_de('CARTOGRAFO'), 'Navegante');
 
 // El mapa del JS (op_crafteo.html) también coincide con la copia (salvo las identidades, que el JS no lista).
 $js = file_get_contents(__DIR__ . '/../../templates/One_Piece_Gaiden_Templates/op_crafteo.html');
-if ($js !== false && preg_match("/const mapeo = \{(.*?)\};/s", $js, $mj) === 1) {
+t('se encuentra el mapa de op_crafteo.html', $js !== false && preg_match("/const mapeo = \{(.*?)\};/s", $js, $mj) === 1);
+if (isset($mj[1])) {
     preg_match_all("/'([^']+)':\s*'([^']+)'/", $mj[1], $pares, PREG_SET_ORDER);
     $mapa_js = array();
     foreach ($pares as $par) {
@@ -127,25 +128,25 @@ p('oficio con tilde distinta', opg_oc_kits_para(item(array('oficio' => 'Medico')
 
 // ── Textos ─────────────────────────────────────────────────────────────────────────────────────────
 p('texto fabricable', opg_oc_texto_kits('fabricable', array('familia' => 'Artesano')),
-    'Puedes abaratar su fabricación con un kit de Artesano: −10 % por tier del kit (de T1 a T5), en coste y en tiempo.');
+    'Puedes abaratar su fabricación con un kit de Artesano: reduce el coste y el tiempo un 10 % por cada tier del kit (de T1 a T5, hasta un 50 %). El kit se consume al fabricar y su descuento se acumula con los demás.');
 p('texto kit con especialidades', opg_oc_texto_kits('kit', array('oficio' => 'Artesano', 'pct' => 30, 'especialidades' => array('Herrero', 'Modista'))),
-    'Abarata la fabricación de los objetos de Artesano (y sus especialidades: Herrero y Modista) un 30 %, en coste y en tiempo.');
-p('texto kit con tres especialidades', opg_oc_texto_con_especialidades('X', array('A', 'B', 'C')), 'X (y sus especialidades: A, B y C)');
+    'Con este kit, fabricar objetos de Artesano (y de sus especialidades, Herrero y Modista) cuesta un 30 % menos y tarda un 30 % menos. Se consume al fabricar y su descuento se acumula con los demás.');
+p('lista de tres', opg_oc_texto_lista(array('A', 'B', 'C')), 'A, B y C');
 p('texto kit sin especialidades', opg_oc_texto_kits('kit', array('oficio' => 'Herrero', 'pct' => 10, 'especialidades' => array())),
-    'Abarata la fabricación de los objetos de Herrero un 10 %, en coste y en tiempo.');
+    'Con este kit, fabricar objetos de Herrero cuesta un 10 % menos y tarda un 10 % menos. Se consume al fabricar y su descuento se acumula con los demás.');
 p('clave desconocida', opg_oc_texto_kits('nada'), '');
 foreach (array('titulo_fabricable', 'titulo_kit', 'fabricable', 'kit', 'enlace_fabricable', 'enlace_kit') as $c) {
-    no_tiene('sin raya larga en ' . $c, opg_oc_texto_kits($c, array('familia' => 'A', 'oficio' => 'B', 'pct' => 10)), '—');
+    no_tiene('sin raya larga en ' . $c, opg_oc_texto_kits($c, array('familia' => 'A', 'oficio' => 'B', 'pct' => 10)), "\xE2\x80\x94");
 }
 
 // ── HTML ───────────────────────────────────────────────────────────────────────────────────────────
 $ctx = array('kits' => $existentes);
 $h = opg_oc_html_kits($herrero, $ctx);
 tiene('fabricable: banda', $h, 'oc-via oc-via--kit');
-tiene('fabricable: texto', $h, 'Puedes abaratar su fabricación con un kit de Artesano: −10 % por tier del kit (de T1 a T5), en coste y en tiempo.');
+tiene('fabricable: texto', $h, 'Puedes abaratar su fabricación con un kit de Artesano: reduce el coste y el tiempo un 10 % por cada tier del kit (de T1 a T5, hasta un 50 %). El kit se consume al fabricar y su descuento se acumula con los demás.');
 tiene('fabricable: enlace al filtro de kits', $h, 'href="/op/objetos.php?categoria=Materiales&amp;subcategoria=Artesano"');
 tiene('fabricable: texto del enlace', $h, 'Ver los kits de Artesano');
-no_tiene('fabricable: no es el texto del kit', $h, 'Abarata la fabricación');
+no_tiene('fabricable: no es el texto del kit', $h, 'Con este kit');
 p('familia sin kits no pinta nada', opg_oc_html_kits($cocina_sin_kit, $ctx), '');
 p('sin contexto de kits un fabricable no pinta (no cambia lo existente)', opg_oc_html_kits($herrero), '');
 t('sin contexto un kit sí pinta', opg_oc_html_kits($kit3) !== '');
@@ -155,7 +156,12 @@ p('un objeto no fabricable no pinta', opg_oc_html_kits($no_fab, $ctx), '');
 
 $h = opg_oc_html_kits($kit3, $ctx);
 tiene('kit: banda', $h, 'oc-via--kit');
-tiene('kit: texto', $h, 'Abarata la fabricación de los objetos de Artesano (y sus especialidades: Herrero y Modista) un 30 %');
+tiene('kit: texto', $h, 'Con este kit, fabricar objetos de Artesano (y de sus especialidades, Herrero y Modista) cuesta un 30 % menos');
+tiene('kit: enlace a Herrero', $h, 'href="/op/objetos.php?oficio=Herrero"');
+tiene('kit: enlace a Modista', $h, 'href="/op/objetos.php?oficio=Modista"');
+tiene('kit: texto de enlace Modista', $h, 'Ver los objetos de Modista');
+p('kit de familia: tres enlaces', substr_count($h, 'class="oc-enlace"'), 3);
+p('kit de especialidad suelta: un enlace', substr_count(opg_oc_html_kits(item(array('categoria' => 'Materiales', 'subcategoria' => 'Herrero', 'tier' => '2')), $ctx), 'class="oc-enlace"'), 1);
 tiene('kit: enlace al filtro por oficio', $h, 'href="/op/objetos.php?oficio=Artesano"');
 no_tiene('kit: no es el texto del fabricable', $h, 'Puedes abaratar');
 p('Partes no pinta nada', opg_oc_html_kits($partes, $ctx), '');
@@ -175,7 +181,7 @@ $f = opg_oc_html_ficha($herrero, $ctx);
 tiene('ficha: lleva la banda de kits', $f, 'oc-via--kit');
 t('ficha: los kits van dentro de Cómo conseguirlo, tras la fabricación', strpos($f, 'oc-via--fabricacion') < strpos($f, 'oc-via--kit') && strpos($f, 'oc-via--kit') < strpos($f, '</section>'));
 no_tiene('ficha de un objeto no fabricable sin kits', opg_oc_html_ficha($no_fab, $ctx), 'oc-via--kit');
-tiene('ficha de un kit', opg_oc_html_ficha($kit3, $ctx), 'Abarata la fabricación');
+tiene('ficha de un kit', opg_oc_html_ficha($kit3, $ctx), 'Con este kit');
 no_tiene('ficha de Partes sin kits', opg_oc_html_ficha($partes, $ctx), 'oc-via--kit');
 tiene('tarjeta con contexto', opg_oc_html_objeto($herrero, $ctx), 'oc-via--kit');
 no_tiene('sin contexto la ficha de un fabricable no cambia', opg_oc_html_ficha($herrero), 'oc-via--kit');
@@ -197,7 +203,7 @@ $r = opg_oc_construir($db, array(), array('uid' => 0, 'es_staff' => false));
 $lst = $r['vars']['oc_listado'];
 tiene('página: el objeto fabricable de Herrero enlaza a los kits de Artesano', $lst, 'Puedes abaratar su fabricación con un kit de Artesano');
 tiene('página: enlace al filtro de kits', $lst, 'href="/op/objetos.php?categoria=Materiales&amp;subcategoria=Artesano"');
-tiene('página: el kit dice cuánto abarata', $lst, 'un 30 %');
+tiene('página: el kit dice cuánto abarata', $lst, 'cuesta un 30 % menos y tarda un 30 % menos');
 p('página: solo dos bandas de kit (Mercader no tiene kits, Partes no es kit)', substr_count($lst, 'oc-via oc-via--kit'), 2);
 
 // ── Comprobación de cordura con datos reales (si el volcado existe) ────────────────────────────────
