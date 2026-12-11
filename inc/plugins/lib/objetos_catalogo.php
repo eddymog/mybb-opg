@@ -987,8 +987,11 @@ function opg_oc_sql_coincide($db, $q)
     return "`nombre` LIKE '%{$l}%' OR `objeto_id` LIKE '%{$l}%' OR `descripcion` LIKE '%{$l}%' OR `efecto` LIKE '%{$l}%'";
 }
 
-/** Q3: catálogo ligero completo (sin textos largos), con la búsqueda resuelta como columna `oc_coincide`. */
-function opg_oc_sql_catalogo($db, $q)
+/**
+ * El `WHERE` de la regla del catálogo (`custom = 0`, categoría de la lista blanca, sin excluidos), sin la palabra
+ * WHERE. Lo comparten Q3 (el listado) y la consulta de la ficha (#63): así un objeto solo se puede abrir si también se lista.
+ */
+function opg_oc_sql_condicion_catalogo($db)
 {
     $cats = array();
     foreach (opg_oc_categorias() as $c) {
@@ -1003,11 +1006,17 @@ function opg_oc_sql_catalogo($db, $q)
     foreach ($ex['prefijos'] as $p) {
         $cond .= " AND `objeto_id` NOT LIKE '" . $db->escape_string_like($p) . "%'";
     }
+    return $cond;
+}
+
+/** Q3: catálogo ligero completo (sin textos largos), con la búsqueda resuelta como columna `oc_coincide`. */
+function opg_oc_sql_catalogo($db, $q)
+{
     // `negro` y `negro_berries` siguen en la consulta: la regla interna del marcador 'negro' (opg_oc_vias) las necesita.
     return 'SELECT `id`, `objeto_id`, `nombre`, `categoria`, `subcategoria`, `tier`, `imagen_id`, `imagen_avatar`, `imagen`, `berries`, '
         . '`exclusivo`, `invisible`, `negro`, `negro_berries`, `oficio`, `nivel`, `comerciable`, `crafteo_usuarios`, `berriesCrafteo`, '
         . '`tiempo_creacion`, `desbloquear`, `fecha_creacion`, (' . opg_oc_sql_coincide($db, $q) . ') AS `oc_coincide` '
-        . 'FROM `mybb_op_objetos` WHERE ' . $cond . ' ORDER BY `categoria`, `subcategoria`, `tier`, `nombre`, `id`';
+        . 'FROM `mybb_op_objetos` WHERE ' . opg_oc_sql_condicion_catalogo($db) . ' ORDER BY `categoria`, `subcategoria`, `tier`, `nombre`, `id`';
 }
 
 /** Q1: inventario del visor con el id interno de cada objeto, su `custom`, fecha y cantidad. */
@@ -1302,4 +1311,150 @@ function opg_oc_texto_kits($clave, $v = array())
             return 'Ver los objetos de ' . $g('oficio');
     }
     return '';
+}
+
+// ── F. Ficha bajo demanda (#63, 215 sección 12.3) ─────────────────────────────────────────────────
+//
+// `GET /op/objetos.php?ficha=<id interno>` devuelve el panel de un objeto. Como máximo seis consultas: inventario del
+// visor (con sesión), la ficha (siempre), bases de las copias del visor (solo si tiene copias de otros objetos),
+// renombres (solo si alguna base no se resuelve), nombres de las recetas exclusivas y kits (solo si hacen falta).
+
+/** Id interno pedido en `ficha`: entero de 1 a 9 cifras mayor que 0, o null (array, vacío, signo, espacios, no numérico). */
+function opg_oc_id_ficha($valor)
+{
+    if (!is_string($valor) || $valor === '' || strlen($valor) > 9 || !ctype_digit($valor) || (int) $valor <= 0) {
+        return null;
+    }
+    return (int) $valor;
+}
+
+/**
+ * Consulta de la ficha: columnas explícitas (nunca `SELECT *`), un solo id entero y la misma condición que Q3.
+ * `fusion_tipo` y `engastes` solo se seleccionan para el staff.
+ */
+function opg_oc_sql_ficha($db, $id, $es_staff)
+{
+    return 'SELECT `id`, `objeto_id`, `nombre`, `categoria`, `subcategoria`, `tier`, `imagen_id`, `imagen_avatar`, `imagen`, `berries`, '
+        . '`exclusivo`, `invisible`, `negro`, `negro_berries`, `oficio`, `nivel`, `comerciable`, `crafteo_usuarios`, `berriesCrafteo`, '
+        . '`tiempo_creacion`, `desbloquear`, `fecha_creacion`, '
+        . '`descripcion`, `efecto`, `dano`, `bloqueo`, `alcance`, `escalado`, `requisitos`, `espacios`, `cantidadMaxima`, `editable`'
+        . ($es_staff ? ', `fusion_tipo`, `engastes`' : '')
+        . ' FROM `mybb_op_objetos` WHERE `id` = ' . (int) $id . ' AND ' . opg_oc_sql_condicion_catalogo($db) . ' LIMIT 1';
+}
+
+/** Objetos base (de catálogo) con esos ids de objeto, para resolver las copias del visor sin cargar el catálogo. */
+function opg_oc_sql_bases($db, $prefijos)
+{
+    $lista = array();
+    foreach (array_slice(array_values(array_unique(array_map('strval', is_array($prefijos) ? $prefijos : array()))), 0, 200) as $p) {
+        $lista[] = "'" . $db->escape_string($p) . "'";
+    }
+    return 'SELECT `id`, `objeto_id`, `custom` FROM `mybb_op_objetos` WHERE `objeto_id` IN (' . ($lista ? implode(',', $lista) : "''")
+        . ') AND ' . opg_oc_sql_condicion_catalogo($db);
+}
+
+/** Subcategorías y tiers de los materiales del catálogo (los kits que existen), sin cargar el catálogo entero. */
+function opg_oc_sql_kits($db)
+{
+    return "SELECT DISTINCT `subcategoria`, `tier` FROM `mybb_op_objetos` WHERE " . opg_oc_sql_condicion_catalogo($db)
+        . " AND `categoria` = 'Materiales' AND `tier` > 0";
+}
+
+/**
+ * Lee y prepara la ficha de un objeto. Devuelve array(estado ('ok', 'no_existe' o 'error'), item (con `detalle`),
+ * nombres (uid => nombre), kits (opg_oc_kits_existentes), consultas).
+ * Con sesión resuelve "Lo tienes" y "Tienes una copia" como la página: las copias propias se asignan a su objeto base
+ * por prefijo (el propio objeto, un objeto del catálogo o, como último recurso, un renombre).
+ */
+function opg_oc_consultar_ficha($db, $id, $uid, $es_staff)
+{
+    $r = array('estado' => 'ok', 'item' => null, 'nombres' => array(), 'kits' => array(), 'consultas' => 0);
+    $error = function () use (&$r) {
+        $r['estado'] = 'error';
+        $r['item'] = null;
+        return $r;
+    };
+    $uid = max(0, (int) $uid);
+    $es_staff = $uid > 0 && (bool) $es_staff;
+    $r['consultas']++;
+    $filas = opg_objetos_vh_leer_filas($db, opg_oc_sql_ficha($db, $id, $es_staff));
+    if ($filas === false) {
+        return $error();
+    }
+    if (!$filas || (int) $filas[0]['id'] !== (int) $id || !opg_oc_en_catalogo($filas[0])) {
+        $r['estado'] = 'no_existe';
+        return $r;
+    }
+    $fila = $filas[0];
+    $inv = array();
+    $mapa = opg_objetos_alias_construir(array());
+    $catalogo = array($fila);
+    if ($uid > 0) {
+        $r['consultas']++;
+        $inv = opg_objetos_vh_leer_filas($db, opg_oc_sql_inventario($uid));
+        if ($inv === false) {
+            return $error();
+        }
+        // Prefijos de las copias del visor que no son de este objeto.
+        $propio = opg_objetos_clave_id($fila['objeto_id']);
+        $ajenos = array();
+        foreach ($inv as $i) {
+            if (!empty($i['custom']) && ($p = opg_objetos_copia_prefijo($i['objeto_id'])) !== null && opg_objetos_clave_id($p) !== $propio) {
+                $ajenos[opg_objetos_clave_id($p)] = $p;
+            }
+        }
+        if ($ajenos) {
+            $r['consultas']++;
+            $bases = opg_objetos_vh_leer_filas($db, opg_oc_sql_bases($db, array_values($ajenos)));
+            if ($bases === false) {
+                return $error();
+            }
+            foreach ($bases as $b) {
+                unset($ajenos[opg_objetos_clave_id($b['objeto_id'])]);
+                $catalogo[] = $b;
+            }
+            if ($ajenos) {
+                $r['consultas']++;
+                $alias = opg_objetos_vh_leer_filas($db, opg_oc_sql_renombres($db));
+                if ($alias === false) {
+                    return $error();
+                }
+                $mapa = opg_objetos_alias_construir($alias);
+            }
+        }
+    }
+    $visor = opg_objetos_visor($uid, $es_staff, $inv, $mapa, $catalogo);
+    $items = opg_oc_preparar(array($fila), '', $mapa, $visor, $inv);
+    if (!$items) {
+        $r['estado'] = 'no_existe';
+        return $r;
+    }
+    $item = $items[0];
+    $detalle = $fila;
+    if (!$es_staff) {
+        unset($detalle['fusion_tipo'], $detalle['engastes']);
+    }
+    $item['detalle'] = $detalle;
+    $r['item'] = $item;
+    if ($item['uids_receta']) {
+        $r['consultas']++;
+        $nombres = opg_objetos_vh_consultar_nombres($db, $item['uids_receta']);
+        if ($nombres === false) {
+            return $error();
+        }
+        $r['nombres'] = $nombres;
+    }
+    if (opg_oc_kits_para($item, null) !== null) {
+        $r['consultas']++;
+        $kits = opg_objetos_vh_leer_filas($db, opg_oc_sql_kits($db));
+        if ($kits === false) {
+            return $error();
+        }
+        $its = array();
+        foreach ($kits as $k) {
+            $its[] = opg_oc_preparar_item(array('categoria' => 'Materiales', 'subcategoria' => $k['subcategoria'], 'tier' => $k['tier']));
+        }
+        $r['kits'] = opg_oc_kits_existentes($its);
+    }
+    return $r;
 }

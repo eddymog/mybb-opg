@@ -16,6 +16,19 @@ require_once MYBB_ROOT . 'inc/plugins/lib/objetos_catalogo_vista.php';
 global $templates, $mybb, $db;
 
 $metodo = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
+// Ficha bajo demanda (#63): HTML suelto, sin plantilla. Si llega `ficha`, gana sobre cualquier otro parámetro.
+if (array_key_exists('ficha', $_GET)) {
+    $uid_ficha = (int) $mybb->user['uid'];
+    $respuesta_ficha = opg_oc_construir_ficha($db, $_GET['ficha'], array('uid' => $uid_ficha, 'metodo' => $metodo,
+        'es_staff' => $uid_ficha > 0 && (is_staff($uid_ficha) || is_mod($uid_ficha))));
+    http_response_code($respuesta_ficha['estado']);
+    foreach ($respuesta_ficha['cabeceras'] as $cabecera_ficha) {
+        header($cabecera_ficha);
+    }
+    echo $respuesta_ficha['html'];
+    exit;
+}
+
 if ($metodo !== 'GET' && $metodo !== 'HEAD') {
     header('Allow: GET, HEAD');
     http_response_code(405);
