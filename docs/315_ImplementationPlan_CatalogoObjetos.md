@@ -193,3 +193,18 @@ Cada issue lleva sus propios criterios, porque los worktrees de los agentes sí 
 - [ ] `sh tests/run_all.sh` en verde.
 
 **Depende de.** #57. **Para el usuario.** Nada (librerías). **Reversión.** Revertir el commit.
+
+## 4. Rediseño compacto (revisión 4, 2026-12-10)
+
+El usuario vio la página publicada y pidió un aspecto más minimalista, todos los objetos en una página, datos al pasar el ratón y sin mercado negro (115 sección 15; 215 sección 12). Issues creadas el mismo día:
+
+| Issue | Título | Carril | Interfaz | Depende de |
+|---|---|---|---|---|
+| #62 | [Catálogo de objetos] Quitar el mercado negro del catálogo | normal | no | ninguna |
+| #63 | [Catálogo de objetos] Endpoint de ficha bajo demanda (?ficha=ID) | normal | no | #62 |
+| #64 | [Catálogo de objetos] Listado de iconos en una sola página y filtro de origen como menú | normal | sí | #63 |
+| #65 | [Catálogo de objetos] Plantilla compacta, hoja de estilo y JavaScript del panel | grande | sí | #63 y #64 |
+| #66 | [Catálogo de objetos] Limpieza tras el rediseño compacto | trivial | no | #65 publicada |
+
+Todas comparten `objetos_catalogo.php`, `objetos_catalogo_vista.php` y (la #65) la plantilla, así que van en serie. Publicación sin repetir la transición con listado vacío: #62 y #63 (solo PHP); estáticos de la #65 (sin efecto); #64 con compatibilidad hacia atrás con la plantilla vigente; #65 (primero el PHP, después la plantilla); #66.
+
