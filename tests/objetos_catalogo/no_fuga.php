@@ -169,15 +169,13 @@ foreach (array('visitante', 'visitante con objeto real', 'staff con objeto', 'ju
     no_tiene($nombre . ': el listado no menciona mercado negro', strtolower($r1['vars']['oc_listado']), 'mercado negro');
 }
 
-// ── Comprobaciones estáticas de CSS de la plantilla ────────────────────────────────────────────────
-$css = file_get_contents($plantilla);
-t('foco del resumen: contorno interior (el halo exterior lo recorta overflow:hidden)',
-    preg_match('/\.oc-resumen:focus-visible\s*\{[^}]*outline:\s*3px solid[^}]*outline-offset:\s*-3px[^}]*box-shadow:\s*none/', $css) === 1);
-t('foco de los enlaces de la ficha: contorno',
-    preg_match('/\.oc-objeto \.oc-ficha :focus-visible\s*\{[^}]*outline:\s*3px solid[^}]*box-shadow:\s*none/', $css) === 1);
-t('respaldo de :has separado: regla propia de .oc-item--abierto',
-    preg_match('/^\s*\.oc-item--abierto\s*\{\s*grid-column:\s*1 \/ -1;\s*\}/m', $css) === 1);
-t('regla :has propia', preg_match('/^\s*\.oc-item:has\(> \.oc-objeto\[open\]\)\s*\{\s*grid-column:\s*1 \/ -1;\s*\}/m', $css) === 1);
+// ── Comprobaciones estáticas de la hoja de estilo (desde la #65 es jscripts/objetos_catalogo.css) ──────
+$css = file_get_contents(__DIR__ . '/../../jscripts/objetos_catalogo.css');
+t('foco del icono: contorno visible que ningún ancestro recorta',
+    preg_match('/\.oc-icono:focus-visible\s*\{[^}]*outline:\s*3px solid[^}]*outline-offset:\s*1px/', $css) === 1);
+t('foco general de la página: contorno', preg_match('/\.oc-pagina :focus-visible\s*\{[^}]*outline:\s*3px solid/', $css) === 1);
+t('el icono no recorta su contorno (sin overflow:hidden)', preg_match('/\.oc-icono\s*\{[^}]*overflow:\s*hidden/', $css) === 0);
+t('la fila de ficha sin JavaScript ocupa todo el ancho', preg_match('/\.oc-ficha-fila\s*\{[^}]*grid-column:\s*1 \/ -1/', $css) === 1);
 t('ninguna regla junta :has con la clase de respaldo', preg_match('/\.oc-item--abierto\s*,[^{]*:has\(/', $css) === 0);
 
 if ($fallos > 0) {

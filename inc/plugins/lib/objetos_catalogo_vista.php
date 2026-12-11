@@ -452,7 +452,9 @@ function opg_oc_html_objeto($item, $ctx = array())
         . opg_oc_html_insignias($item, $ctx) . '</a>';
     $html = '<li class="oc-item">' . $enlace . '</li>';
     if ($abierto) {
-        $html .= '<li class="oc-ficha-fila">' . opg_oc_html_panel($ctx['objeto_abierto'], $ctx) . '</li>';
+        $cierre = isset($ctx['url_base']) ? (string) $ctx['url_base'] : OPG_OC_URL;
+        $html .= '<li class="oc-ficha-fila">' . opg_oc_html_panel($ctx['objeto_abierto'], $ctx)
+            . '<div class="oc-cierre-ficha"><a href="' . $cierre . '"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Cerrar ficha</a></div></li>';
     }
     return $html;
 }

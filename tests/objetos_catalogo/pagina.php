@@ -221,8 +221,10 @@ foreach (array_unique($m[1]) as $nombre) {
     t("la plantilla usa {$nombre}: la construye la librería", array_key_exists($nombre, $r['vars']));
 }
 foreach (array_keys($r['vars']) as $nombre) {
-    // oc_opciones_origen es nueva (la usará la plantilla de la #65): la vigente no la pinta.
-    t("la librería construye {$nombre}: la plantilla la usa", in_array($nombre, $m[1], true) || $nombre === 'oc_opciones_origen');
+    // oc_origen_oculto, oc_chips_origen y oc_paginacion siguen definidas (vacías) solo por compatibilidad con la plantilla
+    // anterior a la #65; la #66 las retirará.
+    $compat = array('oc_origen_oculto', 'oc_chips_origen', 'oc_paginacion');
+    t("la librería construye {$nombre}: la plantilla la usa", in_array($nombre, $m[1], true) || in_array($nombre, $compat, true));
 }
 
 if ($fallos > 0) {
