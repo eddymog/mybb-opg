@@ -1133,3 +1133,170 @@ function opg_oc_consultar_pagina($db, $items_pagina, $es_staff)
     }
     return $r;
 }
+
+// ── E. Kits de fabricación (#61, 215-DP D-8 y D-14) ───────────────────────────────────────────────
+//
+// Fabricar solo cuesta berries; un kit (categoría Materiales) es opcional, gasta una unidad y abarata coste y tiempo
+// un `tier × 10` % (op/crafteo.php). Un kit vale para una receta si su subcategoría coincide, sin tildes ni
+// mayúsculas, con el `oficio` del objeto o con su familia (op_crafteo.html, getOficioBaseParaKit).
+
+/**
+ * Copia pura del mapa de op/functions/op_functions.php (oficioFamilia). No se puede cargar ese archivo en las pruebas;
+ * tests/objetos_catalogo/kits.php compara esta copia con el original para que no se desincronicen.
+ */
+function opg_oc_familias_oficio()
+{
+    return array(
+        'Artesano' => 'Artesano', 'Herrero' => 'Artesano', 'Modista' => 'Artesano',
+        'Médico' => 'Médico', 'Farmacólogo' => 'Médico', 'Doctor' => 'Médico',
+        'Navegante' => 'Navegante', 'Cartógrafo' => 'Navegante', 'Timonel' => 'Navegante',
+        'Inventor' => 'Inventor', 'Biólogo' => 'Inventor', 'Ingeniero' => 'Inventor',
+        'Carpintero' => 'Carpintero', 'Astillero' => 'Carpintero', 'Constructor' => 'Carpintero',
+        'Cocinero' => 'Cocinero', 'Chef' => 'Cocinero', 'Aprovisionador' => 'Cocinero',
+        'Mercader' => 'Mercader', 'Comerciante' => 'Mercader', 'Contrabandista' => 'Mercader',
+        'Investigador' => 'Investigador', 'Periodista' => 'Investigador', 'Arqueólogo' => 'Investigador',
+        'Aventurero' => 'Aventurero', 'Cazador' => 'Aventurero', 'Domador' => 'Aventurero',
+        'Recolector' => 'Recolector', 'Agreste' => 'Recolector', 'Mayorista' => 'Recolector',
+    );
+}
+
+/** Familia de un oficio (comparación plegada: "medico" es Médico). Un oficio que no está en el mapa es su propia familia. */
+function opg_oc_familia_de($oficio)
+{
+    $oficio = trim((string) $oficio);
+    $clave = opg_oc_plegar($oficio);
+    foreach (opg_oc_familias_oficio() as $nombre => $familia) {
+        if (opg_oc_plegar($nombre) === $clave) {
+            return $familia;
+        }
+    }
+    return $oficio;
+}
+
+/** Nombre canónico de un oficio o familia conocidos ('' si no lo es). Sirve para decidir si una subcategoría es un oficio. */
+function opg_oc_oficio_conocido($nombre)
+{
+    $clave = opg_oc_plegar($nombre);
+    if ($clave === '') {
+        return '';
+    }
+    foreach (opg_oc_familias_oficio() as $oficio => $familia) {
+        if (opg_oc_plegar($oficio) === $clave) {
+            return $oficio;
+        }
+    }
+    return '';
+}
+
+/** Especialidades de una familia, sin la propia familia (Artesano: Herrero, Modista). */
+function opg_oc_especialidades($familia)
+{
+    $r = array();
+    $clave = opg_oc_plegar($familia);
+    foreach (opg_oc_familias_oficio() as $oficio => $f) {
+        if (opg_oc_plegar($f) === $clave && opg_oc_plegar($oficio) !== $clave) {
+            $r[] = $oficio;
+        }
+    }
+    return $r;
+}
+
+/** Un kit es un elemento de Materiales cuya subcategoría es un oficio o familia conocidos y cuyo tier es mayor que 0. */
+function opg_oc_es_kit($item)
+{
+    return is_array($item) && isset($item['categoria'], $item['subcategoria'], $item['tier'])
+        && $item['categoria'] === 'Materiales' && (int) $item['tier'] > 0
+        && opg_oc_oficio_conocido($item['subcategoria']) !== '';
+}
+
+/** Subcategorías de kit que hay en el catálogo (plegada => nombre tal cual), a partir de los elementos preparados. */
+function opg_oc_kits_existentes($items)
+{
+    $r = array();
+    foreach (is_array($items) ? $items : array() as $it) {
+        if (opg_oc_es_kit($it)) {
+            $r[opg_oc_plegar($it['subcategoria'])] = $it['subcategoria'];
+        }
+    }
+    return $r;
+}
+
+/**
+ * Datos de un kit para la ficha: array(oficio (nombre canónico), tier, pct (tier × 10), especialidades) o null si
+ * el elemento no es un kit. Las especialidades solo salen si la subcategoría es una familia.
+ */
+function opg_oc_datos_kit($item)
+{
+    if (!opg_oc_es_kit($item)) {
+        return null;
+    }
+    $oficio = opg_oc_oficio_conocido($item['subcategoria']);
+    $familia = opg_oc_familia_de($oficio);
+    $esp = opg_oc_plegar($familia) === opg_oc_plegar($oficio) ? opg_oc_especialidades($familia) : array();
+    return array('oficio' => $oficio, 'tier' => (int) $item['tier'], 'pct' => (int) $item['tier'] * 10, 'especialidades' => $esp);
+}
+
+/**
+ * Kit que sirve a un objeto fabricable: array(familia, subcategoria) o null. `subcategoria` es la subcategoría de kit
+ * a la que enlazar (la familia, o el oficio si solo hay kits con ese nombre). $kits: salida de opg_oc_kits_existentes;
+ * con null no se comprueba (siempre hay nota y se enlaza a la familia); con un array, sin kits no hay nota.
+ */
+function opg_oc_kits_para($item, $kits = null)
+{
+    if (!is_array($item) || !isset($item['vias']['fabricacion'])) {
+        return null;
+    }
+    $oficio = isset($item['vias']['fabricacion']['oficio']) ? trim((string) $item['vias']['fabricacion']['oficio']) : '';
+    if ($oficio === '') {
+        return null;
+    }
+    $familia = opg_oc_familia_de($oficio);
+    if ($kits === null) {
+        return array('familia' => $familia, 'subcategoria' => $familia);
+    }
+    foreach (array($familia, $oficio) as $sub) {
+        if (isset($kits[opg_oc_plegar($sub)])) {
+            return array('familia' => $familia, 'subcategoria' => $kits[opg_oc_plegar($sub)]);
+        }
+    }
+    return null;
+}
+
+/** Lista "A", "A y B" o "A, B y C". */
+function opg_oc_texto_lista($nombres)
+{
+    $ultimo = array_pop($nombres);
+    return $nombres ? implode(', ', $nombres) . ' y ' . $ultimo : (string) $ultimo;
+}
+
+/**
+ * Textos de los kits, en un solo sitio para ajustarlos (validados por el Game Designer). Devuelve texto plano, sin
+ * escapar. Claves: 'titulo_fabricable', 'titulo_kit', 'fabricable' (v: familia), 'kit' (v: oficio, pct, especialidades),
+ * 'enlace_fabricable' (v: familia), 'enlace_kit' (v: oficio).
+ */
+function opg_oc_texto_kits($clave, $v = array())
+{
+    $g = function ($k) use ($v) {
+        return isset($v[$k]) ? $v[$k] : '';
+    };
+    switch ($clave) {
+        case 'titulo_fabricable':
+            return 'Kits de fabricación';
+        case 'titulo_kit':
+            return 'Kit de fabricación';
+        case 'fabricable':
+            return 'Puedes abaratar su fabricación con un kit de ' . $g('familia')
+                . ': reduce el coste y el tiempo un 10 % por cada tier del kit (de T1 a T5, hasta un 50 %). '
+                . 'El kit se consume al fabricar y su descuento se acumula con los demás.';
+        case 'kit':
+            $esp = isset($v['especialidades']) && is_array($v['especialidades']) ? $v['especialidades'] : array();
+            $de = $g('oficio') . ($esp ? ' (y de sus especialidades, ' . opg_oc_texto_lista($esp) . ')' : '');
+            return 'Con este kit, fabricar objetos de ' . $de . ' cuesta un ' . (int) $g('pct') . ' % menos y tarda un '
+                . (int) $g('pct') . ' % menos. Se consume al fabricar y su descuento se acumula con los demás.';
+        case 'enlace_fabricable':
+            return 'Ver los kits de ' . $g('familia');
+        case 'enlace_kit':
+            return 'Ver los objetos de ' . $g('oficio');
+    }
+    return '';
+}
