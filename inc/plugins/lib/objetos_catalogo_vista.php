@@ -940,3 +940,85 @@ function opg_oc_construir($db, $entrada, $sesion)
     $vars['oc_paginacion'] = opg_oc_html_paginacion($f, $pag['pagina'], $pag['paginas']);
     return $salida(false, $consultas, $pag);
 }
+
+// ── Ficha bajo demanda (#63, 215 sección 12.3) ────────────────────────────────────────────────────
+
+/**
+ * Panel de un objeto: cabecera (miniatura grande, nombre, subcategoría y chips de tier, rareza, origen y marcas
+ * personales) más la ficha completa (opg_oc_html_ficha, sin cambios). Es el mismo HTML para el panel flotante y para
+ * la página sin JavaScript.
+ */
+function opg_oc_html_panel($item, $ctx = array())
+{
+    $ctx = is_array($ctx) ? $ctx : array();
+    if (!is_array($item)) {
+        return '';
+    }
+    $rareza = opg_oc_html_clave_rareza(isset($item['rareza']) ? $item['rareza'] : '');
+    $cat = isset($item['categoria']) ? (string) $item['categoria'] : '';
+    $sub = isset($item['subcategoria']) ? (string) $item['subcategoria'] : '';
+    $cabecera = '<header class="oc-panel__cabecera oc-panel__cabecera--' . $rareza . '">'
+        . opg_objetos_vh_miniatura(isset($item['imagen']) ? $item['imagen'] : '', $cat, 72, 'oc-miniatura')
+        . '<div class="oc-panel__titulo"><strong class="oc-nombre">' . opg_objetos_vh_h(isset($item['nombre']) ? $item['nombre'] : '') . '</strong>'
+        . ($sub !== '' ? '<span class="oc-subcategoria">' . opg_objetos_vh_h($sub) . '</span>' : '')
+        . '<span class="oc-chips"><span class="ct-chip oc-tier">Tier ' . opg_objetos_vh_h((int) (isset($item['tier']) ? $item['tier'] : 0)) . '</span>'
+        . opg_oc_html_rareza($rareza)
+        . opg_oc_html_origen(isset($item['origen']) ? $item['origen'] : '')
+        . opg_oc_html_marcas($item, $ctx)
+        . '</span></div></header>';
+    return $cabecera . opg_oc_html_ficha($item, $ctx);
+}
+
+/** Cuerpo de las respuestas de error de la ficha (idéntico para inexistente, excluido, custom y categoría no permitida). */
+function opg_oc_html_ficha_error($estado)
+{
+    $textos = array(400 => 'Petición no válida.', 404 => 'Este objeto ya no está en el catálogo.', 405 => 'Método no permitido.',
+        500 => 'No se pudo cargar la ficha. Inténtalo de nuevo.');
+    $estado = isset($textos[$estado]) ? (int) $estado : 404;
+    return '<p class="oc-panel__error">' . opg_objetos_vh_h($textos[$estado]) . '</p>';
+}
+
+/**
+ * Cabeceras de la respuesta de la ficha (lista de "Nombre: valor"), para que se puedan probar sin `header()`.
+ * Todas las respuestas llevan no-store (la ficha depende de la sesión); el 405 añade `Allow: GET`.
+ */
+function opg_oc_cabeceras_ficha($estado)
+{
+    $h = array('Content-Type: text/html; charset=utf-8', 'Cache-Control: private, no-store, max-age=0', 'Pragma: no-cache',
+        'X-Content-Type-Options: nosniff', 'X-Robots-Tag: noindex');
+    if ((int) $estado === 405) {
+        $h[] = 'Allow: GET';
+    }
+    return $h;
+}
+
+/**
+ * Atiende `?ficha=`: método, validación, consulta y HTML, sin `header()` ni `echo`.
+ * $param: el valor crudo de `$_GET['ficha']`. $sesion: array(uid, es_staff, metodo (por defecto GET)).
+ * Devuelve array(estado (200, 400, 404, 405 o 500), html, cabeceras, consultas).
+ */
+function opg_oc_construir_ficha($db, $param, $sesion)
+{
+    $salida = function ($estado, $html, $consultas = 0) {
+        return array('estado' => $estado, 'html' => $html, 'cabeceras' => opg_oc_cabeceras_ficha($estado), 'consultas' => $consultas);
+    };
+    $metodo = isset($sesion['metodo']) ? strtoupper((string) $sesion['metodo']) : 'GET';
+    if ($metodo !== 'GET') {
+        return $salida(405, opg_oc_html_ficha_error(405));
+    }
+    $id = opg_oc_id_ficha($param);
+    if ($id === null) {
+        return $salida(400, opg_oc_html_ficha_error(400));
+    }
+    $uid = isset($sesion['uid']) ? max(0, (int) $sesion['uid']) : 0;
+    $staff = $uid > 0 && !empty($sesion['es_staff']);
+    $c = opg_oc_consultar_ficha($db, $id, $uid, $staff);
+    if ($c['estado'] === 'error') {
+        return $salida(500, opg_oc_html_ficha_error(500), $c['consultas']);
+    }
+    if ($c['estado'] !== 'ok') {
+        return $salida(404, opg_oc_html_ficha_error(404), $c['consultas']);
+    }
+    $ctx = array('es_staff' => $staff, 'con_sesion' => $uid > 0, 'nombres' => $c['nombres'], 'kits' => $c['kits']);
+    return $salida(200, opg_oc_html_panel($c['item'], $ctx), $c['consultas']);
+}
