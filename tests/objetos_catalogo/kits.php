@@ -183,7 +183,8 @@ t('ficha: los kits van dentro de Cómo conseguirlo, tras la fabricación', strpo
 no_tiene('ficha de un objeto no fabricable sin kits', opg_oc_html_ficha($no_fab, $ctx), 'oc-via--kit');
 tiene('ficha de un kit', opg_oc_html_ficha($kit3, $ctx), 'Con este kit');
 no_tiene('ficha de Partes sin kits', opg_oc_html_ficha($partes, $ctx), 'oc-via--kit');
-tiene('tarjeta con contexto', opg_oc_html_objeto($herrero, $ctx), 'oc-via--kit');
+tiene('panel con contexto', opg_oc_html_panel($herrero, $ctx), 'oc-via--kit');
+no_tiene('la tarjeta ligera no lleva kits', opg_oc_html_objeto($herrero, $ctx), 'oc-via--kit');
 no_tiene('sin contexto la ficha de un fabricable no cambia', opg_oc_html_ficha($herrero), 'oc-via--kit');
 
 
@@ -199,12 +200,17 @@ foreach ($filas as $fl) {
     $db->catalogo[] = $fl;
     $db->detalle[(int) $fl['id']] = fila_det($fl['id']);
 }
-$r = opg_oc_construir($db, array(), array('uid' => 0, 'es_staff' => false));
+$r = opg_oc_construir($db, array('objeto' => 'ESP001'), array('uid' => 0, 'es_staff' => false));
 $lst = $r['vars']['oc_listado'];
 tiene('página: el objeto fabricable de Herrero enlaza a los kits de Artesano', $lst, 'Puedes abaratar su fabricación con un kit de Artesano');
 tiene('página: enlace al filtro de kits', $lst, 'href="/op/objetos.php?categoria=Materiales&amp;subcategoria=Artesano"');
-tiene('página: el kit dice cuánto abarata', $lst, 'cuesta un 30 % menos y tarda un 30 % menos');
-p('página: solo dos bandas de kit (Mercader no tiene kits, Partes no es kit)', substr_count($lst, 'oc-via oc-via--kit'), 2);
+$rk = opg_oc_construir($db, array('objeto' => 'KIT003'), array('uid' => 0, 'es_staff' => false));
+tiene('página: el kit (abierto) dice cuánto abarata', $rk['vars']['oc_listado'], 'cuesta un 30 % menos y tarda un 30 % menos');
+p('página: el objeto abierto lleva una banda de kit', substr_count($lst, 'oc-via oc-via--kit'), 1);
+$r = opg_oc_construir($db, array(), array('uid' => 0, 'es_staff' => false));
+p('página sin objeto=: el listado ligero no lleva bandas de kit', substr_count($r['vars']['oc_listado'], 'oc-via'), 0);
+$r = opg_oc_construir($db, array('objeto' => 'MER001'), array('uid' => 0, 'es_staff' => false));
+p('página: Mercader no tiene kits', substr_count($r['vars']['oc_listado'], 'oc-via--kit'), 0);
 
 // ── Comprobación de cordura con datos reales (si el volcado existe) ────────────────────────────────
 $volcado = getenv('OPG_CATALOGO_REAL');

@@ -71,49 +71,58 @@ function cuenta($html, $aguja)
     return substr_count($html, $aguja);
 }
 
-// ── Página inicial: 48 de 111, agrupada por categoría ─────────────────────────────────────────────
+// ── Una sola página: todos los objetos, agrupados por categoría ────────────────────────────────────
 $r = visita(array());
 $v = $r['vars'];
 p('sin error', $r['error'], false);
-p('visitante: consultas (catálogo, detalle y nombres no hacen falta)', $r['n'], 2);
-p('48 tarjetas en la primera página', cuenta($v['oc_listado'], '<details class="oc-objeto'), 48);
-p('páginas', array($r['pagina'], $r['paginas'], $r['total']), array(1, 3, 111));
-tiene('resumen', $v['oc_resumen'], 'Mostrando 1 a 48 de 111 objetos');
+p('visitante: consultas (solo el catálogo: sin Q4 ni Q5)', $r['n'], 1);
+p('111 iconos en una sola página', cuenta($v['oc_listado'], '<li class="oc-item">'), 111);
+p('sin tarjetas con ficha en línea', cuenta($v['oc_listado'], '<details'), 0);
+p('sin ficha abierta sin objeto=', cuenta($v['oc_listado'], 'oc-ficha-fila'), 0);
+p('páginas', array($r['pagina'], $r['paginas'], $r['total']), array(1, 1, 111));
+p('resumen sin filtros', $v['oc_resumen'], '<div class="ct-resultados-barra"><p class="ct-total">111 objetos</p></div>');
 tiene('categoría con total', $v['oc_listado'], '<h2 class="oc-categoria">Consumibles · 10</h2>');
-tiene('paginación siguiente', $v['oc_paginacion'], 'href="/op/objetos.php?pagina=2"');
-tiene('paginación sin anterior', $v['oc_paginacion'], 'Página 1 de 3');
+tiene('categoría con total (armas)', $v['oc_listado'], '<h2 class="oc-categoria">Armas · 100</h2>');
+tiene('subcategoría con recuento', $v['oc_listado'], '<h3 class="oc-subcategoria">Espadas · 100</h3>');
+no_tiene('sin continuaciones', $v['oc_listado'], 'continúa en la página siguiente');
+no_tiene('sin continuaciones (texto)', $v['oc_listado'], '(continuación)');
+p('sin paginación (compatibilidad: vacía)', $v['oc_paginacion'], '');
+p('sin chips de origen (compatibilidad: vacíos)', $v['oc_chips_origen'], '');
 no_tiene('sin marcas personales', $v['oc_listado'], 'Lo tienes');
 tiene('opciones de categoría con recuento', $v['oc_opciones_categoria'], 'Armas (100)');
 tiene('categoría sin objetos deshabilitada', $v['oc_opciones_categoria'], '<option value="Estructuras" disabled>Estructuras (0)</option>');
-tiene('chip todos con total', $v['oc_chips_origen'], 'Todos <span class="ho-chip-accion__n">111</span>');
+tiene('select de origen: todos', $v['oc_opciones_origen'], '<option value="">Todos</option>');
+tiene('select de origen: recuento de material', $v['oc_opciones_origen'], '>Material de fabricación (');
+tiene('select de origen: opción sin etiqueta', $v['oc_opciones_origen'], 'Sin etiqueta (');
 tiene('opción de tier', $v['oc_opciones_tier_min'], '<option value="3">Tier 3</option>');
 tiene('oficio', $v['oc_opciones_oficio'], 'Alquimista (10)');
 p('sin campo de alcance sin sesión', $v['oc_campo_alcance'], '');
 p('sin nota ni filtros activos', array($v['oc_nota'], $v['oc_filtros_activos']), array('', ''));
 p('sin origen oculto', $v['oc_origen_oculto'], '');
-tiene('detalle de la ficha', $v['oc_listado'], 'Descripción del objeto');
+no_tiene('sin ficha en el listado', $v['oc_listado'], 'Descripción del objeto');
 
-// ── Páginas, recorte y filtros que reinician la página ────────────────────────────────────────────
-$r = visita(array('pagina' => '3'));
-tiene('última página: resumen', $r['vars']['oc_resumen'], 'Mostrando 97 a 111 de 111 objetos');
-p('última página: 15 tarjetas', cuenta($r['vars']['oc_listado'], '<details class="oc-objeto'), 15);
-$r = visita(array('pagina' => '99'));
-p('página fuera de rango: recortada al total', $r['pagina'], 3);
-tiene('página fuera de rango: aviso', $r['vars']['oc_nota'], 'La página pedida no existe. Se muestra la última (3).');
-tiene('página fuera de rango: anterior', $r['vars']['oc_paginacion'], 'rel="prev" href="/op/objetos.php?pagina=2"');
-$r = visita(array('pagina' => '2'));
-tiene('categoría continúa', $r['vars']['oc_listado'], '(continuación)');
-tiene('categoría continúa: aviso', $r['vars']['oc_listado'], 'continúa en la página siguiente');
+// ── pagina se acepta y se ignora; filtros ─────────────────────────────────────────────────────────
+foreach (array('3', '99', '2', '0') as $pg) {
+    $r = visita(array('pagina' => $pg));
+    p("pagina={$pg}: se ignora, 111 iconos", cuenta($r['vars']['oc_listado'], '<li class="oc-item">'), 111);
+    p("pagina={$pg}: sin nota de filtro no válido", $r['vars']['oc_nota'], '');
+    p("pagina={$pg}: una página", array($r['pagina'], $r['paginas']), array(1, 1));
+}
 $r = visita(array('categoria' => 'Consumibles', 'pagina' => '1', 'orden' => 'nombre'));
 p('filtro de categoría: total', $r['total'], 10);
 no_tiene('orden por nombre: sin encabezados', $r['vars']['oc_listado'], '<h2');
+no_tiene('orden por nombre: sin subencabezados', $r['vars']['oc_listado'], '<h3');
+p('orden por nombre: una cuadrícula', cuenta($r['vars']['oc_listado'], '<ul class="oc-grid">'), 1);
 tiene('filtro activo', $r['vars']['oc_filtros_activos'], 'Categoría: Consumibles');
 tiene('filtro activo con enlace de limpieza', $r['vars']['oc_filtros_activos'], 'Limpiar todos');
-tiene('resumen con filtros', $r['vars']['oc_resumen'], 'de 10 objetos · 111 en el catálogo');
+no_tiene('el enlace de quitar filtro no lleva pagina', $r['vars']['oc_filtros_activos'], 'pagina=');
+p('resumen con filtros', $r['vars']['oc_resumen'], '<div class="ct-resultados-barra"><p class="ct-total">10 de 111 objetos</p></div>');
+tiene('enlace del icono conserva los filtros', $r['vars']['oc_listado'], 'href="/op/objetos.php?categoria=Consumibles&amp;orden=nombre&amp;objeto=POC001#POC001"');
 tiene('filtros avanzados cerrados con solo categoría', $r['vars']['oc_avanzados_open'] . '|', '|');
 $r = visita(array('origen' => 'material', 'tier_min' => '1'));
-tiene('origen conserva el filtro en el formulario', $r['vars']['oc_origen_oculto'], '<input type="hidden" name="origen" value="material">');
-tiene('chip de origen activo', $r['vars']['oc_chips_origen'], 'ho-chip-accion--activa');
+tiene('origen conserva el filtro en el formulario (plantilla vigente)', $r['vars']['oc_origen_oculto'], '<input type="hidden" name="origen" value="material">');
+tiene('select de origen: opción elegida', $r['vars']['oc_opciones_origen'], '<option value="material" selected>');
+p('sin chips de origen aunque haya filtro', $r['vars']['oc_chips_origen'], '');
 p('avanzados abiertos con tier', $r['vars']['oc_avanzados_open'], ' open');
 
 // ── Valores manipulados y búsqueda sin resultados ─────────────────────────────────────────────────
@@ -125,37 +134,45 @@ tiene('Mis objetos sin sesión: nota', $r['vars']['oc_nota'], 'Inicia sesión</a
 p('Mis objetos sin sesión: se muestra todo', $r['total'], 111);
 $r = visita(array('rareza' => 'dorado'));
 tiene('sin resultados: estado', $r['vars']['oc_listado'], 'Ningún objeto coincide con estos filtros.');
-no_tiene('sin resultados: sin tarjetas', $r['vars']['oc_listado'], '<details class="oc-objeto');
+no_tiene('sin resultados: sin iconos', $r['vars']['oc_listado'], 'oc-item');
 p('sin resultados: sin paginación', $r['vars']['oc_paginacion'], '');
-tiene('sin resultados: resumen', $r['vars']['oc_resumen'], '0 objetos');
+tiene('sin resultados: resumen', $r['vars']['oc_resumen'], '0 de 111 objetos');
 
 // ── Con sesión ────────────────────────────────────────────────────────────────────────────────────
 $r = visita(array(), 77);
-p('jugador: consultas (inventario, catálogo y detalle)', $r['n'], 3);
+p('jugador: consultas (inventario y catálogo)', $r['n'], 2);
 tiene('jugador: campo de alcance', $r['vars']['oc_campo_alcance'], 'Mis objetos');
 $r = visita(array('alcance' => 'mios', 'categoria' => 'Consumibles'), 77);
 p('Mis objetos: solo el poseído', $r['total'], 1);
-tiene('Mis objetos: marca', $r['vars']['oc_listado'], 'Lo tienes');
-tiene('Mis objetos: cantidad', $r['vars']['oc_listado'], '(4 copias)');
+tiene('Mis objetos: marca', $r['vars']['oc_listado'], 'title="Lo tienes" aria-label="Lo tienes"');
 $r = visita(array('alcance' => 'mios', 'categoria' => 'Armas'), 77);
 tiene('Mis objetos sin resultados', $r['vars']['oc_listado'], 'No tienes ningún objeto que coincida con estos filtros.');
 
 // ── objeto= ───────────────────────────────────────────────────────────────────────────────────────
 $r = visita(array('objeto' => 'ESP098'));
-p('objeto lejano: página 3', $r['pagina'], 3);
-$r2 = visita(array('objeto' => 'ESP098'));
-tiene('objeto lejano: tarjeta abierta y destacada', $r2['vars']['oc_listado'], 'id="ESP098" open>');
-tiene('objeto lejano: clase destacada', $r2['vars']['oc_listado'], 'oc-objeto--destacado" id="ESP098"');
-p('solo una tarjeta abierta', cuenta($r2['vars']['oc_listado'], ' open>'), 1);
-no_tiene('objeto lejano: sin aviso', $r2['vars']['oc_nota'], 'no está en el catálogo');
+$l = $r['vars']['oc_listado'];
+p('objeto=: consultas (catálogo, renombres y detalle)', $r['n'], 3);
+p('objeto=: sigue siendo una página', array($r['pagina'], $r['paginas'], $r['total']), array(1, 1, 111));
+tiene('objeto=: aria-expanded', $l, ' aria-expanded="true">');
+p('objeto=: un solo icono destacado', cuenta($l, 'oc-icono--destacado'), 1);
+p('objeto=: un solo aria-expanded', cuenta($l, 'aria-expanded'), 1);
+p('objeto=: una sola fila de ficha', cuenta($l, '<li class="oc-ficha-fila">'), 1);
+t('objeto=: la fila va justo después de su icono', preg_match('#id="ESP098"[^>]*aria-expanded="true">(?:(?!</li>).)*</a></li><li class="oc-ficha-fila"><header class="oc-panel__cabecera#s', $l) === 1);
+tiene('objeto=: panel con la descripción', $l, 'Descripción del objeto');
+tiene('objeto=: Ver historial', $l, 'Ver historial');
+no_tiene('objeto=: sin aviso', $r['vars']['oc_nota'], 'no está en el catálogo');
 $r = visita(array('objeto' => 'esp098', 'pagina' => '1'));
-p('objeto sin distinguir mayúsculas y con pagina que no manda', $r['pagina'], 3);
+tiene('objeto sin distinguir mayúsculas y con pagina que no manda', $r['vars']['oc_listado'], 'id="ESP098"');
+p('objeto sin distinguir mayúsculas: ficha abierta', cuenta($r['vars']['oc_listado'], 'oc-ficha-fila'), 1);
+$r = visita(array('objeto' => 'ESP098'), 77);
+p('objeto= con sesión: consultas (inventario, catálogo, renombres y detalle)', $r['n'], 4);
 $r = visita(array('objeto' => 'NOEXISTE', 'categoria' => 'Armas'));
 tiene('objeto inexistente: aviso', $r['vars']['oc_nota'], 'El objeto «NOEXISTE» no está en el catálogo.');
+p('objeto inexistente: sin ficha', cuenta($r['vars']['oc_listado'], 'oc-ficha-fila'), 0);
 $r = visita(array('objeto' => 'POC001', 'categoria' => 'Armas'));
 tiene('objeto oculto por filtros: aviso', $r['vars']['oc_nota'], 'oculto por los filtros actuales');
 tiene('objeto oculto: enlace sin filtros', $r['vars']['oc_nota'], 'href="/op/objetos.php?objeto=POC001#POC001"');
-p('objeto oculto: la página sigue siendo la pedida', $r['pagina'], 1);
+p('objeto oculto: sin ficha ni detalle (Q4)', array(cuenta($r['vars']['oc_listado'], 'oc-ficha-fila'), $r['n']), array(0, 2));
 $r = visita(array('objeto' => '<script>alert(1)</script>'));
 no_tiene('objeto hostil escapado', $r['vars']['oc_nota'], '<script>');
 
@@ -163,20 +180,22 @@ no_tiene('objeto hostil escapado', $r['vars']['oc_nota'], '<script>');
 $r = visita(array('orden' => 'precio_desc'));
 p('orden plano: una cuadrícula', cuenta($r['vars']['oc_listado'], '<ul class="oc-grid">'), 1);
 tiene('orden activo', $r['vars']['oc_filtros_activos'], 'Orden: Precio de tienda, de mayor a menor');
-$r = visita(array(), 5, true);
-tiene('staff: fusion_tipo', $r['vars']['oc_listado'], 'FUSIONCENTINELA');
-tiene('staff: Editar', $r['vars']['oc_listado'], '/op/staff/objetos_modificar.php?objeto_id=');
-$r = visita(array(), 5, false);
+$r = visita(array('objeto' => 'ESP001'), 5, true);
+tiene('staff: fusion_tipo en el panel abierto', $r['vars']['oc_listado'], 'FUSIONCENTINELA');
+tiene('staff: Editar en el panel abierto', $r['vars']['oc_listado'], '/op/staff/objetos_modificar.php?objeto_id=');
+$r = visita(array('objeto' => 'ESP001'), 5, false);
 no_tiene('no staff: sin fusion_tipo', $r['vars']['oc_listado'], 'FUSIONCENTINELA');
+$r = visita(array(), 5, true);
+no_tiene('staff: el listado ligero no lleva fichas', $r['vars']['oc_listado'], 'FUSIONCENTINELA');
 
 // ── Errores: sin ningún dato parcial ──────────────────────────────────────────────────────────────
 foreach (array('Q3' => '/FROM `mybb_op_objetos` WHERE `custom`/', 'Q4' => '/WHERE `id` IN \(/', 'Q1' => '/FROM `mybb_op_inventario`/') as $nombre => $re) {
     $db->fallar = $re;
-    $r = visita(array(), 77);
+    $r = visita($nombre === 'Q4' ? array('objeto' => 'ESP098') : array(), 77);
     t("error {$nombre}: error", $r['error'] === true);
     tiene("error {$nombre}: aviso", $r['vars']['oc_listado'], 'role="alert"');
     p("error {$nombre}: sin resumen ni paginación", array($r['vars']['oc_resumen'], $r['vars']['oc_paginacion'], $r['vars']['oc_chips_origen']), array('', '', ''));
-    no_tiene("error {$nombre}: sin tarjetas", $r['vars']['oc_listado'], 'oc-objeto');
+    no_tiene("error {$nombre}: sin iconos", $r['vars']['oc_listado'], 'oc-item');
     no_tiene("error {$nombre}: sin datos", implode('', $r['vars']), 'Espada');
 }
 $db->fallar = null;
@@ -189,7 +208,8 @@ foreach (array_unique($m[1]) as $nombre) {
     t("la plantilla usa {$nombre}: la construye la librería", array_key_exists($nombre, $r['vars']));
 }
 foreach (array_keys($r['vars']) as $nombre) {
-    t("la librería construye {$nombre}: la plantilla la usa", in_array($nombre, $m[1], true));
+    // oc_opciones_origen es nueva (la usará la plantilla de la #65): la vigente no la pinta.
+    t("la librería construye {$nombre}: la plantilla la usa", in_array($nombre, $m[1], true) || $nombre === 'oc_opciones_origen');
 }
 
 if ($fallos > 0) {

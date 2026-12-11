@@ -153,19 +153,19 @@ p('url neutros', opg_oc_url($n), '/op/objetos.php');
 p('url vacio', opg_oc_url(array()), '/op/objetos.php');
 p('url omite objeto', opg_oc_url(array_merge($n, array('objeto' => 'PLC001'))), '/op/objetos.php');
 p('url pagina 1 omitida', opg_oc_url(array_merge($n, array('pagina' => 1, 'q' => 'a')), array(), false), '/op/objetos.php?q=a');
-p('url pagina 2', opg_oc_url(array_merge($n, array('pagina' => 2)), array(), false), '/op/objetos.php?pagina=2');
+p('url nunca emite pagina (#64)', opg_oc_url(array_merge($n, array('pagina' => 2)), array(), false), '/op/objetos.php');
 p('url pagina 0 por sobre', opg_oc_url($n, array('pagina' => 0), false), '/op/objetos.php');
 p('url sobre', opg_oc_url(array_merge($n, array('categoria' => 'Armas', 'pagina' => 3)), array('pagina' => 1, 'tier_min' => '2'), false),
     '/op/objetos.php?categoria=Armas&tier_min=2');
 p('url orden fijo', opg_oc_url(array_merge($n, array('pagina' => 2, 'orden' => 'tier', 'q' => 'a', 'alcance' => 'mios')), array(), false),
-    '/op/objetos.php?q=a&alcance=mios&orden=tier&pagina=2');
+    '/op/objetos.php?q=a&alcance=mios&orden=tier');
 p('url html', opg_oc_url(array_merge($n, array('q' => 'a', 'rareza' => 'azul'))), '/op/objetos.php?q=a&amp;rareza=azul');
 p('url codifica', opg_oc_url(array_merge($n, array('q' => 'a&b "c" ñ')), array(), false), '/op/objetos.php?q=a%26b%20%22c%22%20%C3%B1');
 p('url html codifica', opg_oc_url(array_merge($n, array('q' => '<x>'))), '/op/objetos.php?q=%3Cx%3E');
 p('url sobre quita q', opg_oc_url(array_merge($n, array('q' => 'a', 'via' => 'negro')), array('q' => ''), false), '/op/objetos.php?via=negro');
 parse_str(substr(opg_oc_url(array_merge($n, array('q' => 'x&y=z', 'categoria' => 'Armas', 'pagina' => 5)), array(), false), strlen('/op/objetos.php?')), $volver);
 $r = opg_oc_leer_parametros($volver);
-p('url ida y vuelta filtros', array($r['filtros']['q'], $r['filtros']['categoria'], $r['filtros']['pagina'], $r['invalido']), array('x&y=z', 'Armas', 5, false));
+p('url ida y vuelta filtros', array($r['filtros']['q'], $r['filtros']['categoria'], $r['filtros']['pagina'], $r['invalido']), array('x&y=z', 'Armas', 1, false));
 
 if ($fallos > 0) {
     echo "FALLARON {$fallos} de {$total}\n";

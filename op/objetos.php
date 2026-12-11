@@ -3,9 +3,10 @@
  * Catálogo unificado de objetos (#57).
  *
  * Solo lectura y solo GET: no lee $_POST, no escribe en ninguna tabla y no necesita clave CSRF. Todo el trabajo
- * (parámetros, consultas, filtros, orden, paginación y HTML) está en inc/plugins/lib/objetos_catalogo.php y
+ * (parámetros, consultas, filtros, orden y HTML; todos los objetos en una sola página desde la #64) está en inc/plugins/lib/objetos_catalogo.php y
  * inc/plugins/lib/objetos_catalogo_vista.php; esta página solo pasa la petición y pinta la plantilla `op_objetos`.
- * Subir la plantilla y este archivo juntos: la plantilla antigua no sabe pintar las variables `oc_*`.
+ * Desde la #64 el PHP es compatible hacia atrás con la plantilla publicada antes de la #65: define todas las variables
+ * que esa plantilla usa (las retiradas, vacías), así que se puede subir antes que la plantilla nueva.
  */
 define('IN_MYBB', 1);
 define('THIS_SCRIPT', 'objetos.php');

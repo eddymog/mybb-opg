@@ -62,6 +62,8 @@ const OPG_OC_URL = '/op/objetos.php';
 
 /** Objetos por página (D-4). */
 const OPG_OC_POR_PAGINA = 48;
+/** Sitio al que pertenecen las imágenes locales (sus URL absolutas se acortan a ruta en el listado ligero, #64). */
+const OPG_OC_SITIO = 'https://onepiecegaiden.com';
 
 // ── A. Reglas puras ───────────────────────────────────────────────────────────────────────────────
 
@@ -503,8 +505,8 @@ function opg_oc_hay_filtros($f)
 }
 
 /**
- * URL de la página con los filtros $f más los cambios $sobre. Omite los parámetros neutros y `objeto`; `pagina` solo
- * va si es mayor que 1. $html: con `&amp;` (para href) o con `&` (para pruebas). Orden fijo de parámetros.
+ * URL de la página con los filtros $f más los cambios $sobre. Omite los parámetros neutros, `objeto` y `pagina` (#64: sin
+ * paginación; `pagina` se acepta al leer pero ya no se emite). $html: con `&amp;` (para href) o con `&` (para pruebas). Orden fijo de parámetros.
  */
 function opg_oc_url($f, $sobre = array(), $html = true)
 {
@@ -512,13 +514,10 @@ function opg_oc_url($f, $sobre = array(), $html = true)
     $n = opg_oc_neutros();
     $params = array();
     foreach (array('q', 'categoria', 'subcategoria', 'tier_min', 'tier_max', 'rareza', 'via', 'origen', 'oficio',
-        'comerciable', 'alcance', 'orden', 'pagina') as $k) {
+        'comerciable', 'alcance', 'orden') as $k) {
         if (isset($f[$k]) && (string) $f[$k] !== (string) $n[$k]) {
             $params[$k] = (string) $f[$k];
         }
-    }
-    if (isset($params['pagina']) && (int) $params['pagina'] <= 1) {
-        unset($params['pagina']);
     }
     $query = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
     if ($query === '') {
@@ -906,6 +905,24 @@ function opg_oc_grupos_pagina($ordenados, $pagina, $orden = 'categoria', $por_pa
         unset($grupos[$i]['k']);
     }
     return array('pag' => $pag, 'grupos' => $grupos);
+}
+
+/**
+ * Todos los elementos del resultado en una sola página (#64, 215 sección 12.2): envoltorio de opg_oc_grupos_pagina sin
+ * paginación. Devuelve array(total, grupos) con la misma forma de grupos, y las banderas de continuación siempre false.
+ * Con orden por categoría, un grupo por categoría y subcategoría (con cat_total y sub_total); con otro orden, un único
+ * grupo plano.
+ */
+function opg_oc_grupos_todos($ordenados, $orden = 'categoria')
+{
+    $ordenados = is_array($ordenados) ? array_values($ordenados) : array();
+    $gp = opg_oc_grupos_pagina($ordenados, 1, $orden, max(1, count($ordenados)));
+    foreach ($gp['grupos'] as $i => $g) {
+        foreach (array('cat_continuacion', 'cat_continua', 'sub_continuacion', 'sub_continua') as $k) {
+            $gp['grupos'][$i][$k] = false;
+        }
+    }
+    return array('total' => count($ordenados), 'grupos' => $gp['grupos']);
 }
 
 /**
