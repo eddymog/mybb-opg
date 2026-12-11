@@ -661,38 +661,7 @@ function opg_oc_html_avanzados_open($f)
     return '';
 }
 
-/**
- * Chips de origen (`nav.ho-chips`). $recuentos: 'todos', 'unica', 'material', 'recompensa', 'sin' => n. Cada
- * chip es el enlace que da el resultado (conserva los demás filtros, página 1); activo con `aria-current`; con 0 y sin
- * estar activo, sin enlace y con `aria-disabled`.
- */
-function opg_oc_html_chips_origen($recuentos, $f)
-{
-    $def = array(
-        array('todos', '', 'Todos', 'fa-layer-group', 'todos'),
-        array('unica', 'unica', 'Creación única', 'fa-wand-magic-sparkles', 'unica'),
-        array('material', 'material', 'Material de fabricación', 'fa-cubes', 'material'),
-        array('recompensa', 'recompensa', 'Recompensa o evento', 'fa-gift', 'recompensa'),
-        array('sin', 'sin', 'Sin etiqueta', 'fa-tag', 'sin'),
-    );
-    $actual = is_array($f) && isset($f['origen']) ? (string) $f['origen'] : '';
-    $html = '<nav class="ho-chips" aria-label="Filtrar por origen"><span class="ho-chips__titulo">Origen</span>';
-    foreach ($def as $d) {
-        $n = is_array($recuentos) && isset($recuentos[$d[0]]) ? (int) $recuentos[$d[0]] : 0;
-        $activo = $actual === $d[1];
-        $interior = '<span class="ho-insignia oc-insignia oc-insignia--' . $d[4] . '"><i class="fa-solid ' . $d[3] . '" aria-hidden="true"></i></span>'
-            . opg_objetos_vh_h($d[2]) . ' <span class="ho-chip-accion__n">' . opg_objetos_vh_miles($n) . '</span>';
-        if ($n === 0 && !$activo) {
-            $html .= '<span class="ho-chip-accion ho-chip-accion--vacia" aria-disabled="true">' . $interior . '</span>';
-        } else {
-            $html .= '<a class="ho-chip-accion' . ($activo ? ' ho-chip-accion--activa' : '') . '"' . ($activo ? ' aria-current="true"' : '')
-                . ' href="' . opg_oc_url($f, array('origen' => $d[1], 'pagina' => 1)) . '">' . $interior . '</a>';
-        }
-    }
-    return $html . '</nav>';
-}
-
-// ── Filtros activos, resumen y paginación ─────────────────────────────────────────────────────────
+// ── Filtros activos y resumen ─────────────────────────────────────────────────────────
 
 /** Filtros activos: clave => array(texto visible, nombre accesible), para quitarlos uno a uno. */
 function opg_oc_filtros_activos_lista($f)
@@ -779,25 +748,6 @@ function opg_oc_html_resumen($f, $pag, $total_catalogo)
     return '<div class="ct-resultados-barra"><p class="ct-total">' . opg_objetos_vh_h(opg_oc_texto_resumen($f, $pag, $total_catalogo)) . '</p></div>';
 }
 
-/** Paginación (solo con más de una página; conserva búsqueda, filtros y orden). La página se recorta a [1, paginas]. */
-function opg_oc_html_paginacion($f, $pagina, $paginas)
-{
-    $paginas = max(1, (int) $paginas);
-    if ($paginas <= 1) {
-        return '';
-    }
-    $pagina = min(max(1, (int) $pagina), $paginas);
-    $ant = $pagina > 1
-        ? '<a class="ct-btn ct-btn--secundario" rel="prev" href="' . opg_oc_url($f, array('pagina' => $pagina - 1))
-            . '"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Anterior</a>'
-        : '<span></span>';
-    $sig = $pagina < $paginas
-        ? '<a class="ct-btn ct-btn--secundario" rel="next" href="' . opg_oc_url($f, array('pagina' => $pagina + 1))
-            . '">Siguiente <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>'
-        : '<span></span>';
-    return '<nav class="ct-paginacion" aria-label="Páginas del catálogo">' . $ant . '<span>Página ' . $pagina . ' de ' . $paginas . '</span>' . $sig . '</nav>';
-}
-
 // ── Notas y estados ───────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -872,10 +822,6 @@ function opg_oc_vars_base($f, $par, $con_sesion)
         'oc_orden_opciones' => opg_oc_html_opciones_orden($f['orden']),
         'oc_opciones_categoria' => opg_oc_html_opciones_categoria(null, $f['categoria']),
         'oc_opciones_origen' => opg_oc_html_opciones_origen(null, $f['origen']),
-        // Compatibilidad con la plantilla vigente (hasta la #65/#66): el campo oculto conserva el origen elegido al
-        // enviar el formulario antiguo; los chips y la paginación ya no existen.
-        'oc_origen_oculto' => $f['origen'] !== '' ? '<input type="hidden" name="origen" value="' . opg_objetos_vh_h($f['origen']) . '">' : '',
-        'oc_chips_origen' => '',
         'oc_avanzados_open' => opg_oc_html_avanzados_open($f),
         'oc_opciones_subcategoria' => opg_oc_html_opciones_subcategoria(array(), $f['subcategoria']),
         'oc_opciones_tier_min' => opg_oc_html_opciones_tier(array(), $f['tier_min'], 'Cualquiera'),
@@ -889,28 +835,7 @@ function opg_oc_vars_base($f, $par, $con_sesion)
         'oc_filtros_activos' => opg_oc_html_filtros_activos($f),
         'oc_resumen' => '',
         'oc_listado' => '',
-        'oc_paginacion' => '',
     );
-}
-
-/**
- * Abre y destaca en el HTML ya pintado la tarjeta del objeto localizado (`objeto=ID`). Las funciones de tarjeta
- * aplican `abierto` y `destacado` a todas las de la llamada, así que se marca solo la etiqueta de ese objeto.
- */
-function opg_oc_marcar_objeto($html, $item)
-{
-    if (!is_array($item) || !isset($item['objeto_id']) || (string) $item['objeto_id'] === '') {
-        return $html;
-    }
-    $clave = opg_oc_html_clave_rareza(isset($item['rareza']) ? $item['rareza'] : '');
-    $id = opg_objetos_vh_h((string) $item['objeto_id']);
-    $busca = '<details class="oc-objeto oc-objeto--' . $clave . '" id="' . $id . '">';
-    $pos = strpos($html, $busca);
-    if ($pos === false) {
-        return $html;
-    }
-    return substr($html, 0, $pos) . '<details class="oc-objeto oc-objeto--' . $clave . ' oc-objeto--destacado" id="' . $id . '" open>'
-        . substr($html, $pos + strlen($busca));
 }
 
 /**
@@ -922,7 +847,6 @@ function opg_oc_marcar_objeto($html, $item)
  * $entrada: parámetros crudos (por ejemplo $_GET). $sesion: array(uid, es_staff). Devuelve
  * array(vars, error, consultas, pagina (siempre 1), paginas (siempre 1), total). Con un error de lectura el listado es
  * solo el aviso y no queda ningún dato del catálogo en el HTML (ni resumen, ni opciones con recuentos).
- * Las variables `oc_chips_origen` y `oc_paginacion` se definen vacías solo por compatibilidad con la plantilla vigente.
  */
 function opg_oc_construir($db, $entrada, $sesion)
 {

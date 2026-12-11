@@ -500,11 +500,6 @@ p('resumen cero', opg_oc_texto_resumen(array_merge(opg_oc_neutros(), array('q' =
 p('resumen ignora pagina', opg_oc_texto_resumen(array_merge(opg_oc_neutros(), array('pagina' => 5)), $pag, 1198), '1.198 objetos');
 tiene('resumen html', opg_oc_html_resumen(opg_oc_neutros(), $pag, 1198), '<p class="ct-total">1.198 objetos</p>');
 
-// opg_oc_html_paginacion ya no se usa en la página (la limpieza es la #66), pero sigue existiendo
-$f = array_merge(opg_oc_neutros(), array('q' => 'sable', 'orden' => 'tier'));
-p('paginacion una', opg_oc_html_paginacion($f, 1, 1), '');
-tiene('paginacion sigue siendo válida', opg_oc_html_paginacion($f, 2, 5), 'Página 2 de 5');
-
 // Notas y estados
 p('nota vacia', opg_oc_html_nota(false, false), '');
 tiene('nota invalido', opg_oc_html_nota(true, false), 'Algún filtro de la dirección no era válido y se ha restablecido.');

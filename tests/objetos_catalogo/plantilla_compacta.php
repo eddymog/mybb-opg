@@ -37,9 +37,6 @@ $js = file_get_contents($js_ruta);
 preg_match_all('/\{\$(oc_[a-z_]+)\}/', $crudo, $m);
 $usadas = array_unique($m[1]);
 t('la plantilla usa las variables oc_ del formulario y del listado', count($usadas) >= 14);
-foreach (array('oc_chips_origen', 'oc_paginacion', 'oc_origen_oculto') as $retirada) {
-    t("la plantilla ya no usa {$retirada}", !in_array($retirada, $usadas, true));
-}
 t('la plantilla usa oc_opciones_origen (el origen es un select)', in_array('oc_opciones_origen', $usadas, true));
 $sin_variables = preg_replace('/\{\$(?:oc_[a-z_]+|headerinclude|header|footer|mybb->asset_url)\}/', '', $crudo);
 t('ningún `$` fuera de las variables de la plantilla', strpos($sin_variables, '$') === false);

@@ -86,8 +86,6 @@ tiene('categoría con total (armas)', $v['oc_listado'], '<h2 class="oc-categoria
 tiene('subcategoría con recuento', $v['oc_listado'], '<h3 class="oc-subcategoria">Espadas · 100</h3>');
 no_tiene('sin continuaciones', $v['oc_listado'], 'continúa en la página siguiente');
 no_tiene('sin continuaciones (texto)', $v['oc_listado'], '(continuación)');
-p('sin paginación (compatibilidad: vacía)', $v['oc_paginacion'], '');
-p('sin chips de origen (compatibilidad: vacíos)', $v['oc_chips_origen'], '');
 no_tiene('sin marcas personales', $v['oc_listado'], 'Lo tienes');
 tiene('opciones de categoría con recuento', $v['oc_opciones_categoria'], 'Armas (100)');
 tiene('categoría sin objetos deshabilitada', $v['oc_opciones_categoria'], '<option value="Estructuras" disabled>Estructuras (0)</option>');
@@ -98,7 +96,6 @@ tiene('opción de tier', $v['oc_opciones_tier_min'], '<option value="3">Tier 3</
 tiene('oficio', $v['oc_opciones_oficio'], 'Alquimista (10)');
 p('sin campo de alcance sin sesión', $v['oc_campo_alcance'], '');
 p('sin nota ni filtros activos', array($v['oc_nota'], $v['oc_filtros_activos']), array('', ''));
-p('sin origen oculto', $v['oc_origen_oculto'], '');
 no_tiene('sin ficha en el listado', $v['oc_listado'], 'Descripción del objeto');
 
 // ── pagina se acepta y se ignora; filtros ─────────────────────────────────────────────────────────
@@ -120,9 +117,7 @@ p('resumen con filtros', $r['vars']['oc_resumen'], '<div class="ct-resultados-ba
 tiene('enlace del icono conserva los filtros', $r['vars']['oc_listado'], 'href="/op/objetos.php?categoria=Consumibles&amp;orden=nombre&amp;objeto=POC001#POC001"');
 tiene('filtros avanzados cerrados con solo categoría', $r['vars']['oc_avanzados_open'] . '|', '|');
 $r = visita(array('origen' => 'material', 'tier_min' => '1'));
-tiene('origen conserva el filtro en el formulario (plantilla vigente)', $r['vars']['oc_origen_oculto'], '<input type="hidden" name="origen" value="material">');
 tiene('select de origen: opción elegida', $r['vars']['oc_opciones_origen'], '<option value="material" selected>');
-p('sin chips de origen aunque haya filtro', $r['vars']['oc_chips_origen'], '');
 p('avanzados abiertos con tier', $r['vars']['oc_avanzados_open'], ' open');
 
 // ── Valores manipulados y búsqueda sin resultados ─────────────────────────────────────────────────
@@ -135,7 +130,6 @@ p('Mis objetos sin sesión: se muestra todo', $r['total'], 111);
 $r = visita(array('rareza' => 'dorado'));
 tiene('sin resultados: estado', $r['vars']['oc_listado'], 'Ningún objeto coincide con estos filtros.');
 no_tiene('sin resultados: sin iconos', $r['vars']['oc_listado'], 'oc-item');
-p('sin resultados: sin paginación', $r['vars']['oc_paginacion'], '');
 tiene('sin resultados: resumen', $r['vars']['oc_resumen'], '0 de 111 objetos');
 
 // ── Con sesión ────────────────────────────────────────────────────────────────────────────────────
@@ -207,7 +201,7 @@ foreach (array('Q3' => '/FROM `mybb_op_objetos` WHERE `custom`/', 'Q4' => '/WHER
     $r = visita($nombre === 'Q4' ? array('objeto' => 'ESP098') : array(), 77);
     t("error {$nombre}: error", $r['error'] === true);
     tiene("error {$nombre}: aviso", $r['vars']['oc_listado'], 'role="alert"');
-    p("error {$nombre}: sin resumen ni paginación", array($r['vars']['oc_resumen'], $r['vars']['oc_paginacion'], $r['vars']['oc_chips_origen']), array('', '', ''));
+    p("error {$nombre}: sin resumen", $r['vars']['oc_resumen'], '');
     no_tiene("error {$nombre}: sin iconos", $r['vars']['oc_listado'], 'oc-item');
     no_tiene("error {$nombre}: sin datos", implode('', $r['vars']), 'Espada');
 }
@@ -221,10 +215,7 @@ foreach (array_unique($m[1]) as $nombre) {
     t("la plantilla usa {$nombre}: la construye la librería", array_key_exists($nombre, $r['vars']));
 }
 foreach (array_keys($r['vars']) as $nombre) {
-    // oc_origen_oculto, oc_chips_origen y oc_paginacion siguen definidas (vacías) solo por compatibilidad con la plantilla
-    // anterior a la #65; la #66 las retirará.
-    $compat = array('oc_origen_oculto', 'oc_chips_origen', 'oc_paginacion');
-    t("la librería construye {$nombre}: la plantilla la usa", in_array($nombre, $m[1], true) || in_array($nombre, $compat, true));
+    t("la librería construye {$nombre}: la plantilla la usa", in_array($nombre, $m[1], true));
 }
 
 if ($fallos > 0) {

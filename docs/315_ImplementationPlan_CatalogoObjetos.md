@@ -208,3 +208,9 @@ El usuario vio la página publicada y pidió un aspecto más minimalista, todos 
 
 Todas comparten `objetos_catalogo.php`, `objetos_catalogo_vista.php` y (la #65) la plantilla, así que van en serie. Publicación sin repetir la transición con listado vacío: #62 y #63 (solo PHP); estáticos de la #65 (sin efecto); #64 con compatibilidad hacia atrás con la plantilla vigente; #65 (primero el PHP, después la plantilla); #66.
 
+### Estado de la #66 (limpieza, 2026-12-11)
+
+Hecha en la rama de trabajo (pendiente de QA, merge y despliegue). Se retiraron `OPG_OC_POR_PAGINA`, `opg_oc_html_chips_origen`, `opg_oc_html_paginacion`, `opg_oc_marcar_objeto` y las variables `oc_chips_origen`, `oc_origen_oculto` y `oc_paginacion` (la plantilla publicada `op_objetos.html` ya no las lee). `opg_oc_grupos_pagina` y `opg_oc_localizar` siguen (las usan `opg_oc_grupos_todos` y la página) y ahora tienen `$por_pagina = null` (todo en una sola página). Se borraron `tests/objetos_catalogo/compat_plantilla.php` y la plantilla congelada anterior a la #65. `docs/style.md` documenta el patrón y el prefijo `oc-`.
+
+**Medición final** (datos sintéticos, 893 objetos que pasan la regla del catálogo de 1.191 filas generadas, sin acceso a producción): HTML de las variables `oc_*` de 362.633 bytes sin comprimir (unos 406 bytes por objeto, proyectable a unos 484 KB con 1.191 objetos) y 14.933 bytes con gzip (la muestra es repetitiva, así que el gzip real será mayor; la medida con datos reales fue 34 KB tras la #64); 1 consulta para un visitante (Q3). La comprobación de `cf-cache-status` de `?ficha=ID` la hace el Orchestrator.
+
