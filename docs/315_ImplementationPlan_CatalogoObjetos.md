@@ -1,7 +1,7 @@
 # Catálogo unificado de objetos: plan de implementación
 
 > Depende de: [115_Requirements_CatalogoObjetos.md](115_Requirements_CatalogoObjetos.md) (requisitos, revisión 3) y [215_DesignPlan_CatalogoObjetos.md](215_DesignPlan_CatalogoObjetos.md) (diseño técnico y visual). Modelo: [314_ImplementationPlan_HistorialObjetos.md](314_ImplementationPlan_HistorialObjetos.md).
-> Estado: issues creadas en GitHub el 2026-12-10 (índice en la sección 2, con los números reales).
+> Estado: **completado y publicado el 2026-12-10** (#54 a #61 cerradas, además de la #34 y la #60). Pendiente del usuario: revisión visual en navegador con capturas a 1280, 768, 375 y 320 px.
 
 ## 0. Decisiones del usuario que cierran el diseño (2026-12-10)
 
