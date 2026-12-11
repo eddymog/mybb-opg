@@ -947,7 +947,10 @@ function getDescuento(nivel) {
 }
 			
 function getTiempoCreacionVirtud() {
-  
+    // Las virtudes son del jugador: no reducen el tiempo de un crafteo hecho por un NPC (el servidor tampoco).
+    if (typeof selectedActor !== 'undefined' && selectedActor.type === 'npc') {
+        return 1;
+    }
     if (has_estudioso || has_erudito) {
         return 0.8;
     } else {
@@ -959,9 +962,16 @@ function getTiempoCreacionVirtud() {
 let oficiosCount = Object.keys(oficios).length;
 	
 function getCantidadMaximaCrafteo(objetoId) {
-	// Los NPC craftean siempre 1 unidad (el servidor ignora la cantidad en esa rama)
+	// Con un NPC seleccionado cuentan SÓLO los oficios del NPC (igual que en el servidor).
+	let oficiosFuente = oficios;
 	if (selectedActor.type === 'npc') {
-		return 1;
+		const npcSel = npcs_json[selectedActor.npcId] ? npcs_json[selectedActor.npcId][0] : null;
+		try {
+			oficiosFuente = npcSel ? ((typeof npcSel.oficios === 'string') ? JSON.parse(npcSel.oficios) : npcSel.oficios) : {};
+		} catch (e) {
+			oficiosFuente = {};
+		}
+		oficiosFuente = oficiosFuente || {};
 	}
 	// Solo las recetas de Recolector, Agreste y Mayorista permiten craftear varias unidades
 	let objetoCantidad = (objetos_json[objetoId] && objetos_json[objetoId][0]) ? objetos_json[objetoId][0] : null;
@@ -971,11 +981,11 @@ function getCantidadMaximaCrafteo(objetoId) {
 	let recolectorNivel = 0;
 	let agresteNivel = 0;
 	
-	if (oficios['Recolector']) {
-		recolectorNivel = oficios['Recolector'].nivel || 0;
+	if (oficiosFuente['Recolector']) {
+		recolectorNivel = parseInt(oficiosFuente['Recolector'].nivel, 10) || 0;
 		
-		if (oficios['Recolector'].sub && oficios['Recolector'].sub['Agreste']) {
-			agresteNivel = oficios['Recolector'].sub['Agreste'];
+		if (oficiosFuente['Recolector'].sub && oficiosFuente['Recolector'].sub['Agreste']) {
+			agresteNivel = parseInt(oficiosFuente['Recolector'].sub['Agreste'], 10) || 0;
 		}
 	}
 	
