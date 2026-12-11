@@ -1,6 +1,6 @@
 # Requisitos: Catálogo unificado de objetos
 
-> Estado: **revisión 3, decisiones tomadas por el usuario el 2026-12-10** (sección 12). D-4 aplica la recomendación del PM (48 por página) salvo que el usuario diga otra cosa; D-8 es una comprobación técnica del Developer.
+> Estado: **revisión 4 (2026-12-10): rediseño compacto tras ver la página publicada** (sección 15); revisión 3: decisiones del usuario del mismo día (sección 12). D-4 aplica la recomendación del PM (48 por página) salvo que el usuario diga otra cosa; D-8 es una comprobación técnica del Developer.
 > Documentos relacionados: [112_Requirements_HistorialObjetos.md](112_Requirements_HistorialObjetos.md) (historial público de objetos, ya publicado), [112_Reglas_HistorialObjetos.md](112_Reglas_HistorialObjetos.md) (vías de obtención, sección 2.2), [314_ImplementationPlan_HistorialObjetos.md](314_ImplementationPlan_HistorialObjetos.md) (decisiones de transparencia, sección 0), [style.md](style.md), issue #34 (filtrar en el servidor).
 
 ## 1. Propósito
@@ -211,3 +211,23 @@ Hallazgo para una fase futura: como el id de una creación única empieza por el
 - Probablemente, una plantilla nueva o muy cambiada (`op_objetos`): como ya existe en la base de datos, `template_sync` la actualiza al subirla. Si hace falta una plantilla nueva, se crea antes con su fila en `mybb_templates` (ver AGENTS.md).
 - Posible migración de índices para los filtros.
 - Capturas para la revisión visual.
+
+## 15. Revisión 4: rediseño compacto (feedback del usuario sobre la página publicada)
+
+Con la página ya publicada, el usuario escribió (2026-12-10): "La página se ve bonita, pero me gusta más como era antes en cuanto al diseño, que era más minimalista. Siento que ahora todo es muy grande y ocupa mucho espacio, me gustaba más que al pasar el mouse se vieran un hover. Además, me gustaba cómo antes salían todos los objetos directamente, y siento que varios se mezclaron con el mercado negro, así que ignora la etiqueta de mercado negro y lo incluyas como objetos normales."
+
+### 15.1 Decisiones (sustituyen a lo que contradigan en las secciones anteriores)
+
+| ID | Decisión | Sustituye a |
+|---|---|---|
+| D-16 | **Todos los objetos en una sola página, sin paginación**, agrupados por categoría y subcategoría como la página antigua. El buscador y los filtros siguen funcionando en el servidor y reducen la lista. | D-4 y requisito 17 (paginación de 48) |
+| D-17 | **Aspecto minimalista**: cuadrícula compacta de iconos pequeños con su nombre, como la página antigua; cabecera, buscador y filtros ocupan poco espacio (los chips grandes de origen se sustituyen por algo compacto). | Requisitos 3, 14 y la especificación visual 215 sección 9 en lo que se refiere a tarjetas grandes y chips |
+| D-18 | **Los datos de cada objeto aparecen al pasar el ratón (hover) en escritorio y al tocar en móvil**, cargados bajo demanda desde el servidor (la página no vuelve a llevar el catálogo completo en JSON). Sin JavaScript, cada icono es un enlace a `/op/objetos.php?objeto=ID#ID`, que muestra la ficha completa. | D-6 (ficha desplegable en el listado) y requisito 20 |
+| D-19 | **El mercado negro desaparece por completo del catálogo**: sin etiqueta de origen, sin filtro, sin chip y sin mención en "Cómo conseguirlo". Esos objetos se ven como cualquier otro (no como "Recompensa o evento"). | D-7, el origen "Mercado negro" (requisito 4 y sección 12.1) y la vía de mercado negro del requisito 23 |
+
+### 15.2 Qué no cambia
+Buscador y filtros en el servidor (parámetros validados), todos los objetos de catálogo incluidos los invisibles, las demás etiquetas de origen (Creación única, Material de fabricación, Recompensa o evento), la ficha con "Cómo conseguirlo" (tienda, fabricación, creación única, sin vía conocida) y los kits, "Ver historial", "Lo tienes", la no fuga de campos reservados, el escape, el límite de consultas, `objetos.php#ID`, accesibilidad (teclado, 44 px táctil, 320 px) y la redirección de `objetos_unicos.php`.
+
+### 15.3 Efecto sobre otras páginas
+- El historial de objetos no cambia: allí "Mercado negro" es el nombre de un grupo de campos (`negro` y `negro_berries`) de un registro de cambios, no una etiqueta del catálogo.
+- El peso de la página cambia de naturaleza: sin paginación, la lista lleva los ~1.190 objetos como iconos ligeros, y los datos completos se piden al servidor solo cuando se necesitan. El objetivo de peso (requisito 31) se revisa en el diseño.
