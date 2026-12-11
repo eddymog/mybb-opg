@@ -2,9 +2,9 @@
 /**
  * Catálogo unificado de objetos: reglas puras, parámetros y URL (#54, 215-DP secciones 3 y 5).
  *
- * Esta es la parte A (reglas) y B (parámetros y URL) de la librería. Las partes C (catálogo en memoria) y D
- * (consultas con $db inyectado) las añaden otras issues al final de este mismo archivo. Aquí no hay consultas, ni
- * sesión, ni globales de MyBB: solo funciones puras que se prueban sin base de datos. Todo prefijo es `opg_oc_`.
+ * Partes A (reglas) y B (parámetros y URL) de #54, C (catálogo en memoria) y D (consultas con $db inyectado) de #55.
+ * Salvo la parte D, no hay consultas, ni sesión, ni globales de MyBB: solo funciones puras que se prueban sin base
+ * de datos. Todo prefijo es `opg_oc_`.
  *
  * Reutiliza sin modificar objetos_cambios.php (opg_objetos_clave_id, opg_objetos_cambio_utf8, opg_objetos_hist_uids)
  * y objetos_historial_vista.php (opg_objetos_vh_imagen_segura).
@@ -523,4 +523,613 @@ function opg_oc_url($f, $sobre = array(), $html = true)
         return OPG_OC_URL;
     }
     return OPG_OC_URL . '?' . ($html ? str_replace('&', '&amp;', $query) : $query);
+}
+
+// ── C. Catálogo en memoria (#55) ──────────────────────────────────────────────────────────────────
+//
+// Todo lo de esta parte es puro: recibe filas ya leídas (parte D) y devuelve listas de elementos del catálogo
+// (ver CONTRATO arriba). Filtros, recuentos, orden y paginación se hacen aquí, en PHP, sobre unas 1.200 filas.
+//
+// Dimensiones de filtro (claves de $ignorar y de los recuentos): q (siempre se aplica), categoria, subcategoria,
+// tier (tier_min y tier_max juntos), rareza, via, origen, oficio, comerciable, alcance.
+
+/** Dimensiones de filtro que cuentan en los recuentos (la búsqueda `q` no es una dimensión: siempre se aplica). */
+function opg_oc_dimensiones()
+{
+    return array('categoria', 'subcategoria', 'tier', 'rareza', 'via', 'origen', 'oficio', 'comerciable', 'alcance');
+}
+
+/**
+ * Alias del objeto: los ids que tuvo antes del actual (renombres), según el mapa de opg_objetos_alias_construir.
+ * Devuelve una lista de cadenas, sin el id actual. Sin mapa o sin renombres: lista vacía.
+ */
+function opg_oc_alias_de($id, $objeto_id, $mapa)
+{
+    $res = array();
+    if (!is_array($mapa) || !isset($mapa['por_id'][(int) $id]) || !is_array($mapa['por_id'][(int) $id])) {
+        return $res;
+    }
+    $actual = opg_objetos_clave_id($objeto_id);
+    foreach ($mapa['por_id'][(int) $id] as $a) {
+        $a = (string) $a;
+        if ($a !== '' && opg_objetos_clave_id($a) !== $actual && !in_array($a, $res, true)) {
+            $res[] = $a;
+        }
+    }
+    return $res;
+}
+
+/**
+ * Convierte las filas de Q3 en elementos del catálogo (4.1 paso 1):
+ *  - descarta lo que no es de catálogo (misma regla que Q3, por si llegan filas de más);
+ *  - con `objeto_id` duplicado (sin distinguir mayúsculas) gana el `id` menor, en el sitio de la primera aparición;
+ *  - `pos_sql` es la posición (desde 1) de la fila ganadora en el resultado, si la fila no la trae;
+ *  - `coincide`: la columna `oc_coincide` o, con búsqueda, que algún id anterior (alias) contenga `$q` plegado;
+ *  - `tuyo`, `cantidad` y `copias` salen del visor (opg_objetos_visor) y de las filas del inventario (`cantidad`).
+ * $q es el texto ya saneado de la búsqueda ('' = sin búsqueda: todos coinciden).
+ */
+function opg_oc_preparar($filas, $q = '', $mapa = null, $visor = null, $inventario = array())
+{
+    $items = array();
+    $slot = array();
+    $pos = 0;
+    foreach (is_array($filas) ? $filas : array() as $fila) {
+        $pos++;
+        if (!is_array($fila) || !opg_oc_en_catalogo($fila)) {
+            continue;
+        }
+        if (!isset($fila['pos_sql'])) {
+            $fila['pos_sql'] = $pos;
+        }
+        $item = opg_oc_preparar_item($fila);
+        $clave = opg_objetos_clave_id($item['objeto_id']);
+        if (isset($slot[$clave])) {
+            if ($item['id'] < $items[$slot[$clave]]['id']) {
+                $items[$slot[$clave]] = $item;
+            }
+            continue;
+        }
+        $slot[$clave] = count($items);
+        $items[] = $item;
+    }
+    $q_plegada = opg_oc_plegar($q);
+    $poseidos = is_array($visor) && isset($visor['poseidos']) && is_array($visor['poseidos']) ? $visor['poseidos'] : array();
+    $bases = is_array($visor) && isset($visor['copias_base']) && is_array($visor['copias_base']) ? $visor['copias_base'] : array();
+    $cantidades = array();
+    foreach (is_array($inventario) ? $inventario : array() as $i) {
+        if (is_array($i) && empty($i['custom'])) {
+            $id = isset($i['id_objeto']) ? (int) $i['id_objeto'] : 0;
+            if ($id > 0) {
+                $cantidades[$id] = (isset($cantidades[$id]) ? $cantidades[$id] : 0) + max(0, opg_oc_entero(isset($i['cantidad']) ? $i['cantidad'] : 0));
+            }
+        }
+    }
+    foreach ($items as $k => $it) {
+        if ($q_plegada === '') {
+            $items[$k]['coincide'] = true;
+        } elseif (!$it['coincide']) {
+            foreach (opg_oc_alias_de($it['id'], $it['objeto_id'], $mapa) as $a) {
+                if (strpos(opg_oc_plegar($a), $q_plegada) !== false) {
+                    $items[$k]['coincide'] = true;
+                    break;
+                }
+            }
+        }
+        $items[$k]['tuyo'] = isset($poseidos[$it['id']]);
+        $items[$k]['cantidad'] = isset($cantidades[$it['id']]) ? $cantidades[$it['id']] : 0;
+        $items[$k]['copias'] = isset($bases[$it['id']]) && is_array($bases[$it['id']]) ? count($bases[$it['id']]) : 0;
+    }
+    return $items;
+}
+
+/**
+ * Qué dimensiones cumple un elemento con los filtros $f (dimensión => bool). `q` se evalúa con `coincide`.
+ * Un valor neutro de filtro siempre cumple. `subcategoria` y `oficio` se comparan plegados (nunca llegan a SQL).
+ * "Sin vía conocida" (via=ninguna) es no tener ninguna vía; origen=sin es no tener etiqueta; alcance=mios es tener el
+ * objeto o una copia suya (las marcas "Lo tienes" y "Tienes una copia").
+ */
+function opg_oc_pasa($it, $f)
+{
+    $n = opg_oc_neutros();
+    $v = function ($k) use ($f, $n) {
+        return isset($f[$k]) ? (string) $f[$k] : (string) $n[$k];
+    };
+    $p = array('q' => !empty($it['coincide']));
+    $p['categoria'] = $v('categoria') === '' || $it['categoria'] === $v('categoria');
+    $p['subcategoria'] = $v('subcategoria') === '' || opg_oc_plegar($it['subcategoria']) === opg_oc_plegar($v('subcategoria'));
+    $p['tier'] = ($v('tier_min') === '' || $it['tier'] >= (int) $v('tier_min')) && ($v('tier_max') === '' || $it['tier'] <= (int) $v('tier_max'));
+    $p['rareza'] = $v('rareza') === '' || $it['rareza'] === $v('rareza');
+    $via = $v('via');
+    $p['via'] = $via === '' || ($via === 'ninguna' ? count($it['vias']) === 0 : isset($it['vias'][$via]));
+    $origen = $v('origen');
+    $p['origen'] = $origen === '' || ($origen === 'sin' ? $it['origen'] === '' : $it['origen'] === $origen);
+    $p['oficio'] = $v('oficio') === '' || opg_oc_plegar($it['oficio']) === opg_oc_plegar($v('oficio'));
+    $c = $v('comerciable');
+    $p['comerciable'] = $c === '' || ($c === 'si' ? $it['intercambiable'] : !$it['intercambiable']);
+    $p['alcance'] = $v('alcance') !== 'mios' || $it['tuyo'] || $it['copias'] > 0;
+    return $p;
+}
+
+/**
+ * Elementos que cumplen todos los filtros, en el mismo orden. $ignorar: dimensiones que no se aplican (para los
+ * recuentos; ver opg_oc_dimensiones). La búsqueda `q` se aplica siempre.
+ */
+function opg_oc_filtrar($items, $f, $ignorar = array())
+{
+    $out = array();
+    foreach (is_array($items) ? $items : array() as $it) {
+        $ok = true;
+        foreach (opg_oc_pasa($it, $f) as $dim => $pasa) {
+            if (!$pasa && !in_array($dim, (array) $ignorar, true)) {
+                $ok = false;
+                break;
+            }
+        }
+        if ($ok) {
+            $out[] = $it;
+        }
+    }
+    return $out;
+}
+
+/**
+ * Recuentos para los filtros (requisito 15): cada dimensión se cuenta sobre la búsqueda y todos los demás filtros,
+ * sin el suyo propio. Devuelve:
+ *   total        int   elementos que cumplen todo
+ *   categoria    clave => n (las seis categorías, con ceros)
+ *   subcategoria plegado => array(nombre, n, categorias (lista)): todas las del catálogo (con ceros); `nombre` es el
+ *                valor del filtro; `categorias` sirve para agrupar las opciones
+ *   tier         entero => n (los tiers que existen, de menor a mayor)
+ *   rareza       clave => n; via, origen, comerciable ('si'|'no'), alcance ('todos'|'mios'): todas las claves, con ceros
+ *   oficio       plegado => array(nombre, n)
+ * Un objeto con varias vías cuenta en cada una. `alcance.todos` es lo que habría sin el filtro de alcance.
+ */
+function opg_oc_recuentos($items, $f)
+{
+    $items = is_array($items) ? $items : array();
+    $r = array('total' => 0, 'categoria' => array(), 'subcategoria' => array(), 'tier' => array(), 'rareza' => array(),
+        'via' => array(), 'origen' => array(), 'oficio' => array(), 'comerciable' => array('si' => 0, 'no' => 0),
+        'alcance' => array('todos' => 0, 'mios' => 0));
+    foreach (opg_oc_categorias() as $c) {
+        $r['categoria'][$c] = 0;
+    }
+    foreach (array_keys(opg_oc_rarezas()) as $c) {
+        $r['rareza'][$c] = 0;
+    }
+    foreach (array_keys(opg_oc_vias_filtro()) as $c) {
+        $r['via'][$c] = 0;
+    }
+    foreach (array_keys(opg_oc_origenes()) as $c) {
+        $r['origen'][$c] = 0;
+    }
+    $dims = opg_oc_dimensiones();
+    foreach ($items as $it) {
+        // Se siembran las opciones dinámicas con todo el catálogo, para que las vacías salgan con 0.
+        $ps = opg_oc_plegar($it['subcategoria']);
+        if ($ps !== '') {
+            if (!isset($r['subcategoria'][$ps])) {
+                $r['subcategoria'][$ps] = array('nombre' => $it['subcategoria'], 'n' => 0, 'categorias' => array());
+            }
+            if (!in_array($it['categoria'], $r['subcategoria'][$ps]['categorias'], true)) {
+                $r['subcategoria'][$ps]['categorias'][] = $it['categoria'];
+            }
+        }
+        $po = opg_oc_plegar($it['oficio']);
+        if ($po !== '' && !isset($r['oficio'][$po])) {
+            $r['oficio'][$po] = array('nombre' => $it['oficio'], 'n' => 0);
+        }
+        if (!isset($r['tier'][$it['tier']])) {
+            $r['tier'][$it['tier']] = 0;
+        }
+    }
+    foreach ($items as $it) {
+        $p = opg_oc_pasa($it, $f);
+        if (!$p['q']) {
+            continue;
+        }
+        $falla = array();
+        foreach ($dims as $d) {
+            if (!$p[$d]) {
+                $falla[] = $d;
+            }
+        }
+        $cuenta = function ($dim) use ($falla) {
+            return count($falla) === 0 || (count($falla) === 1 && $falla[0] === $dim);
+        };
+        $mio = $it['tuyo'] || $it['copias'] > 0;
+        if (count($falla) === 0) {
+            $r['total']++;
+        }
+        if ($cuenta('categoria') && isset($r['categoria'][$it['categoria']])) {
+            $r['categoria'][$it['categoria']]++;
+        }
+        if ($cuenta('subcategoria') && ($ps = opg_oc_plegar($it['subcategoria'])) !== '') {
+            $r['subcategoria'][$ps]['n']++;
+        }
+        if ($cuenta('tier')) {
+            $r['tier'][$it['tier']]++;
+        }
+        if ($cuenta('rareza') && isset($r['rareza'][$it['rareza']])) {
+            $r['rareza'][$it['rareza']]++;
+        }
+        if ($cuenta('via')) {
+            if (count($it['vias']) === 0) {
+                $r['via']['ninguna']++;
+            }
+            foreach (array_keys($it['vias']) as $v) {
+                if (isset($r['via'][$v])) {
+                    $r['via'][$v]++;
+                }
+            }
+        }
+        if ($cuenta('origen')) {
+            $r['origen'][$it['origen'] === '' ? 'sin' : $it['origen']]++;
+        }
+        if ($cuenta('oficio') && ($po = opg_oc_plegar($it['oficio'])) !== '') {
+            $r['oficio'][$po]['n']++;
+        }
+        if ($cuenta('comerciable')) {
+            $r['comerciable'][$it['intercambiable'] ? 'si' : 'no']++;
+        }
+        if ($cuenta('alcance')) {
+            $r['alcance']['todos']++;
+            if ($mio) {
+                $r['alcance']['mios']++;
+            }
+        }
+    }
+    ksort($r['subcategoria']);
+    ksort($r['oficio']);
+    ksort($r['tier']);
+    return $r;
+}
+
+/**
+ * Ordena (estable, desempate por `id`). Órdenes de opg_oc_ordenes():
+ *   categoria  categoría (orden de opg_oc_categorias), subcategoría, tier, nombre
+ *   nombre     nombre; tier  tier y nombre
+ *   precio_asc / precio_desc  precio de tienda; los que no se venden en tienda van al final en ambos sentidos
+ *   recientes  fecha_creacion descendente y luego id descendente (sin fecha, al final)
+ * Nombres y subcategorías se comparan plegados. Un orden desconocido se trata como 'categoria'.
+ */
+function opg_oc_ordenar($items, $orden)
+{
+    $items = is_array($items) ? array_values($items) : array();
+    $cats = array_flip(opg_oc_categorias());
+    $dec = array();
+    foreach ($items as $it) {
+        $dec[] = array('it' => $it, 'n' => opg_oc_plegar($it['nombre']), 's' => opg_oc_plegar($it['subcategoria']),
+            'c' => isset($cats[$it['categoria']]) ? $cats[$it['categoria']] : 99,
+            'p' => isset($it['vias']['tienda']) ? (int) $it['vias']['tienda']['berries'] : null);
+    }
+    $cmp = function ($a, $b) {
+        return $a < $b ? -1 : ($a > $b ? 1 : 0);
+    };
+    usort($dec, function ($a, $b) use ($orden, $cmp) {
+        $x = $a['it'];
+        $y = $b['it'];
+        $d = 0;
+        switch ($orden) {
+            case 'nombre':
+                $d = strcmp($a['n'], $b['n']);
+                break;
+            case 'tier':
+                $d = $cmp($x['tier'], $y['tier']) ?: strcmp($a['n'], $b['n']);
+                break;
+            case 'precio_asc':
+            case 'precio_desc':
+                if ($a['p'] === null || $b['p'] === null) {
+                    $d = $a['p'] === $b['p'] ? 0 : ($a['p'] === null ? 1 : -1);
+                } else {
+                    $d = $cmp($a['p'], $b['p']);
+                    $d = $orden === 'precio_desc' ? -$d : $d;
+                }
+                $d = $d ?: strcmp($a['n'], $b['n']);
+                break;
+            case 'recientes':
+                if ($x['fecha'] === '' || $y['fecha'] === '') {
+                    $d = $x['fecha'] === $y['fecha'] ? 0 : ($x['fecha'] === '' ? 1 : -1);
+                } else {
+                    $d = strcmp($y['fecha'], $x['fecha']);
+                }
+                return $d ?: $cmp($y['id'], $x['id']);
+            default:
+                $d = $cmp($a['c'], $b['c']) ?: strcmp($a['s'], $b['s']) ?: $cmp($x['tier'], $y['tier']) ?: strcmp($a['n'], $b['n']);
+        }
+        return $d ?: $cmp($x['id'], $y['id']);
+    });
+    $out = array();
+    foreach ($dec as $d) {
+        $out[] = $d['it'];
+    }
+    return $out;
+}
+
+/**
+ * Página de resultados (48 por página por defecto) agrupada para pintar (requisito 17). $ordenados es la lista
+ * completa ya filtrada y ordenada; la página se recorta al total (opg_objetos_vh_paginar). Devuelve
+ *   pag     array(items, pagina, paginas, desde, hasta, total) de opg_objetos_vh_paginar
+ *   grupos  lista de grupos, cada uno con: categoria, subcategoria, items, cat_nueva (hay que pintar el título de
+ *           categoría antes de este grupo), cat_continuacion (esa categoría empezó en una página anterior: "(continuación)"),
+ *           cat_continua (sigue en la página siguiente), cat_total (elementos de la categoría en todo el resultado),
+ *           sub_continuacion, sub_continua, sub_total (idem para la subcategoría) y plano (false).
+ * Con un orden distinto de 'categoria' hay un único grupo plano (plano true, sin título ni banderas).
+ */
+function opg_oc_grupos_pagina($ordenados, $pagina, $orden = 'categoria', $por_pagina = OPG_OC_POR_PAGINA)
+{
+    $ordenados = is_array($ordenados) ? array_values($ordenados) : array();
+    $pag = opg_objetos_vh_paginar($ordenados, $pagina, $por_pagina);
+    if ($orden !== 'categoria') {
+        $g = array('categoria' => '', 'subcategoria' => '', 'items' => $pag['items'], 'cat_nueva' => false, 'cat_continuacion' => false,
+            'cat_continua' => false, 'cat_total' => 0, 'sub_continuacion' => false, 'sub_continua' => false, 'sub_total' => 0, 'plano' => true);
+        return array('pag' => $pag, 'grupos' => $pag['items'] ? array($g) : array());
+    }
+    $ksub = function ($it) {
+        return $it['categoria'] . "\0" . opg_oc_plegar($it['subcategoria']);
+    };
+    $tot_cat = array();
+    $tot_sub = array();
+    foreach ($ordenados as $it) {
+        $tot_cat[$it['categoria']] = (isset($tot_cat[$it['categoria']]) ? $tot_cat[$it['categoria']] : 0) + 1;
+        $k = $ksub($it);
+        $tot_sub[$k] = (isset($tot_sub[$k]) ? $tot_sub[$k] : 0) + 1;
+    }
+    $desde0 = ($pag['pagina'] - 1) * $por_pagina;
+    $previo = $desde0 > 0 ? $ordenados[$desde0 - 1] : null;
+    $siguiente = isset($ordenados[$desde0 + $por_pagina]) ? $ordenados[$desde0 + $por_pagina] : null;
+    $grupos = array();
+    $ult = null;
+    foreach ($pag['items'] as $it) {
+        $k = $ksub($it);
+        if ($ult === null || $ult['k'] !== $k) {
+            $grupos[] = array('k' => $k, 'categoria' => $it['categoria'], 'subcategoria' => $it['subcategoria'], 'items' => array(),
+                'cat_nueva' => $ult === null || $ult['cat'] !== $it['categoria'], 'cat_continuacion' => false, 'cat_continua' => false,
+                'cat_total' => $tot_cat[$it['categoria']], 'sub_continuacion' => false, 'sub_continua' => false, 'sub_total' => $tot_sub[$k], 'plano' => false);
+        }
+        $grupos[count($grupos) - 1]['items'][] = $it;
+        $ult = array('k' => $k, 'cat' => $it['categoria']);
+    }
+    if ($grupos) {
+        if ($previo !== null && $previo['categoria'] === $grupos[0]['categoria']) {
+            $grupos[0]['cat_continuacion'] = true;
+            $grupos[0]['sub_continuacion'] = $ksub($previo) === $grupos[0]['k'];
+        }
+        $n = count($grupos) - 1;
+        if ($siguiente !== null && $siguiente['categoria'] === $grupos[$n]['categoria']) {
+            $grupos[$n]['cat_continua'] = true;
+            $grupos[$n]['sub_continua'] = $ksub($siguiente) === $grupos[$n]['k'];
+        }
+    }
+    foreach ($grupos as $i => $g) {
+        unset($grupos[$i]['k']);
+    }
+    return array('pag' => $pag, 'grupos' => $grupos);
+}
+
+/**
+ * Dónde está el objeto de `objeto=ID` (requisito 8, 215 sección 6). $resultado: lista filtrada y ordenada;
+ * $todos: el catálogo preparado completo; $objeto: texto del parámetro (id actual o anterior); $mapa: alias
+ * (opg_objetos_alias_construir); $por_pagina: tamaño de página.
+ * Devuelve array(estado, pagina, id, objeto_id, por_alias):
+ *   ninguno    no se pidió objeto
+ *   en_pagina  está en el resultado: `pagina` es la que lo contiene
+ *   oculto     existe pero los filtros lo ocultan (`pagina` null): avisar
+ *   no_existe  no hay objeto con ese id ni renombre que lleve a uno (`id` 0)
+ * `objeto_id` es el id actual; `por_alias` es true si se llegó por un id anterior.
+ */
+function opg_oc_localizar($resultado, $todos, $objeto, $mapa, $por_pagina = OPG_OC_POR_PAGINA)
+{
+    $res = function ($estado, $pagina = null, $item = null, $alias = false) {
+        return array('estado' => $estado, 'pagina' => $pagina, 'id' => $item ? $item['id'] : 0,
+            'objeto_id' => $item ? $item['objeto_id'] : '', 'por_alias' => $alias);
+    };
+    $clave = opg_objetos_clave_id($objeto);
+    if ($clave === '') {
+        return $res('ninguno');
+    }
+    $buscar = function ($c) use ($todos) {
+        foreach (is_array($todos) ? $todos : array() as $it) {
+            if (opg_objetos_clave_id($it['objeto_id']) === $c) {
+                return $it;
+            }
+        }
+        return null;
+    };
+    $item = $buscar($clave);
+    $alias = false;
+    if ($item === null) {
+        $a = opg_objetos_alias_resolver($mapa, $objeto);
+        if ($a['estado'] === 'resuelto') {
+            $item = $buscar(opg_objetos_clave_id($a['objeto_id']));
+            $alias = $item !== null;
+        }
+    }
+    if ($item === null) {
+        return $res('no_existe');
+    }
+    foreach (is_array($resultado) ? array_values($resultado) : array() as $i => $it) {
+        if ($it['id'] === $item['id']) {
+            return $res('en_pagina', intdiv($i, max(1, (int) $por_pagina)) + 1, $item, $alias);
+        }
+    }
+    return $res('oculto', null, $item, $alias);
+}
+
+// ── D. Consultas con $db inyectado (#55, 215 sección 4) ───────────────────────────────────────────
+//
+// Como máximo cinco consultas por visita: Q1 inventario (con sesión), Q3 catálogo ligero (siempre), Q2 renombres
+// (con búsqueda, con `objeto=` o con copias sin base en el catálogo), y Q4 detalle y Q5 nombres de la página
+// (opg_oc_consultar_pagina). Todas con opg_objetos_vh_leer_filas: si una falla devuelve false y la página muestra
+// el estado de error. A SQL solo llegan `q` (escape_string_like), el uid de la sesión y ids enteros.
+
+/** Texto de búsqueda listo para SQL: UTF-8 válido, sin controles ni caracteres de 4 bytes, 120 caracteres como mucho. */
+function opg_oc_q_para_sql($q)
+{
+    $q = (string) $q;
+    if ($q === '' || !mb_check_encoding($q, 'UTF-8')) {
+        return '';
+    }
+    $q = (string) preg_replace('/[\x{10000}-\x{10FFFF}]/u', '', $q);
+    $q = trim((string) preg_replace('/[\x00-\x1f\x7f]+/', ' ', $q));
+    return rtrim(mb_substr($q, 0, 120, 'UTF-8'));
+}
+
+/** Columna calculada `oc_coincide`: `1` sin búsqueda, o los cuatro LIKE (nombre, id, descripción y efecto). */
+function opg_oc_sql_coincide($db, $q)
+{
+    $q = opg_oc_q_para_sql($q);
+    if ($q === '') {
+        return '1';
+    }
+    $l = $db->escape_string_like($q);
+    return "`nombre` LIKE '%{$l}%' OR `objeto_id` LIKE '%{$l}%' OR `descripcion` LIKE '%{$l}%' OR `efecto` LIKE '%{$l}%'";
+}
+
+/** Q3: catálogo ligero completo (sin textos largos), con la búsqueda resuelta como columna `oc_coincide`. */
+function opg_oc_sql_catalogo($db, $q)
+{
+    $cats = array();
+    foreach (opg_oc_categorias() as $c) {
+        $cats[] = "'" . $db->escape_string($c) . "'";
+    }
+    $ex = opg_oc_excluidos();
+    $ids = array();
+    foreach ($ex['ids'] as $i) {
+        $ids[] = "'" . $db->escape_string($i) . "'";
+    }
+    $cond = "`custom` = 0 AND `categoria` IN (" . implode(',', $cats) . ") AND `objeto_id` NOT IN (" . implode(',', $ids) . ")";
+    foreach ($ex['prefijos'] as $p) {
+        $cond .= " AND `objeto_id` NOT LIKE '" . $db->escape_string_like($p) . "%'";
+    }
+    return 'SELECT `id`, `objeto_id`, `nombre`, `categoria`, `subcategoria`, `tier`, `imagen_id`, `imagen_avatar`, `imagen`, `berries`, '
+        . '`exclusivo`, `invisible`, `negro`, `negro_berries`, `oficio`, `nivel`, `comerciable`, `crafteo_usuarios`, `berriesCrafteo`, '
+        . '`tiempo_creacion`, `desbloquear`, `fecha_creacion`, (' . opg_oc_sql_coincide($db, $q) . ') AS `oc_coincide` '
+        . 'FROM `mybb_op_objetos` WHERE ' . $cond . ' ORDER BY `categoria`, `subcategoria`, `tier`, `nombre`, `id`';
+}
+
+/** Q1: inventario del visor con el id interno de cada objeto, su `custom`, fecha y cantidad. */
+function opg_oc_sql_inventario($uid)
+{
+    return 'SELECT i.`objeto_id`, i.`cantidad`, o.`id` AS `id_objeto`, o.`custom`, o.`fecha_creacion` FROM `mybb_op_inventario` i '
+        . 'LEFT JOIN `mybb_op_objetos` o ON o.`objeto_id` = i.`objeto_id` WHERE i.`uid` = ' . (int) $uid . ' AND i.`cantidad` > 0';
+}
+
+/** Q2: cabeceras de renombres y retiradas (no lee la razón ni el staff de la auditoría). */
+function opg_oc_sql_renombres($db)
+{
+    $p = OPG_OBJETOS_CAMBIO_MARCA . '{"v":1,"accion":"';
+    $l1 = $db->escape_string_like($p . 'renombrado",');
+    $l2 = $db->escape_string_like($p . 'retirada",');
+    return "SELECT `id`, `tiempo`, LEFT(`log`, 2000) AS `cabecera` FROM `mybb_op_audit_consola_mod` "
+        . "WHERE `log` LIKE '{$l1}%' OR `log` LIKE '{$l2}%' ORDER BY `id` ASC";
+}
+
+/** Q4: detalle de los objetos de la página; `fusion_tipo` y `engastes` solo se seleccionan para el staff. */
+function opg_oc_sql_detalle($ids, $es_staff)
+{
+    $enteros = array();
+    foreach (is_array($ids) ? $ids : array() as $i) {
+        if ((int) $i > 0) {
+            $enteros[(int) $i] = true;
+        }
+    }
+    $lista = implode(',', array_slice(array_keys($enteros), 0, 200));
+    return 'SELECT `id`, `descripcion`, `efecto`, `dano`, `bloqueo`, `alcance`, `escalado`, `requisitos`, `espacios`, `cantidadMaxima`, `editable`'
+        . ($es_staff ? ', `fusion_tipo`, `engastes`' : '') . ' FROM `mybb_op_objetos` WHERE `id` IN (' . ($lista === '' ? '0' : $lista) . ')';
+}
+
+/**
+ * Lee lo que el catálogo necesita en cada visita (Q1, Q3 y, si hace falta, Q2) y lo deja preparado.
+ * $f: filtros (opg_oc_leer_parametros); solo `q` y `objeto` influyen en las consultas. $uid: sesión (0 = sin sesión).
+ * Q2 se hace con búsqueda, con `objeto=`, o si el visor tiene copias cuya base no está en el catálogo.
+ * Devuelve array(error, items (opg_oc_preparar), mapa (alias), visor, consultas (cuántas se hicieron)).
+ * Con error true no hay datos.
+ */
+function opg_oc_consultar($db, $f, $uid, $es_staff)
+{
+    $r = array('error' => false, 'items' => array(), 'mapa' => opg_objetos_alias_construir(array()),
+        'visor' => opg_objetos_visor(0, false), 'consultas' => 0);
+    $fallo = function () use (&$r) {
+        $r['error'] = true;
+        $r['items'] = array();
+        return $r;
+    };
+    $uid = max(0, (int) $uid);
+    $q = opg_oc_q_para_sql(isset($f['q']) ? $f['q'] : '');
+    $inv = array();
+    if ($uid > 0) {
+        $r['consultas']++;
+        $inv = opg_objetos_vh_leer_filas($db, opg_oc_sql_inventario($uid));
+        if ($inv === false) {
+            return $fallo();
+        }
+    }
+    $r['consultas']++;
+    $filas = opg_objetos_vh_leer_filas($db, opg_oc_sql_catalogo($db, $q));
+    if ($filas === false) {
+        return $fallo();
+    }
+    $en_catalogo = array();
+    foreach ($filas as $fila) {
+        $en_catalogo[opg_objetos_clave_id($fila['objeto_id'])] = true;
+    }
+    $necesita_alias = $q !== '' || (isset($f['objeto']) && trim((string) $f['objeto']) !== '');
+    foreach ($inv as $i) {
+        if (!empty($i['custom']) && ($p = opg_objetos_copia_prefijo($i['objeto_id'])) !== null && !isset($en_catalogo[opg_objetos_clave_id($p)])) {
+            $necesita_alias = true;
+        }
+    }
+    $filas_alias = array();
+    if ($necesita_alias) {
+        $r['consultas']++;
+        $filas_alias = opg_objetos_vh_leer_filas($db, opg_oc_sql_renombres($db));
+        if ($filas_alias === false) {
+            return $fallo();
+        }
+    }
+    $r['mapa'] = opg_objetos_alias_construir($filas_alias);
+    $r['visor'] = opg_objetos_visor($uid, $es_staff, $inv, $r['mapa'], $filas);
+    $r['items'] = opg_oc_preparar($filas, $q, $r['mapa'], $r['visor'], $inv);
+    return $r;
+}
+
+/**
+ * Q4 y Q5 para los elementos de la página: detalle (por id) y nombres de personaje de las recetas exclusivas.
+ * Devuelve array(error, detalle (id => fila), nombres (uid en texto => nombre), consultas). Sin elementos no
+ * consulta nada; sin recetas exclusivas no hace Q5.
+ */
+function opg_oc_consultar_pagina($db, $items_pagina, $es_staff)
+{
+    $r = array('error' => false, 'detalle' => array(), 'nombres' => array(), 'consultas' => 0);
+    $ids = array();
+    $uids = array();
+    foreach (is_array($items_pagina) ? $items_pagina : array() as $it) {
+        $ids[] = $it['id'];
+        foreach ($it['uids_receta'] as $u) {
+            $uids[] = $u;
+        }
+    }
+    if (!$ids) {
+        return $r;
+    }
+    $r['consultas']++;
+    $filas = opg_objetos_vh_leer_filas($db, opg_oc_sql_detalle($ids, $es_staff));
+    if ($filas === false) {
+        $r['error'] = true;
+        return $r;
+    }
+    foreach ($filas as $fila) {
+        $r['detalle'][(int) $fila['id']] = $fila;
+    }
+    if ($uids) {
+        $r['consultas']++;
+        $nombres = opg_objetos_vh_consultar_nombres($db, $uids);
+        if ($nombres === false) {
+            $r['error'] = true;
+            $r['detalle'] = array();
+            return $r;
+        }
+        $r['nombres'] = $nombres;
+    }
+    return $r;
 }
