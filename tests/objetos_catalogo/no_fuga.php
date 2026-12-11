@@ -123,7 +123,9 @@ tiene('nombre de la receta exclusiva', $paginas['visitante'], 'Nami {$mybb} ${y}
 
 // Los invisibles salen con su etiqueta; ningún visitante necesita sesión para ver el catálogo.
 tiene('invisible visible para visitante', $paginas['visitante'], 'Invisible visible');
-tiene('mercado negro para visitante', $paginas['visitante'], 'Precio en el mercado negro: 500.000 berries.');
+no_tiene('sin mercado negro para visitante', strtolower($paginas['visitante']), 'mercado negro');
+no_tiene('sin precio de mercado negro', $paginas['visitante'], '500.000');
+no_tiene('sin fa-mask', $paginas['visitante'], 'fa-mask');
 tiene('creación única para visitante', $paginas['visitante'], 'Creación única');
 no_tiene('sin marcas personales para visitante', $paginas['visitante'], 'Lo tienes');
 tiene('marca personal para jugador', $paginas['jugador'], 'Lo tienes');
