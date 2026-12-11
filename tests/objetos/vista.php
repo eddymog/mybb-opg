@@ -306,9 +306,31 @@ p('ficha: estructura y datos', array(tiene($hf, '<section class="ho-ficha" aria-
 p('ficha: stats en orden, solo con valor, texto plano cortado', array(tiene($hf, '<div><dt>Valor</dt><dd>1.500</dd></div><div><dt>Espacios</dt><dd>2</dd></div>'), tiene($hf, 'Bloqueo'), tiene($hf, '<dt>Alcance</dt><dd>Corto</dd>'),
     tiene($hf, '<dt>Daño</dt><dd>2d6 ' . str_repeat('x', 56) . '...</dd>')), array(true, false, true, true));
 p('ficha: imagen insegura se salta y se usa el icono de /images', array(tiene($hf, 'javascript:'), tiene($hf, '//e.test'), tiene($hf, '<img src="/images/op/iconos/k.jpg" alt="" width="72" height="72" loading="lazy" decoding="async">')), array(false, false, true));
-p('ficha: enlace al catálogo, sin encabezados y sin Editar para el visitante', array(tiene($hf, '<a class="opg-chip" href="/op/objetos.php#KAT001">'), preg_match('#<h[1-6]#', substr($hf, strpos($hf, '<section class="ho-ficha"'), 1200)), tiene($hf, 'Editar (staff)')), array(true, 0, false));
+p('ficha: enlace al catálogo, sin encabezados y sin Editar para el visitante', array(tiene($hf, '<a class="opg-chip" href="/op/objetos.php?objeto=KAT001#KAT001">'), preg_match('#<h[1-6]#', substr($hf, strpos($hf, '<section class="ho-ficha"'), 1200)), tiene($hf, 'Editar (staff)')), array(true, 0, false));
 $transp = $ficha;
 $transp['categoria'] = 'Transportes';
+$mal = array('objeto_id' => 'a b&"<', 'categoria' => 'Armas');
+p('ficha: id escapado en parámetro y fragmento', tiene(html($e1, $VIS, array('ficha' => array_merge($ficha, $mal))), 'href="/op/objetos.php?objeto=a%20b%26%22%3C#a%20b%26%22%3C"'), true);
+$excl = array_merge($ficha, array('objeto_id' => 'CFF010X'));
+p('ficha: excluido sin enlace', tiene(html($e1, $VIS, array('ficha' => $excl)), 'Ver en el catálogo'), false);
+p('ficha_ctx: invisible en catálogo es visible; custom, Transportes y BORR no', array(
+    opg_objetos_vh_ficha_ctx(fila(array('invisible' => 1)))['visible'], opg_objetos_vh_ficha_ctx(fila(array('custom' => 1)))['visible'],
+    opg_objetos_vh_ficha_ctx(fila(array('categoria' => 'Transportes')))['visible'],
+    opg_objetos_vh_ficha_ctx(fila(array('objeto_id' => 'BORRX1', 'categoria' => 'borrada')))['visible']), array(true, false, false, false));
+if (function_exists('opg_oc_en_catalogo') || is_file(__DIR__ . '/../../inc/plugins/lib/objetos_catalogo.php')) {
+    require_once __DIR__ . '/../../inc/plugins/lib/objetos_catalogo.php';
+    $difiere = array();
+    foreach (array('KAT001', 'llst001', 'NEKA', 'CFF010A', 'cff0109', 'BORR1', '12AB') as $oid) {
+        foreach (array('Armas', 'ARMAS', 'Transportes', 'borrada', '', 'Especiales') as $cat) {
+            foreach (array(null, '0', '1', 0, 1) as $cu) {
+                $fl = array('objeto_id' => $oid, 'categoria' => $cat);
+                if ($cu !== null) { $fl['custom'] = $cu; }
+                if (opg_objetos_vh_en_catalogo($fl) !== opg_oc_en_catalogo($fl)) { $difiere[] = json_encode($fl); }
+            }
+        }
+    }
+    p('opg_objetos_vh_en_catalogo coincide con opg_oc_en_catalogo', $difiere, array());
+}
 p('ficha: Transportes sin Ver en el catálogo', tiene(html($e1, $VIS, array('ficha' => $transp)), 'Ver en el catálogo'), false);
 $oculto_f = $ficha;
 $oculto_f['visible'] = false;
