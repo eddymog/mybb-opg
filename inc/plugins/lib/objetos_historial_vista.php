@@ -113,6 +113,37 @@ function opg_objetos_vh_tiempo($segundos)
     return $m . ' min';
 }
 
+/**
+ * Horas (unidad de `tiempo_creacion`) a "10 h", "1 d", "1 d 6 h". Un día son 24 h. 0 es "0 h" (el valor
+ * de cero lo trata `opg_objetos_vh_tiempo_creacion`).
+ */
+function opg_objetos_vh_horas($horas)
+{
+    $h = abs((int) $horas);
+    $d = intdiv($h, 24);
+    $r = $h % 24;
+    if ($d > 0 && $r > 0) {
+        return $d . ' d ' . $r . ' h';
+    }
+    if ($d > 0) {
+        return $d . ' d';
+    }
+    return $r . ' h';
+}
+
+/** `tiempo_creacion` (en horas): 0 sin tiempo, 999.999 o más es el marcador de "no fijado". */
+function opg_objetos_vh_tiempo_creacion($horas)
+{
+    $h = (int) $horas;
+    if ($h === 0) {
+        return 'Sin tiempo de fabricación';
+    }
+    if ($h >= 999999) {
+        return 'Tiempo de fabricación no fijado';
+    }
+    return opg_objetos_vh_horas($h);
+}
+
 function opg_objetos_vh_es_entero($valor)
 {
     return is_string($valor) && preg_match('/^-?\d{1,15}$/', trim($valor)) === 1;
@@ -171,7 +202,7 @@ function opg_objetos_vh_valor_html($campo, $valor, $abreviado = false, $largo = 
             break;
         case 'tiempo_creacion':
             if ($es_int) {
-                $texto = opg_objetos_vh_tiempo($valor);
+                $texto = opg_objetos_vh_tiempo_creacion($valor);
             }
             break;
         case 'tier':
@@ -223,6 +254,9 @@ function opg_objetos_vh_delta($campo, $antes, $despues)
     if ($a === $d) {
         return '';
     }
+    if ($campo === 'tiempo_creacion' && ($a >= 999999 || $d >= 999999)) {
+        return '';
+    }
     if ($campo === 'negro_berries' && ($a === 9999999 || $d === 9999999)) {
         return '';
     }
@@ -235,7 +269,7 @@ function opg_objetos_vh_delta($campo, $antes, $despues)
         }
     } else {
         $dif = $d - $a;
-        $cifra = $campo === 'tiempo_creacion' ? opg_objetos_vh_tiempo($dif) : opg_objetos_vh_miles(abs($dif));
+        $cifra = $campo === 'tiempo_creacion' ? opg_objetos_vh_horas($dif) : opg_objetos_vh_miles(abs($dif));
         $texto = ($dif > 0 ? '+' : "\u{2212}") . $cifra;
     }
     return '<span class="ho-delta">(' . opg_objetos_vh_h($texto) . ')</span>';
