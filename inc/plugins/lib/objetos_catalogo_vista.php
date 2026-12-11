@@ -1,0 +1,741 @@
+<?php
+/**
+ * Catálogo unificado de objetos: HTML puro (#56, 215-DP sección 9).
+ *
+ * Sin base de datos, sin sesión y sin globales de MyBB: cada función recibe datos ya preparados (los elementos de
+ * opg_oc_preparar_item() de objetos_catalogo.php) y devuelve HTML escapado. La página (#57) las compone; aquí no
+ * está `opg_oc_construir`. El CSS lo escribe la plantilla de #57: este HTML usa las clases `oc-*` de 215 sección 9 y
+ * las `ct-*` / `ho-*` que ya usa el historial de objetos. Nunca hay `style=""` en línea.
+ *
+ * Reutiliza sin modificar objetos_catalogo.php, objetos_cambios.php (etiquetas de campos) y
+ * objetos_historial_vista.php (escape, miles, tiempo, imágenes, miniaturas, chips, nombres, opciones y paginación).
+ *
+ * CONTEXTO DE UNA TARJETA ($ctx, todas las claves opcionales)
+ *   es_staff   bool   enlace "Editar" y grupo "Reservado" (fusion_tipo y engastes). Sin él, esos valores no se pintan
+ *                     aunque lleguen en el detalle.
+ *   con_sesion bool   marcas personales "Lo tienes" y "Tienes una copia" (con los campos tuyo, cantidad y copias del elemento)
+ *   abierto    bool   la ficha sale desplegada (`open`), por ejemplo el objeto localizado con `objeto=ID`
+ *   destacado  bool   añade la clase `oc-objeto--destacado` (el objeto localizado)
+ *   nombres    array  UID => nombre de personaje, para "Quién puede fabricarlo" (nunca se pinta un UID)
+ *
+ * DETALLE DE UN OBJETO ($item['detalle'], opcional, columnas de la consulta Q4): descripcion, efecto, dano, bloqueo,
+ * alcance, escalado, requisitos, espacios, cantidadMaxima, editable y, solo si el visor es staff, fusion_tipo y
+ * engastes. Un campo vacío no se pinta.
+ *
+ * GRUPOS DE LA PÁGINA ($grupos de opg_oc_html_listado_grupos): lista de array(
+ *   'categoria' => string, 'categoria_total' => int|null (objetos de la categoría; se pinta "Armas · 126"),
+ *   'subcategoria' => string ('' = sin h3), 'items' => elementos del catálogo,
+ *   'continuacion' => bool (el grupo viene de la página anterior), 'continua' => bool (sigue en la página siguiente)).
+ */
+
+require_once __DIR__ . '/objetos_catalogo.php';
+
+// ── Textos y piezas pequeñas ──────────────────────────────────────────────────────────────────────
+
+/** Rareza válida (clave de opg_oc_rarezas) o 'naranja'. */
+function opg_oc_html_clave_rareza($clave)
+{
+    $r = opg_oc_rarezas();
+    return isset($r[$clave]) ? (string) $clave : 'naranja';
+}
+
+/** Etiquetas de origen (215 sección 9.5): clave => array(clase, icono, texto). `negro` usa el chip del historial. */
+function opg_oc_html_origenes_def()
+{
+    return array(
+        'unica' => array('oc-origen--unica', 'fa-wand-magic-sparkles', 'Creación única'),
+        'material' => array('oc-origen--material', 'fa-cubes', 'Material de fabricación'),
+        'negro' => array('ho-chip--negro', 'fa-mask', 'Mercado negro'),
+        'recompensa' => array('oc-origen--recompensa', 'fa-gift', 'Recompensa o evento'),
+    );
+}
+
+/** Etiqueta de origen (`span.ct-chip`) con icono y texto; '' si el origen no lleva etiqueta. */
+function opg_oc_html_origen($origen)
+{
+    $def = opg_oc_html_origenes_def();
+    $origen = (string) $origen;
+    if (!isset($def[$origen])) {
+        return '';
+    }
+    if ($origen === 'negro') {
+        return opg_objetos_vh_chip_negro();
+    }
+    return '<span class="ct-chip oc-origen ' . $def[$origen][0] . '"><i class="fa-solid ' . $def[$origen][1] . '" aria-hidden="true"></i> '
+        . opg_objetos_vh_h($def[$origen][2]) . '</span>';
+}
+
+/** Chip de rareza: punto de color (con borde) y nombre en texto (el color nunca va solo, requisito 42). */
+function opg_oc_html_rareza($clave)
+{
+    $clave = opg_oc_html_clave_rareza($clave);
+    $r = opg_oc_rarezas();
+    return '<span class="ct-chip oc-rareza"><span class="oc-punto oc-punto--' . $clave . '" aria-hidden="true"></span>'
+        . opg_objetos_vh_h($r[$clave]) . '</span>';
+}
+
+/** "1.500 B": precio de tienda de la tarjeta; '' si el objeto no se vende en la tienda. */
+function opg_oc_html_precio($item)
+{
+    if (!is_array($item) || !isset($item['vias']['tienda'])) {
+        return '';
+    }
+    return '<span class="ct-chip oc-precio" title="Precio en la tienda"><i class="fa-solid fa-store" aria-hidden="true"></i> '
+        . opg_objetos_vh_h(opg_objetos_vh_miles(isset($item['vias']['tienda']['berries']) ? $item['vias']['tienda']['berries'] : 0)) . ' B</span>';
+}
+
+/** Marcas personales de la tarjeta (solo con sesión): "Lo tienes" y "Tienes una copia". */
+function opg_oc_html_marcas($item, $ctx)
+{
+    if (empty($ctx['con_sesion']) || !is_array($item)) {
+        return '';
+    }
+    $html = '';
+    if (!empty($item['tuyo'])) {
+        $html .= opg_objetos_vh_chip_marca('tuyo');
+    }
+    if (!empty($item['copias'])) {
+        $html .= opg_objetos_vh_chip_marca('copia');
+    }
+    return $html;
+}
+
+/** Texto del tiempo de fabricación: `horas` null es "no fijado" (nunca "0 h"); 0 es sin tiempo. */
+function opg_oc_html_texto_tiempo($horas)
+{
+    if ($horas === null) {
+        return 'Tiempo de fabricación no fijado';
+    }
+    if ((float) $horas <= 0) {
+        return 'Sin tiempo de fabricación';
+    }
+    $h = (float) $horas;
+    if ($h == floor($h)) {
+        return opg_objetos_vh_horas((int) $h);
+    }
+    return opg_objetos_vh_tiempo((int) round($h * 3600));
+}
+
+// ── Cómo conseguirlo ──────────────────────────────────────────────────────────────────────────────
+
+/** Una banda de vía: clase, icono, título y contenido HTML ya escapado. */
+function opg_oc_html_banda($clave, $icono, $titulo, $contenido)
+{
+    return '<div class="oc-via oc-via--' . $clave . '"><span class="oc-via__icono"><i class="fa-solid ' . $icono . '" aria-hidden="true"></i></span>'
+        . '<div class="oc-via__texto"><strong class="oc-via__titulo">' . opg_objetos_vh_h($titulo) . '</strong>' . $contenido . '</div></div>';
+}
+
+/**
+ * Sección "Cómo conseguirlo" (215 sección 9.4): una banda por vía con los textos exactos. $nombres: UID => nombre
+ * (solo para las recetas exclusivas). Sin vías, la banda de "no se puede conseguir".
+ */
+function opg_oc_html_vias($item, $nombres = array())
+{
+    $vias = is_array($item) && isset($item['vias']) && is_array($item['vias']) ? $item['vias'] : array();
+    $nombres = is_array($nombres) ? $nombres : array();
+    $bandas = '';
+    if (isset($vias['unica'])) {
+        $txt = '<p>Solo la puede fabricar su creador.</p>';
+        if (!empty($vias['unica']['intercambio'])) {
+            $txt .= '<p>Se puede conseguir por intercambio.</p>';
+        }
+        $bandas .= opg_oc_html_banda('unica', 'fa-wand-magic-sparkles', 'Creación única', $txt);
+    }
+    if (isset($vias['tienda'])) {
+        $bandas .= opg_oc_html_banda('tienda', 'fa-store', 'Tienda', '<p>Se vende en la tienda por '
+            . opg_objetos_vh_h(opg_objetos_vh_miles(isset($vias['tienda']['berries']) ? $vias['tienda']['berries'] : 0)) . ' berries.</p>');
+    }
+    if (isset($vias['fabricacion'])) {
+        $fa = $vias['fabricacion'];
+        $lista = '<ul class="oc-via__lista">';
+        $lista .= '<li><span class="oc-via__etiqueta">Oficio</span> ' . opg_objetos_vh_h(isset($fa['oficio']) ? $fa['oficio'] : '') . '</li>';
+        $lista .= '<li><span class="oc-via__etiqueta">Nivel de oficio</span> ' . opg_objetos_vh_h(opg_objetos_vh_miles(isset($fa['nivel']) ? $fa['nivel'] : 0)) . '</li>';
+        $lista .= '<li><span class="oc-via__etiqueta">Coste de fabricación</span> '
+            . opg_objetos_vh_h(opg_objetos_vh_miles(isset($fa['berries']) ? $fa['berries'] : 0)) . ' berries</li>';
+        $lista .= '<li><span class="oc-via__etiqueta">Tiempo</span> ' . opg_objetos_vh_h(opg_oc_html_texto_tiempo(array_key_exists('horas', $fa) ? $fa['horas'] : null)) . '</li>';
+        $des = isset($fa['desbloquear']) ? trim((string) $fa['desbloquear']) : '';
+        if ($des !== '' && is_numeric($des) && (int) $des > 0) {
+            $n = (int) $des;
+            $lista .= '<li>Se desbloquea con ' . opg_objetos_vh_h(opg_objetos_vh_miles($n)) . ($n === 1 ? ' punto' : ' puntos') . '</li>';
+        }
+        $lista .= '</ul>';
+        $uids = isset($fa['uids']) && is_array($fa['uids']) ? $fa['uids'] : array();
+        if ($uids) {
+            $quien = opg_objetos_vh_nombres($uids, $nombres);
+        } else {
+            $quien = '<p>Cualquier personaje con el oficio y nivel indicados.</p>';
+        }
+        $bandas .= opg_oc_html_banda('fabricacion', 'fa-hammer', 'Fabricación', $lista
+            . '<span class="oc-via__etiqueta">Quién puede fabricarlo</span>' . $quien);
+    }
+    if (isset($vias['negro'])) {
+        $precio = isset($vias['negro']['berries']) ? $vias['negro']['berries'] : null;
+        $txt = $precio === null ? 'Sin precio fijado.' : 'Precio en el mercado negro: ' . opg_objetos_vh_miles($precio) . ' berries.';
+        $bandas .= opg_oc_html_banda('negro', 'fa-mask', 'Mercado negro', '<p>' . opg_objetos_vh_h($txt) . '</p>');
+    }
+    if ($bandas === '') {
+        $bandas = opg_oc_html_banda('ninguna', 'fa-circle-question', 'Sin vía conocida',
+            '<p>No se puede conseguir por las vías habituales (recompensa o evento).</p>');
+    }
+    return '<section class="oc-vias" aria-label="Cómo conseguirlo"><span class="oc-ficha__titulo">Cómo conseguirlo</span>' . $bandas . '</section>';
+}
+
+// ── Datos del objeto ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Una fila `dl` ya pintada o ''. $html_valor ya está escapado. Una fila vacía no se pinta.
+ */
+function opg_oc_html_dato($etiqueta, $html_valor, $extra = '')
+{
+    if (trim((string) $html_valor) === '') {
+        return '';
+    }
+    return '<div class="oc-dato"><dt>' . opg_objetos_vh_h($etiqueta) . $extra . '</dt><dd class="ct-valor">' . $html_valor . '</dd></div>';
+}
+
+/** Valor de un campo del detalle: '' si falta o está vacío; si no, el HTML de opg_objetos_vh_valor_html. */
+function opg_oc_html_valor_detalle($detalle, $campo, $largo = false)
+{
+    if (!is_array($detalle) || !isset($detalle[$campo]) || is_array($detalle[$campo])) {
+        return '';
+    }
+    $v = trim((string) $detalle[$campo]);
+    if ($v === '') {
+        return '';
+    }
+    return opg_objetos_vh_valor_html($campo, $v, false, $largo);
+}
+
+/**
+ * "Datos del objeto": grupos de 112-GD con las filas no vacías y sus etiquetas (opg_objetos_cambio_campos). El grupo
+ * "Reservado" (fusion_tipo, engastes) solo existe con `es_staff`.
+ */
+function opg_oc_html_datos($item, $ctx = array())
+{
+    $campos = opg_objetos_cambio_campos();
+    $grupos = opg_objetos_cambio_grupos();
+    $es_staff = !empty($ctx['es_staff']);
+    $det = is_array($item) && isset($item['detalle']) && is_array($item['detalle']) ? $item['detalle'] : array();
+    $e = function ($campo) use ($campos) {
+        return opg_objetos_vh_etiqueta($campo, $campos[$campo]['etiqueta']);
+    };
+    $sino = function ($b) {
+        return $b ? 'Sí' : 'No';
+    };
+    $id = is_array($item) && isset($item['objeto_id']) ? (string) $item['objeto_id'] : '';
+    $tier = is_array($item) && isset($item['tier']) ? (int) $item['tier'] : 0;
+    $rarezas = opg_oc_rarezas();
+    $clave = opg_oc_html_clave_rareza(is_array($item) && isset($item['rareza']) ? $item['rareza'] : '');
+    $vende = is_array($item) && isset($item['vias']['tienda']);
+
+    $filas = array();
+    $filas['identidad'] = opg_oc_html_dato($e('objeto_id'), opg_objetos_vh_h($id))
+        . opg_oc_html_dato($e('categoria'), opg_objetos_vh_h(is_array($item) && isset($item['categoria']) ? $item['categoria'] : ''))
+        . opg_oc_html_dato($e('subcategoria'), opg_objetos_vh_h(is_array($item) && isset($item['subcategoria']) ? $item['subcategoria'] : ''))
+        . opg_oc_html_dato($e('tier'), opg_objetos_vh_h('Tier ' . $tier))
+        . opg_oc_html_dato($e('imagen_id'), opg_objetos_vh_h($rarezas[$clave]));
+    $filas['combate'] = opg_oc_html_dato($e('requisitos'), opg_oc_html_valor_detalle($det, 'requisitos', true))
+        . opg_oc_html_dato($e('escalado'), opg_oc_html_valor_detalle($det, 'escalado', true))
+        . opg_oc_html_dato($e('dano'), opg_oc_html_valor_detalle($det, 'dano'))
+        . opg_oc_html_dato($e('efecto'), opg_oc_html_valor_detalle($det, 'efecto', true))
+        . opg_oc_html_dato($e('bloqueo'), opg_oc_html_valor_detalle($det, 'bloqueo'))
+        . opg_oc_html_dato($e('alcance'), opg_oc_html_valor_detalle($det, 'alcance'));
+    $filas['precio'] = opg_oc_html_dato($e('berries'), opg_objetos_vh_h(opg_objetos_vh_miles(is_array($item) && isset($item['berries']) ? $item['berries'] : 0)))
+        . opg_oc_html_dato($e('comerciable'), opg_objetos_vh_h($sino(is_array($item) && !empty($item['intercambiable']))))
+        . opg_oc_html_dato($e('exclusivo'), opg_objetos_vh_h($sino($vende)));
+    $filas['inventario'] = opg_oc_html_dato($e('espacios'), opg_oc_html_valor_detalle($det, 'espacios'))
+        . opg_oc_html_dato($e('cantidadMaxima'), opg_oc_html_valor_detalle($det, 'cantidadMaxima'));
+    $filas['presentacion'] = opg_oc_html_dato($e('editable'), opg_oc_html_valor_detalle($det, 'editable'));
+    $filas['reservado'] = '';
+    if ($es_staff) {
+        $filas['reservado'] = opg_oc_html_dato($e('fusion_tipo'), opg_oc_html_valor_detalle($det, 'fusion_tipo'), ' ' . opg_objetos_vh_chip_staff())
+            . opg_oc_html_dato($e('engastes'), opg_oc_html_valor_detalle($det, 'engastes'), ' ' . opg_objetos_vh_chip_staff());
+    }
+    $html = '';
+    foreach (array('identidad', 'combate', 'precio', 'inventario', 'presentacion', 'reservado') as $g) {
+        if ($filas[$g] === '') {
+            continue;
+        }
+        $html .= '<div class="oc-grupo oc-grupo--' . $g . '"><span class="oc-grupo__titulo">' . opg_objetos_vh_h($grupos[$g]) . '</span>'
+            . '<dl class="oc-datos">' . $filas[$g] . '</dl></div>';
+    }
+    return '<section class="oc-datos-seccion" aria-label="Datos del objeto"><span class="oc-ficha__titulo">Datos del objeto</span>' . $html . '</section>';
+}
+
+// ── Ficha y tarjeta ───────────────────────────────────────────────────────────────────────────────
+
+/** Enlace "Ver historial" de un objeto (`/op/historial_objetos.php?q=ID&periodo=todo`). */
+function opg_oc_html_url_historial($objeto_id)
+{
+    return '/op/historial_objetos.php?q=' . rawurlencode((string) $objeto_id) . '&amp;periodo=todo';
+}
+
+/** Avisos personales de la ficha (solo con sesión): "Lo tienes en tu inventario (N copias)." y "Tienes una copia de este objeto.". */
+function opg_oc_html_avisos($item, $ctx)
+{
+    if (empty($ctx['con_sesion']) || !is_array($item)) {
+        return '';
+    }
+    $html = '';
+    if (!empty($item['tuyo'])) {
+        $n = isset($item['cantidad']) ? (int) $item['cantidad'] : 0;
+        $cuantas = $n > 0 ? ' (' . opg_objetos_vh_miles($n) . ($n === 1 ? ' copia' : ' copias') . ')' : '';
+        $html .= '<p class="ho-nota ho-nota--copia"><i class="fa-solid fa-check" aria-hidden="true"></i> Lo tienes en tu inventario' . $cuantas . '.</p>';
+    }
+    if (!empty($item['copias'])) {
+        $html .= '<p class="ho-nota ho-nota--copia"><i class="fa-solid fa-clone" aria-hidden="true"></i> Tienes una copia de este objeto.</p>';
+    }
+    return $html;
+}
+
+/** Cuerpo desplegable `div.oc-ficha`: descripción, "Cómo conseguirlo", "Datos del objeto", avisos y pie. */
+function opg_oc_html_ficha($item, $ctx = array())
+{
+    $ctx = is_array($ctx) ? $ctx : array();
+    $id = is_array($item) && isset($item['objeto_id']) ? (string) $item['objeto_id'] : '';
+    $det = is_array($item) && isset($item['detalle']) && is_array($item['detalle']) ? $item['detalle'] : array();
+    $desc = opg_oc_html_valor_detalle($det, 'descripcion', true);
+    $html = '<div class="oc-ficha">';
+    if ($desc !== '') {
+        $html .= '<div class="ct-valor oc-descripcion">' . $desc . '</div>';
+    }
+    $html .= '<div class="oc-ficha__columnas">' . opg_oc_html_vias($item, isset($ctx['nombres']) ? $ctx['nombres'] : array())
+        . opg_oc_html_datos($item, $ctx) . '</div>';
+    $html .= opg_oc_html_avisos($item, $ctx);
+    $pie = '<a class="ct-btn ct-btn--secundario oc-enlace" href="' . opg_oc_html_url_historial($id)
+        . '"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Ver historial</a>';
+    if (!empty($ctx['es_staff']) && $id !== '') {
+        $pie .= '<a class="ct-btn ct-btn--secundario oc-enlace" href="/op/staff/objetos_modificar.php?objeto_id=' . opg_objetos_vh_h(rawurlencode($id))
+            . '"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Editar</a>';
+    }
+    return $html . '<div class="oc-ficha__pie">' . $pie . '</div></div>';
+}
+
+/**
+ * Tarjeta del listado (215 sección 9.2): `li.oc-item > details.oc-objeto#ID` con el `summary` (miniatura, nombre,
+ * subcategoría, "Tier N", rareza, precio si se vende, origen, marcas y chevron) y la ficha.
+ */
+function opg_oc_html_objeto($item, $ctx = array())
+{
+    $ctx = is_array($ctx) ? $ctx : array();
+    if (!is_array($item)) {
+        return '';
+    }
+    $id = isset($item['objeto_id']) ? (string) $item['objeto_id'] : '';
+    $rareza = opg_oc_html_clave_rareza(isset($item['rareza']) ? $item['rareza'] : '');
+    $cat = isset($item['categoria']) ? (string) $item['categoria'] : '';
+    $sub = isset($item['subcategoria']) ? (string) $item['subcategoria'] : '';
+    $clases = 'oc-objeto oc-objeto--' . $rareza . (!empty($ctx['destacado']) ? ' oc-objeto--destacado' : '');
+    $resumen = '<summary class="oc-resumen">'
+        . opg_objetos_vh_miniatura(isset($item['imagen']) ? $item['imagen'] : '', $cat, 64, 'oc-miniatura')
+        . '<span class="oc-datos-tarjeta"><strong class="oc-nombre">' . opg_objetos_vh_h(isset($item['nombre']) ? $item['nombre'] : '') . '</strong>'
+        . ($sub !== '' ? '<span class="oc-subcategoria">' . opg_objetos_vh_h($sub) . '</span>' : '')
+        . '<span class="oc-chips"><span class="ct-chip oc-tier">Tier ' . opg_objetos_vh_h((int) (isset($item['tier']) ? $item['tier'] : 0)) . '</span>'
+        . opg_oc_html_rareza($rareza)
+        . opg_oc_html_precio($item)
+        . opg_oc_html_origen(isset($item['origen']) ? $item['origen'] : '')
+        . opg_oc_html_marcas($item, $ctx)
+        . '</span></span><i class="fa-solid fa-chevron-down oc-chevron" aria-hidden="true"></i></summary>';
+    return '<li class="oc-item"><details class="' . $clases . '"' . ($id !== '' ? ' id="' . opg_objetos_vh_h($id) . '"' : '')
+        . (!empty($ctx['abierto']) ? ' open' : '') . '>' . $resumen . opg_oc_html_ficha($item, $ctx) . '</details></li>';
+}
+
+/** Cuadrícula `ul.oc-grid` de tarjetas. Sin elementos, ''. */
+function opg_oc_html_grid($items, $ctx = array())
+{
+    $li = '';
+    foreach (is_array($items) ? $items : array() as $it) {
+        $li .= opg_oc_html_objeto($it, $ctx);
+    }
+    return $li === '' ? '' : '<ul class="oc-grid">' . $li . '</ul>';
+}
+
+/** Listado plano (órdenes distintos de "por categoría"): una sola cuadrícula, sin encabezados. */
+function opg_oc_html_listado_plano($items, $ctx = array())
+{
+    return '<section class="oc-listado" aria-label="Objetos del catálogo">' . opg_oc_html_grid($items, $ctx) . '</section>';
+}
+
+/**
+ * Listado agrupado por categoría y subcategoría: `h2.oc-categoria` ("Armas · 126"), `h3.oc-subcategoria` y una
+ * cuadrícula por grupo, con "(continuación)" y "Esta subcategoría continúa en la página siguiente.".
+ */
+function opg_oc_html_listado_grupos($grupos, $ctx = array())
+{
+    $html = '';
+    $ultima = null;
+    foreach (is_array($grupos) ? $grupos : array() as $g) {
+        if (!is_array($g)) {
+            continue;
+        }
+        $cat = isset($g['categoria']) ? (string) $g['categoria'] : '';
+        $sub = isset($g['subcategoria']) ? trim((string) $g['subcategoria']) : '';
+        $cont = !empty($g['continuacion']);
+        $sigue = !empty($g['continua']);
+        $con_h3 = $sub !== '';
+        $marca = $cont ? ' (continuación)' : '';
+        if ($cat !== $ultima) {
+            $texto = $cat;
+            if (isset($g['categoria_total']) && $g['categoria_total'] !== null) {
+                $texto .= ' · ' . opg_objetos_vh_miles($g['categoria_total']);
+            }
+            $html .= '<h2 class="oc-categoria">' . opg_objetos_vh_h($texto . ($con_h3 ? '' : $marca)) . '</h2>';
+            $ultima = $cat;
+        }
+        if ($con_h3) {
+            $html .= '<h3 class="oc-subcategoria">' . opg_objetos_vh_h($sub . $marca) . '</h3>';
+        }
+        $html .= opg_oc_html_grid(isset($g['items']) ? $g['items'] : array(), $ctx);
+        if ($sigue) {
+            $html .= '<p class="oc-continua">' . ($con_h3 ? 'Esta subcategoría continúa en la página siguiente.' : 'Esta categoría continúa en la página siguiente.') . '</p>';
+        }
+    }
+    return '<section class="oc-listado" aria-label="Objetos del catálogo">' . $html . '</section>';
+}
+
+// ── Controles del formulario ──────────────────────────────────────────────────────────────────────
+
+/**
+ * `<option>`s con recuento. $lista: valor => array('etiqueta' => texto, 'n' => int|null). Con n = 0 y sin ser la
+ * opción elegida, la opción sale `disabled`. Un valor elegido que no está en la lista se añade (no se pierde).
+ */
+function opg_oc_html_select_opciones($lista, $elegido, $primera = null)
+{
+    $elegido = (string) $elegido;
+    $html = $primera !== null ? '<option value="">' . opg_objetos_vh_h($primera) . '</option>' : '';
+    $visto = false;
+    foreach (is_array($lista) ? $lista : array() as $valor => $d) {
+        $valor = (string) $valor;
+        $et = is_array($d) && isset($d['etiqueta']) ? (string) $d['etiqueta'] : (is_array($d) ? $valor : (string) $d);
+        $n = is_array($d) && isset($d['n']) && $d['n'] !== null ? (int) $d['n'] : null;
+        $sel = $elegido !== '' && $valor === $elegido;
+        $visto = $visto || $sel;
+        $texto = $n === null ? $et : $et . ' (' . opg_objetos_vh_miles($n) . ')';
+        $html .= '<option value="' . opg_objetos_vh_h($valor) . '"' . ($sel ? ' selected' : '') . ($n === 0 && !$sel ? ' disabled' : '') . '>'
+            . opg_objetos_vh_h($texto) . '</option>';
+    }
+    if ($elegido !== '' && !$visto) {
+        $html .= '<option value="' . opg_objetos_vh_h($elegido) . '" selected>' . opg_objetos_vh_h($elegido) . '</option>';
+    }
+    return $html;
+}
+
+/** Lista para opg_oc_html_select_opciones a partir de etiquetas fijas y recuentos (clave => n; sin recuento: sin cifra). */
+function opg_oc_html_lista_fija($etiquetas, $recuentos)
+{
+    $lista = array();
+    foreach ($etiquetas as $k => $et) {
+        $lista[$k] = array('etiqueta' => $et, 'n' => is_array($recuentos) && isset($recuentos[$k]) ? (int) $recuentos[$k] : (is_array($recuentos) ? 0 : null));
+    }
+    return $lista;
+}
+
+/** Opciones de categoría con recuento ("Armas (126)"). $recuentos: categoría => n. */
+function opg_oc_html_opciones_categoria($recuentos, $elegido)
+{
+    $et = array();
+    foreach (opg_oc_categorias() as $c) {
+        $et[$c] = $c;
+    }
+    return opg_oc_html_select_opciones(opg_oc_html_lista_fija($et, $recuentos), $elegido, 'Todas las categorías');
+}
+
+/** Opciones de orden. */
+function opg_oc_html_opciones_orden($elegido)
+{
+    return opg_objetos_vh_html_opciones(opg_oc_ordenes(), $elegido);
+}
+
+/** Subcategorías por categoría (`optgroup`). $grupos: categoría => (subcategoría => n|null). Con n = 0, deshabilitada. */
+function opg_oc_html_opciones_subcategoria($grupos, $elegido)
+{
+    $elegido = (string) $elegido;
+    $html = '<option value="">Todas las subcategorías</option>';
+    $visto = false;
+    foreach (is_array($grupos) ? $grupos : array() as $cat => $subs) {
+        $html .= '<optgroup label="' . opg_objetos_vh_h($cat) . '">';
+        foreach (is_array($subs) ? $subs : array() as $sub => $n) {
+            if (is_int($sub) && !is_int($n) && !is_null($n)) {
+                $sub = $n;
+                $n = null;
+            }
+            $sub = (string) $sub;
+            $sel = $elegido !== '' && opg_oc_plegar($sub) === opg_oc_plegar($elegido);
+            $visto = $visto || $sel;
+            $texto = $n === null ? $sub : $sub . ' (' . opg_objetos_vh_miles($n) . ')';
+            $html .= '<option value="' . opg_objetos_vh_h($sub) . '"' . ($sel ? ' selected' : '') . ((int) $n === 0 && $n !== null && !$sel ? ' disabled' : '')
+                . '>' . opg_objetos_vh_h($texto) . '</option>';
+        }
+        $html .= '</optgroup>';
+    }
+    if ($elegido !== '' && !$visto) {
+        $html .= '<option value="' . opg_objetos_vh_h($elegido) . '" selected>' . opg_objetos_vh_h($elegido) . '</option>';
+    }
+    return $html;
+}
+
+/** Opciones de tier (desde o hasta). $tiers: lista de enteros. $primera: "Cualquiera" o similar. */
+function opg_oc_html_opciones_tier($tiers, $elegido, $primera)
+{
+    $lista = array();
+    foreach (is_array($tiers) ? $tiers : array() as $t) {
+        $lista[(string) (int) $t] = array('etiqueta' => 'Tier ' . (int) $t, 'n' => null);
+    }
+    return opg_oc_html_select_opciones($lista, $elegido, $primera);
+}
+
+/** Opciones de rareza con recuento. $recuentos: clave de rareza => n. */
+function opg_oc_html_opciones_rareza($recuentos, $elegido)
+{
+    return opg_oc_html_select_opciones(opg_oc_html_lista_fija(opg_oc_rarezas(), $recuentos), $elegido, 'Todas las rarezas');
+}
+
+/** Opciones de vía de obtención con recuento. */
+function opg_oc_html_opciones_via($recuentos, $elegido)
+{
+    return opg_oc_html_select_opciones(opg_oc_html_lista_fija(opg_oc_vias_filtro(), $recuentos), $elegido, 'Cualquier vía');
+}
+
+/** Opciones de oficio. $oficios: nombre => n|null. */
+function opg_oc_html_opciones_oficio($oficios, $elegido)
+{
+    $lista = array();
+    foreach (is_array($oficios) ? $oficios : array() as $o => $n) {
+        $lista[(string) $o] = array('etiqueta' => (string) $o, 'n' => $n === null ? null : (int) $n);
+    }
+    return opg_oc_html_select_opciones($lista, $elegido, 'Cualquier oficio');
+}
+
+/** Opciones de "Se puede intercambiar" con recuento. */
+function opg_oc_html_opciones_comerciable($recuentos, $elegido)
+{
+    return opg_oc_html_select_opciones(opg_oc_html_lista_fija(opg_oc_comerciables(), $recuentos), $elegido, 'Indiferente');
+}
+
+/** Campo "Relación con mi personaje" (solo con sesión; sin ella, ''). */
+function opg_oc_html_campo_alcance($f, $con_sesion)
+{
+    if (!$con_sesion) {
+        return '';
+    }
+    $alcance = is_array($f) && isset($f['alcance']) ? $f['alcance'] : 'todos';
+    return '<div class="ct-campo"><label for="oc-alcance">Relación con mi personaje</label><select id="oc-alcance" name="alcance">'
+        . opg_objetos_vh_html_opciones(array('todos' => 'Todos los objetos', 'mios' => 'Mis objetos'), $alcance)
+        . '</select></div>';
+}
+
+/** ' open' si algún filtro avanzado está activo (subcategoría, tier, rareza, vía, oficio, comerciable o alcance). */
+function opg_oc_html_avanzados_open($f)
+{
+    $n = opg_oc_neutros();
+    foreach (array('subcategoria', 'tier_min', 'tier_max', 'rareza', 'via', 'oficio', 'comerciable', 'alcance') as $k) {
+        if (isset($f[$k]) && (string) $f[$k] !== (string) $n[$k]) {
+            return ' open';
+        }
+    }
+    return '';
+}
+
+/**
+ * Chips de origen (`nav.ho-chips`). $recuentos: 'todos', 'unica', 'material', 'negro', 'recompensa', 'sin' => n. Cada
+ * chip es el enlace que da el resultado (conserva los demás filtros, página 1); activo con `aria-current`; con 0 y sin
+ * estar activo, sin enlace y con `aria-disabled`.
+ */
+function opg_oc_html_chips_origen($recuentos, $f)
+{
+    $def = array(
+        array('todos', '', 'Todos', 'fa-layer-group', 'todos'),
+        array('unica', 'unica', 'Creación única', 'fa-wand-magic-sparkles', 'unica'),
+        array('material', 'material', 'Material de fabricación', 'fa-cubes', 'material'),
+        array('negro', 'negro', 'Mercado negro', 'fa-mask', 'negro'),
+        array('recompensa', 'recompensa', 'Recompensa o evento', 'fa-gift', 'recompensa'),
+        array('sin', 'sin', 'Sin etiqueta', 'fa-tag', 'sin'),
+    );
+    $actual = is_array($f) && isset($f['origen']) ? (string) $f['origen'] : '';
+    $html = '<nav class="ho-chips" aria-label="Filtrar por origen"><span class="ho-chips__titulo">Origen</span>';
+    foreach ($def as $d) {
+        $n = is_array($recuentos) && isset($recuentos[$d[0]]) ? (int) $recuentos[$d[0]] : 0;
+        $activo = $actual === $d[1];
+        $interior = '<span class="ho-insignia oc-insignia oc-insignia--' . $d[4] . '"><i class="fa-solid ' . $d[3] . '" aria-hidden="true"></i></span>'
+            . opg_objetos_vh_h($d[2]) . ' <span class="ho-chip-accion__n">' . opg_objetos_vh_miles($n) . '</span>';
+        if ($n === 0 && !$activo) {
+            $html .= '<span class="ho-chip-accion ho-chip-accion--vacia" aria-disabled="true">' . $interior . '</span>';
+        } else {
+            $html .= '<a class="ho-chip-accion' . ($activo ? ' ho-chip-accion--activa' : '') . '"' . ($activo ? ' aria-current="true"' : '')
+                . ' href="' . opg_oc_url($f, array('origen' => $d[1], 'pagina' => 1)) . '">' . $interior . '</a>';
+        }
+    }
+    return $html . '</nav>';
+}
+
+// ── Filtros activos, resumen y paginación ─────────────────────────────────────────────────────────
+
+/** Filtros activos: clave => array(texto visible, nombre accesible), para quitarlos uno a uno. */
+function opg_oc_filtros_activos_lista($f)
+{
+    $n = opg_oc_neutros();
+    $f = array_merge($n, is_array($f) ? $f : array());
+    $l = array();
+    if ($f['q'] !== '') {
+        $l['q'] = array('Búsqueda: ' . $f['q'], 'Búsqueda ' . $f['q']);
+    }
+    foreach (array('categoria' => 'Categoría', 'subcategoria' => 'Subcategoría', 'oficio' => 'Oficio') as $k => $et) {
+        if ((string) $f[$k] !== '') {
+            $l[$k] = array($et . ': ' . $f[$k], $et . ' ' . $f[$k]);
+        }
+    }
+    if ((string) $f['tier_min'] !== '') {
+        $l['tier_min'] = array('Tier desde: ' . $f['tier_min'], 'Tier desde ' . $f['tier_min']);
+    }
+    if ((string) $f['tier_max'] !== '') {
+        $l['tier_max'] = array('Tier hasta: ' . $f['tier_max'], 'Tier hasta ' . $f['tier_max']);
+    }
+    $rar = opg_oc_rarezas();
+    if ($f['rareza'] !== '' && isset($rar[$f['rareza']])) {
+        $l['rareza'] = array('Rareza: ' . $rar[$f['rareza']], 'Rareza ' . $rar[$f['rareza']]);
+    }
+    $vias = opg_oc_vias_filtro();
+    if ($f['via'] !== '' && isset($vias[$f['via']])) {
+        $l['via'] = array('Vía: ' . $vias[$f['via']], 'Vía ' . $vias[$f['via']]);
+    }
+    $ori = opg_oc_origenes();
+    if ($f['origen'] !== '' && isset($ori[$f['origen']])) {
+        $l['origen'] = array('Origen: ' . $ori[$f['origen']], 'Origen ' . $ori[$f['origen']]);
+    }
+    $com = opg_oc_comerciables();
+    if ($f['comerciable'] !== '' && isset($com[$f['comerciable']])) {
+        $l['comerciable'] = array($com[$f['comerciable']], $com[$f['comerciable']]);
+    }
+    if ($f['alcance'] === 'mios') {
+        $l['alcance'] = array('Mis objetos', 'Mis objetos');
+    }
+    $ord = opg_oc_ordenes();
+    if ($f['orden'] !== $n['orden'] && isset($ord[$f['orden']])) {
+        $l['orden'] = array('Orden: ' . $ord[$f['orden']], 'Orden ' . $ord[$f['orden']]);
+    }
+    return $l;
+}
+
+/** Chips de filtros activos (`a.ct-filtro-chip`) más "Limpiar todos"; '' si no hay ninguno. */
+function opg_oc_html_filtros_activos($f)
+{
+    $lista = opg_oc_filtros_activos_lista($f);
+    if (!$lista) {
+        return '';
+    }
+    $n = opg_oc_neutros();
+    $html = '<div class="ct-filtros-activos" role="group" aria-label="Filtros activos">';
+    foreach ($lista as $k => $d) {
+        $html .= '<a class="ct-filtro-chip" href="' . opg_oc_url($f, array($k => $n[$k], 'pagina' => 1))
+            . '" aria-label="' . opg_objetos_vh_h('Quitar filtro: ' . $d[1]) . '"><span>' . opg_objetos_vh_h($d[0])
+            . '</span><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>';
+    }
+    return $html . '<a class="ct-limpiar" href="' . OPG_OC_URL . '">Limpiar todos</a></div>';
+}
+
+/**
+ * Texto del resumen: "Mostrando 1 a 48 de 1.198 objetos" (con filtros, "· 1.198 en el catálogo"). $pag: resultado de
+ * opg_objetos_vh_paginar (total, desde, hasta, paginas); $total_catalogo: objetos del catálogo sin filtros.
+ */
+function opg_oc_texto_resumen($f, $pag, $total_catalogo)
+{
+    $total = (int) $pag['total'];
+    $palabra = function ($n) {
+        return opg_objetos_vh_miles($n) . ($n === 1 ? ' objeto' : ' objetos');
+    };
+    $hay = opg_oc_hay_filtros($f);
+    $extra = $hay ? ' · ' . opg_objetos_vh_miles($total_catalogo) . ' en el catálogo' : '';
+    if ($total === 0) {
+        return '0 objetos' . $extra;
+    }
+    if (!$hay && (int) $pag['paginas'] <= 1) {
+        return $palabra($total);
+    }
+    return 'Mostrando ' . opg_objetos_vh_miles($pag['desde']) . ' a ' . opg_objetos_vh_miles($pag['hasta']) . ' de ' . $palabra($total) . $extra;
+}
+
+/** Barra del resumen (`div.ct-resultados-barra > p.ct-total`). */
+function opg_oc_html_resumen($f, $pag, $total_catalogo)
+{
+    return '<div class="ct-resultados-barra"><p class="ct-total">' . opg_objetos_vh_h(opg_oc_texto_resumen($f, $pag, $total_catalogo)) . '</p></div>';
+}
+
+/** Paginación (solo con más de una página; conserva búsqueda, filtros y orden). La página se recorta a [1, paginas]. */
+function opg_oc_html_paginacion($f, $pagina, $paginas)
+{
+    $paginas = max(1, (int) $paginas);
+    if ($paginas <= 1) {
+        return '';
+    }
+    $pagina = min(max(1, (int) $pagina), $paginas);
+    $ant = $pagina > 1
+        ? '<a class="ct-btn ct-btn--secundario" rel="prev" href="' . opg_oc_url($f, array('pagina' => $pagina - 1))
+            . '"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Anterior</a>'
+        : '<span></span>';
+    $sig = $pagina < $paginas
+        ? '<a class="ct-btn ct-btn--secundario" rel="next" href="' . opg_oc_url($f, array('pagina' => $pagina + 1))
+            . '">Siguiente <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>'
+        : '<span></span>';
+    return '<nav class="ct-paginacion" aria-label="Páginas del catálogo">' . $ant . '<span>Página ' . $pagina . ' de ' . $paginas . '</span>' . $sig . '</nav>';
+}
+
+// ── Notas y estados ───────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Notas de filtro (`p.ho-nota`): filtro no válido, "Inicia sesión para ver tus objetos." y el aviso del objeto
+ * pedido con `objeto=ID`. $objeto: null o array('id' => ID, 'estado' => 'no_existe' | 'oculto').
+ */
+function opg_oc_html_nota($invalido, $pide_sesion, $objeto = null)
+{
+    $nota = function ($texto_html) {
+        return '<p class="ho-nota"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>' . $texto_html . '</span></p>';
+    };
+    $html = '';
+    if ($invalido) {
+        $html .= $nota('Algún filtro de la dirección no era válido y se ha restablecido.');
+    }
+    if ($pide_sesion) {
+        $html .= $nota('<a href="/member.php?action=login">Inicia sesión</a> para ver tus objetos.');
+    }
+    if (is_array($objeto) && isset($objeto['id']) && trim((string) $objeto['id']) !== '') {
+        $id = trim((string) $objeto['id']);
+        $estado = isset($objeto['estado']) ? $objeto['estado'] : 'no_existe';
+        if ($estado === 'oculto') {
+            $enlace = OPG_OC_URL . '?objeto=' . rawurlencode($id) . '#' . rawurlencode($id);
+            $html .= $nota('El objeto «' . opg_objetos_vh_h($id) . '» está oculto por los filtros actuales. <a href="' . opg_objetos_vh_h($enlace)
+                . '">Mostrarlo sin filtros</a>');
+        } else {
+            $html .= $nota('El objeto «' . opg_objetos_vh_h($id) . '» no está en el catálogo.');
+        }
+    }
+    return $html;
+}
+
+/** Estado sin resultados (`div.ct-sin-resultados`). $pide_sesion: "Mis objetos" sin sesión. */
+function opg_oc_html_estado($f, $pide_sesion = false)
+{
+    $caja = function ($icono, $titulo, $texto, $boton) {
+        return '<div class="ct-sin-resultados"><i class="fa-solid ' . $icono . '" aria-hidden="true"></i><strong>' . opg_objetos_vh_h($titulo) . '</strong>'
+            . ($texto !== '' ? '<span>' . opg_objetos_vh_h($texto) . '</span>' : '') . $boton . '</div>';
+    };
+    $limpiar = '<a class="ct-btn ct-btn--primario" href="' . OPG_OC_URL . '">Limpiar filtros</a>';
+    if ($pide_sesion) {
+        return $caja('fa-right-to-bracket', 'Inicia sesión para ver tus objetos.', '',
+            '<a class="ct-btn ct-btn--primario" href="/member.php?action=login">Iniciar sesión</a>');
+    }
+    if (is_array($f) && isset($f['alcance']) && $f['alcance'] === 'mios') {
+        $otros = $f;
+        $otros['alcance'] = 'todos';
+        if (opg_oc_hay_filtros($otros)) {
+            return $caja('fa-briefcase', 'No tienes ningún objeto que coincida con estos filtros.', '', $limpiar);
+        }
+        return $caja('fa-briefcase', 'Todavía no tienes objetos del catálogo.', '', '');
+    }
+    return $caja('fa-filter-circle-xmark', 'Ningún objeto coincide con estos filtros.', '', $limpiar);
+}
+
+/** Error de lectura: sin datos en el HTML. */
+function opg_oc_html_error()
+{
+    return '<p class="aviso err" role="alert">No se pudo cargar el catálogo. Inténtalo de nuevo en unos minutos.</p>';
+}
