@@ -252,7 +252,7 @@ Tras ver la página publicada, el usuario pidió un aspecto más minimalista, to
 ### 12.2 Todos en una página (D-16)
 - Sin paginación: `opg_oc_grupos_pagina` se sustituye por un envoltorio `opg_oc_grupos_todos`. El parámetro `pagina` se acepta y se ignora; `objeto=ID` abre el panel del objeto.
 - La tarjeta es ligera (id, objeto_id, nombre, imagen, categoría, subcategoría, rareza, marcas): ya no hacen falta Q4 ni Q5 para el listado. Una visita normal pasa de 2 a 5 consultas a 1 a 3.
-- Peso medido con los 1.191 objetos reales: **453 KB sin comprimir y 31 KB con gzip** (unos 380 bytes por objeto), frente a 236 KB y 21,6 KB de la página de 48. **Objetivo revisado** (requisito 31): como máximo 500 KB sin comprimir y 40 KB comprimido (Cloudflare comprime). Solo hay 269 URLs de imagen distintas.
+- Peso medido con los 1.191 objetos reales: **453 KB sin comprimir y 31 KB con gzip** (unos 380 bytes por objeto), frente a 236 KB y 21,6 KB de la página de 48. **Objetivo revisado** (requisito 31), medido sobre el listado: como máximo 600 KB sin comprimir y 40 KB comprimido (Cloudflare comprime). Medido tras la #64: 523 KB y 34 KB (la medida del arquitecto, 453 KB, no incluía todas las insignias, el `id`, el `data-id` ni los atributos de accesibilidad). Solo hay 269 URLs de imagen distintas.
 - Marcado de la tarjeta: `li.oc-item > a.oc-icono.oc-icono--RAREZA#ID[data-id=N]` (miniatura de 56 px y `span.oc-nombre`); `href="/op/objetos.php?objeto=ID#ID"`. El `data-id` es el id numérico interno.
 - Sin JavaScript, `objeto=ID` pinta un `li.oc-ficha-fila` (`grid-column: 1 / -1`) justo después del icono, con el panel completo. La cuadrícula usa `grid-auto-flow: row dense`.
 

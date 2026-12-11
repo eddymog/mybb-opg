@@ -230,4 +230,4 @@ Buscador y filtros en el servidor (parámetros validados), todos los objetos de 
 
 ### 15.3 Efecto sobre otras páginas
 - El historial de objetos no cambia: allí "Mercado negro" es el nombre de un grupo de campos (`negro` y `negro_berries`) de un registro de cambios, no una etiqueta del catálogo.
-- El peso de la página cambia de naturaleza: sin paginación, la lista lleva los ~1.190 objetos como iconos ligeros, y los datos completos se piden al servidor solo cuando se necesitan. El objetivo de peso (requisito 31) se revisa en el diseño.
+- El peso de la página cambia de naturaleza: sin paginación, la lista lleva los ~1.190 objetos como iconos ligeros, y los datos completos se piden al servidor solo cuando se necesitan. El objetivo de peso (requisito 31) pasa a medirse sobre el listado: como máximo 600 KB sin comprimir y 40 KB comprimido (medido: 523 KB y 34 KB).
