@@ -32,6 +32,11 @@ dejado de postear y retira las akumas una por una. Este documento define:
   con las herramientas de ficha que ya existen.
 - **Parámetros configurables:** los plazos, avisos y umbrales son constantes en
   un único lugar, no valores repartidos por el código.
+- **Explicado en el lugar donde ocurre:** cada mecánica (pérdida, abuso, pausa,
+  reserva) se explica en lenguaje llano en la página, aviso o lista donde el
+  usuario o el staff la encuentra, no solo en la guía (`b03_akuma_no_mi.md`)
+  aparte. Un moderador nuevo no debería tener que adivinar qué significa una
+  columna o por qué alguien aparece en una lista.
 
 ## 3. Alcance
 
@@ -126,6 +131,12 @@ dejado de postear y retira las akumas una por una. Este documento define:
 17. Si el usuario vuelve a postear, los avisos pendientes de esa akuma se
     marcan como leídos automáticamente, para que la campana no avise de algo
     que ya no aplica.
+17b. El texto del aviso (regla 13) no se queda en "quedan X días": explica en
+    una frase la regla completa la primera vez que importa (por ejemplo, al
+    aviso de 15 días: "llevas 15 días sin postear con tu personaje; si llegas a
+    61 perderás tu Akuma. Postea una vez para reiniciar el plazo."), para que
+    quien nunca vio un aviso de estos entienda qué pasa sin tener que ir a
+    buscar la guía.
 
 ## 6. Tarea programada
 
@@ -185,6 +196,11 @@ consecutivas de 60 días**:
 29. `akumas_inactivas.php` añade la sección **Candidatas a revisión** con, por
     cada una, el usuario, la akuma, los posts de cada ventana, los días con
     actividad y la fecha del último post.
+29b. La sección lleva un texto de ayuda corto y siempre visible (no un tooltip
+    escondido) que explica el criterio con sus números reales: "aparece aquí
+    quien tuvo 10 posts o menos en cada una de las dos últimas ventanas de 60
+    días; no pierde la akuma sola, decides tú". Así un moderador nuevo no tiene
+    que deducir qué significa la lista ni por qué alguien está en ella.
 30. El staff puede retirar la akuma desde esa sección con el botón de retirada
     manual (la misma función compartida del apartado 5.3).
 31. Un candidato **permanece en la lista mientras siga cumpliendo los requisitos de
@@ -198,10 +214,12 @@ consecutivas de 60 días**:
 33. El usuario envía su justificación (viaje, enfermedad, vacaciones) como una
     **petición normal** en el sistema de peticiones existente. No hay formulario
     nuevo.
-34. El staff lee la petición. Si la acepta, en `akumas_inactivas.php` (o en la
-    herramienta de reservas) escribe el **ID de la petición** y los días de pausa,
-    con un máximo de **30**. Eso congela el plazo: durante la pausa no se envían
-    avisos ni se pierde la akuma, y al terminar el contador continúa donde se quedó.
+34. El staff lee la petición. Si la acepta, en `akumas_inactivas.php` escribe el
+    **ID de la petición** y los días de pausa, con un máximo de **30**. Eso congela
+    el plazo de inactividad de una akuma ya poseída (apartado 5): durante la pausa
+    no se envían avisos ni se pierde la akuma, y al terminar el contador continúa
+    donde se quedó. La pausa no existe en la herramienta de reservas: no aplica a
+    una reserva (ver apartado 10.6, R20).
 35. La pausa no puede superar 30 días en total por ciclo de inactividad. Si el
     usuario vuelve a postear, el ciclo se reinicia y podría pedir otra más adelante.
 36. Cada pausa registra el moderador que la concede, el ID de la petición, los días,
@@ -210,22 +228,72 @@ consecutivas de 60 días**:
     la petición como de costumbre.
 38. El usuario recibe una notificación cuando se le concede una pausa.
 39. Un moderador puede finalizar una pausa antes de tiempo.
+39b. La guía de peticiones administrativas (o la página donde se piden) deja
+    claro que una ausencia justificada por viaje, enfermedad o vacaciones se
+    pide como petición normal, sin mencionar "akuma" ni requerir un formulario
+    aparte, y que congela el plazo de la akuma poseída (nunca el de una
+    reserva, regla 34) mientras el staff la revisa.
 
-## 9. Notificaciones importantes (cambios en el sistema global)
+## 9. Notificaciones (sistema global ya implementado)
 
-El sistema de notificaciones debe distinguir una **importancia** para estos avisos.
-Este apartado es la fuente de la que se actualiza `108_Requirements_Notificaciones.md`.
+El sistema global de notificaciones **ya existe y está en producción**
+(`108_Requirements_Notificaciones.md`, `inc/plugins/lib/notificaciones.php` y
+`inc/plugins/lib/notificaciones_catalogo.php`). Este apartado ya no describe algo
+por construir: la importancia, la sección de importantes arriba de la lista y la
+campana distinguida ya funcionan hoy para cualquier tipo del catálogo. Lo único
+pendiente para Akumas es **dar de alta los tipos nuevos** en ese catálogo y enviar
+los avisos desde el punto donde ocurre cada evento, con `opg_notificar()` (nunca
+con un INSERT directo).
 
-39. Cada notificación tiene una importancia: `normal` o `importante`. Se declara
-    en el catálogo del tipo.
-40. En la página de notificaciones, las importantes no leídas aparecen en una
-    sección propia arriba de todo, antes de las normales.
-41. La campana del header puede distinguir visualmente si entre las no leídas hay
-    alguna importante (por ejemplo, con otro color), sin cambiar el número.
-42. Las importantes se siguen marcando como leídas con **Visto**, como cualquier otra.
-43. Los avisos de la akuma son los primeros tipos importantes: `akuma_aviso_15`,
-    `akuma_aviso_30`, `akuma_aviso_45`, `akuma_aviso_60`, `akuma_perdida`,
-    `akuma_pausa_aceptada` y `akuma_pausa_rechazada`.
+39. Cada tipo del catálogo declara `importancia`: `normal` o `importante`. Ya
+    implementado; no hay nada que cambiar en el sistema global.
+40. En la página de notificaciones, las importantes no leídas ya aparecen en una
+    sección propia arriba de todo, antes de las normales. Ya implementado.
+41. La campana del header ya distingue visualmente si hay importantes sin leer
+    (`.op-notif-campana--importante`, borde y número en otro color), sin cambiar
+    el número. Ya implementado.
+42. Las importantes se marcan como leídas con **Visto**, igual que cualquier otra.
+    Ya implementado.
+43. **Tipos nuevos que hay que dar de alta** en `opg_notif_catalogo()`
+    (`notificaciones_catalogo.php`), cada uno con su entrada completa (no solo el
+    nombre): `categoria`, `origen`, `importancia`, `agrupable`, `icono`, `texto` y
+    `url`. Todos **distintos** de `akuma_asignada`/`akuma_retirada` (issue #18, ya
+    existentes, categoría `tecnicas`): esos dos son del editor manual de ficha del
+    staff; los de aquí son automáticos (la tarea programada) o de una decisión de
+    reserva/pausa. No se reutilizan entre sí aunque el texto se parezca.
+
+    | Tipo | categoria | origen | importancia | agrupable |
+    |---|---|---|---|---|
+    | `akuma_aviso_15` | `tecnicas` | `sistema` | `normal` | no |
+    | `akuma_aviso_30` | `tecnicas` | `sistema` | `normal` | no |
+    | `akuma_aviso_45` | `tecnicas` | `sistema` | `importante` | no |
+    | `akuma_aviso_60` | `tecnicas` | `sistema` | `importante` | no |
+    | `akuma_perdida` | `tecnicas` | `sistema` | `importante` | no |
+    | `akuma_pausa_aceptada` | `tecnicas` | `gestion` | `normal` | no |
+    | `akuma_pausa_rechazada` | `tecnicas` | `gestion` | `normal` | no |
+
+    `categoria` se queda en `tecnicas` (la misma de `akuma_asignada`/`akuma_retirada`)
+    para no tocar `opg_notif_categorias()`, que es una lista fija usada para
+    validar los filtros de la página; agregar una categoría nueva (`akumas`) es un
+    cambio aparte, fuera de este documento, si en el futuro se quiere separar.
+    `origen` sigue la regla ya usada en el catálogo: `sistema` para lo que decide
+    la tarea programada sin que nadie lo apruebe, `gestion` para lo que decide un
+    moderador. Ninguno es `agrupable`: cada evento es un hecho puntual, no una
+    acumulación como `bitacora_post`.
+44. **Dónde se envían:** se sigue el patrón de `inc/plugins/lib/akuma_avisos.php`
+    (hoy cubre solo `akuma_asignada`/`akuma_retirada`): una función pura que decide
+    tipo y datos, y una función de envío con `try/catch` que llama a
+    `opg_notificar()` una sola vez por evento, nunca bloqueante. Los avisos de
+    plazo (15/30/45/60) y `akuma_perdida` los dispara la tarea programada del
+    apartado 6 (mismo mecanismo que `inc/tasks/notificaciones.php`: un archivo en
+    `inc/tasks/`, registrado en `mybb_tasks`). `akuma_pausa_aceptada` y
+    `akuma_pausa_rechazada` se envían desde `akumas_inactivas.php` al resolver la
+    petición (regla 38).
+45. **Clave de evento:** sigue la convención de `akuma_avisos.php`
+    (`akuma:FID:FRUTA:evento:UNIX`). Para los avisos de plazo, algo como
+    `akuma:FID:aviso:15:CICLO` (con el inicio del ciclo de inactividad en vez del
+    timestamp de ahora), para que un reintento de la tarea el mismo día no duplique
+    el aviso; para la pausa, `akuma:FID:pausa:PETICION_ID`.
 
 ## 10. Reservas de akuma
 
@@ -262,16 +330,24 @@ R1. Un usuario pide reservar una akuma no ocupada desde el Registro de Akumas
     (`/op/akumas.php`) con un botón **Reservar**, que crea una petición de reserva.
 R2. La petición solo se puede crear si se cumplen las condiciones, que el sistema
     comprueba (nivel 8 o más, sin akuma, sin tirada real hecha, sin
-    reserva activa, no estar penalizado, akuma no ocupada) y muestra al staff.
+    reserva activa, no estar penalizado, akuma no ocupada, sin Camino de la
+    Voluntad) y muestra al staff.
 R3. La petición se **aprueba sola** cuando el sistema comprueba que se cumplen todas las
     condiciones de R2. Si alguna no se cumple, se rechaza al momento y el usuario ve el
-    motivo. El staff no interviene. La condición del Camino de la Voluntad se comprueba
-    con la columna `camino` de la ficha, si ese dato lo permite; hay que confirmarlo al
-    diseñar.
+    motivo. El staff no interviene. **Resuelto:** "Camino de la Voluntad" (nombre de la
+    guía, `b03_akuma_no_mi.md`) es el mismo camino que "El Sendero de la Voluntad" /
+    "Camino del Haki" de `00_introduccion_creacion_personaje.md`; en datos es
+    `mybb_op_fichas.camino === 'Haki'` (ya usado así en `op/personaje.php`, por ejemplo
+    `$ficha['camino'] == 'Haki'`). La condición es, por tanto, `camino !== 'Haki'`.
 R4. El usuario recibe una notificación con el resultado. El staff puede cancelar una
     reserva después (R23).
 R5. Mientras exista al menos una reserva activa, la akuma tiene `ocupada = 2`. Eso ya
     la excluye de la tirada aleatoria, sin cambios en `opg/tirada_akuma.php`.
+R5b. El Registro de Akumas y la ficha de la reserva explican en lenguaje llano,
+    de forma visible (no solo en la guía), las reglas que de verdad importan al
+    usuario: 30 días para postularse o la pierde, que postularse es indicar el
+    TID de la aventura, qué pasa si expira sin TID (60 días sin poder reservar
+    otra) y que la pausa por justificación de la akuma poseída no sirve aquí.
 
 ### 10.3 Duración máxima de un mes
 
@@ -312,7 +388,7 @@ R13b. El usuario puede cambiar el TID por otro válido mientras la reserva no se
 ### 10.5 Penalización por no postularse
 
 R14. Si una reserva **expira o se cancela sin haberse postulado**, el usuario no
-     puede reservar otra akuma hasta **30 días después** de la expiración o
+     puede reservar otra akuma hasta **60 días después** de la expiración o
      cancelación. Si cancela habiéndose postulado, o si la reserva termina por
      causas ajenas (R8), no hay penalización.
 R15. Cancelar poco antes de expirar cuenta como no postularse; así no se evita la
@@ -331,16 +407,39 @@ R19. La regla de 1 mes de inactividad de la guía queda cubierta por la duració
      expira sola: si su dueño pasa 30 días sin postear, la reserva aparece en la lista
      del staff (R22), con los días transcurridos desde que se abrió el tema, para que un
      moderador decida si la quita (R12).
-R20. Las pausas por justificación (apartado 8) detienen también el plazo de la
-     reserva.
+R20. Las pausas por justificación (apartado 8) **no** aplican a las reservas: solo
+     congelan el plazo de inactividad de una akuma ya poseída (apartado 5). El plazo
+     de 30 días de una reserva (R6) y el de una reserva postulada (R19) corren
+     siempre, sin que una pausa los detenga. Si el usuario necesita justificar una
+     ausencia durante una reserva, el único recurso es que el staff la cancele o la
+     quite manualmente (R9, R12), sujeto a sus reglas normales de penalización (R14).
 
 ### 10.7 Avisos
 
-R21. Se añaden estos tipos de notificación: `akuma_reserva_aprobada`,
-     `akuma_reserva_rechazada`, `akuma_reserva_por_expirar_7`,
-     `akuma_reserva_por_expirar_2` (importantes), `akuma_reserva_expirada`
-     (importante, con la fecha desde la que podrá reservar de nuevo),
-     `akuma_reserva_obtenida_por_otro` y `akuma_penalizacion_terminada`.
+R21. Se añaden estos tipos al catálogo del sistema global de notificaciones
+     (`opg_notif_catalogo()`), con el mismo criterio del apartado 9: `categoria`
+     `tecnicas` (la misma familia que `akuma_asignada`/`akuma_retirada` y la de
+     los avisos de inactividad), `agrupable` false en todos, y `origen` `sistema`
+     para lo que decide el sistema solo (R3, R6, R8) o `gestion` para lo que
+     decide un moderador (cancelar o levantar una penalización):
+
+     | Tipo | origen | importancia |
+     |---|---|---|
+     | `akuma_reserva_aprobada` | `sistema` | `normal` |
+     | `akuma_reserva_rechazada` | `sistema` | `normal` |
+     | `akuma_reserva_por_expirar_7` | `sistema` | `importante` |
+     | `akuma_reserva_por_expirar_2` | `sistema` | `importante` |
+     | `akuma_reserva_expirada` | `sistema` | `importante` |
+     | `akuma_reserva_obtenida_por_otro` | `sistema` | `normal` |
+     | `akuma_penalizacion_terminada` | `sistema` | `normal` |
+
+     `akuma_reserva_expirada` lleva en sus datos la fecha desde la que podrá
+     reservar de nuevo (R16), para que el texto del catálogo la muestre.
+     Se envían con el mismo patrón que `akuma_avisos.php` (apartado 9, regla 44):
+     una función pura que arma tipo y datos, y una llamada a `opg_notificar()`.
+     La clave de evento sigue la forma `akuma_reserva:ID_RESERVA:evento`, usando
+     el id de la fila del registro de reservas (apartado 11), no el de la akuma
+     (una misma akuma puede tener reservas de distintos usuarios a la vez).
 
 ### 10.8 Vista del staff
 
@@ -352,6 +451,10 @@ R22. `akumas_inactivas.php` aloja también la herramienta de reservas y muestra:
      - usuarios penalizados y fecha de fin de la penalización.
 R23. El staff puede cancelar una reserva, cambiar su fecha o levantar una penalización,
      con motivo y auditoría.
+R23b. La lista de **reservas postuladas** explica junto a los días transcurridos
+     qué significan (regla 29b de otra lista sirve de ejemplo): "sin fecha límite
+     propia; revisa si el tema avanza antes de quitarla" (R19), para que un
+     moderador no confunda esta lista con la de inactividad normal.
 
 ### 10.9 Registro propio de reservas
 
@@ -377,19 +480,40 @@ R32. Cada cambio de estado deja una fila de historial (quién, cuándo, de qué 
 ### 10.10 Migración
 
 R24. Las reservas actuales (las listas en `reservas` y `reservasFecha`) se migran a
-     registros reales. Antes de escribir la migración hay que consultar los datos de
-     producción para conocer el formato real de ambas columnas (separador, orden y
-     formato de fecha) y comprobar que las dos listas tienen la misma longitud. Como
-     el texto no es fiable, el staff revisa el resultado y decide la fecha de inicio de
-     cada reserva. Las columnas antiguas se
-     conservan solo de lectura hasta confirmar la migración.
+     registros reales. **Ya se consultó producción** (30 filas con `reservas` no
+     vacío, de 302 akumas en total): confirma que el texto no sigue ningún formato
+     fiable (fechas en `d/m/Y`, `d-m-Y`, `d.m.y` o mezcladas; varias reservas
+     históricas concatenadas en un mismo campo, por ejemplo `soru_soru` o
+     `kiko_kiko`; placeholders sin significado como `.`, `-`, `a`). Reglas de
+     migración:
+     - Solo las filas con `ocupada = 2` son candidatas a convertirse en una
+       reserva. El texto de `reservas`/`reservasFecha` **no** decide por sí solo si
+       hay una reserva activa, aunque mencione una fecha o un nombre: lo decide
+       `ocupada`.
+     - Las filas con `ocupada = 1` (la akuma ya tiene dueño) **no se migran como
+       reserva**, aunque `reservas` tenga texto (por ejemplo notas sueltas como
+       "Bloqueada para Lore" o "está en el inventario de..."). Ese texto no se
+       borra: las columnas antiguas se conservan solo de lectura (R29), así que
+       sigue siendo consultable, pero no genera una fila en la tabla nueva.
+     - Para las filas con `ocupada = 2`, **no se infiere nada por palabras clave**
+       ("caducada", "expirada", "liberada por inactividad", etc.): aunque el texto
+       sugiera que la reserva ya terminó, el staff revisa cada una a mano y decide
+       si migra una reserva activa (y con qué fecha de inicio), ninguna (y en ese
+       caso deja `ocupada` en `0`, por la función compartida de R26), o cuál de
+       varias menciones en el mismo campo es la vigente.
+     - Se comprueba que las dos columnas tienen la misma longitud de "lista" antes
+       de migrar cada fila; una discrepancia también pasa a revisión manual.
 R26. El valor de `ocupada` se mantiene así: al aprobar la primera reserva, pasa a `2`.
      Al terminar una reserva (expira, se cancela o se resuelve), si no quedan otras
      reservas activas sobre esa akuma, vuelve a `0`; si quedan, sigue en `2`. Cuando
      alguien obtiene la akuma pasa a `1` y las demás reservas terminan sin penalización
      (R8). Todo cambio de `ocupada` lo hace una única función compartida.
 R25. Una vez en producción, hay que actualizar las guías (`b03_akuma_no_mi.md` y
-     `mas_guias.md`) con las nuevas reglas de duración y penalización.
+     `mas_guias.md`) con toda la mecánica nueva, no solo la de reservas: los
+     plazos de inactividad (15/30/45/60/61 días), que ya hay avisos automáticos,
+     cómo pedir una pausa por justificación, y de reservas la duración de 30
+     días, cómo postularse con el TID y la penalización de **60 días** (R14) si
+     expira o se cancela sin postularse.
 
 ## 11. Datos necesarios
 
@@ -410,13 +534,13 @@ Las tablas siguen la convención `mybb_op_*` y sin claves foráneas.
 
 ## 12. Seguridad y privacidad
 
-44. Solo moderadores y staff (`is_mod`, `is_staff`) pueden ver los candidatos, conceder
+46. Solo moderadores y staff (`is_mod`, `is_staff`) pueden ver los candidatos, conceder
     pausas y retirar akumas.
-45. Un usuario solo puede ver sus propios avisos y su propia solicitud de pausa.
-46. Los candidatos son información interna del staff: el usuario no ve que está en
+47. Un usuario solo puede ver sus propios avisos y su propia solicitud de pausa.
+48. Los candidatos son información interna del staff: el usuario no ve que está en
     la lista.
-47. Las acciones del staff validan sesión y CSRF (`verify_post_check`).
-48. El texto de las peticiones lo gestiona el sistema de peticiones existente; este módulo
+49. Las acciones del staff validan sesión y CSRF (`verify_post_check`).
+50. El texto de las peticiones lo gestiona el sistema de peticiones existente; este módulo
     solo guarda el ID de la petición asociada a cada pausa.
 
 ## 13. Criterios de aceptación
@@ -450,7 +574,7 @@ Las tablas siguen la convención `mybb_op_*` y sin claves foráneas.
 - [ ] Una petición de reserva aprobada crea una reserva que expira a los 30 días.
 - [ ] Una akuma con reserva activa tiene `ocupada = 2` y no sale en la tirada aleatoria.
 - [ ] El usuario recibe avisos a 7 días, a 2 días y al expirar.
-- [ ] Si expira sin TID, no puede reservar otra durante 30 días; la
+- [ ] Si expira sin TID, no puede reservar otra durante 60 días; la
       ficha le muestra desde cuándo.
 - [ ] Cancelar sin postularse penaliza igual que expirar.
 - [ ] Un TID válido deja la reserva en estado postulada y deja de expirar por tiempo.
@@ -460,14 +584,24 @@ Las tablas siguen la convención `mybb_op_*` y sin claves foráneas.
       la quita.
 - [ ] Si otro usuario obtiene la akuma, la reserva termina sin penalización.
 - [ ] El staff puede levantar una penalización y cancelar una reserva con auditoría.
+- [ ] El texto de cada aviso de inactividad explica la regla completa, no solo el
+      número de días (regla 17b).
+- [ ] La sección de candidatos a abuso explica su criterio con los números reales,
+      de forma visible y no en un tooltip escondido (regla 29b).
+- [ ] La lista de reservas postuladas explica que no tienen fecha límite propia
+      (R23b).
+- [ ] El Registro de Akumas y la ficha de reserva explican en lenguaje llano los
+      30 días para postularse y la penalización de 60 días (R5b).
+- [ ] Las guías (`b03_akuma_no_mi.md` y `mas_guias.md`) quedan actualizadas con
+      toda la mecánica nueva, no solo reservas (R25).
 
 ## 14. Decisiones y pendientes
 
 Decisiones tomadas:
 
 1. **Justificación de pausa:** una petición normal; el staff registra su ID y los días
-   de pausa en la herramienta de reservas, que vive dentro de `akumas_inactivas.php`
-   (apartado 8).
+   de pausa en `akumas_inactivas.php` (apartado 8). Solo congela el plazo de
+   inactividad de una akuma poseída, nunca el de una reserva (apartado 10.6, R20).
 2. **Candidatos:** no se descartan. Permanecen en la lista mientras cumplan el
    criterio (apartado 7.3).
 3. **Criterios de sospecha:** 10 posts para todas las akumas, sin dependencia del tier,
@@ -482,9 +616,18 @@ Decisiones tomadas:
 7. **Reservar varias veces:** sin máximo. Tras la penalización se puede volver a
    reservar (R18).
 8. **Reservas postuladas de usuarios inactivos:** las decide siempre un moderador (R19).
+9. **Camino de la Voluntad:** es `mybb_op_fichas.camino === 'Haki'` (apartado 10.2, R3).
+10. **Notas en akumas con `ocupada = 1`:** no se migran como reserva (lo decide
+    `ocupada`, no el texto). El texto de `reservas`/`reservasFecha` se conserva, de
+    solo lectura, por si el staff lo necesita consultar más adelante (apartado
+    10.10, R24).
+11. **Reservas con `ocupada = 2` que el texto sugiere ya vencidas:** no se infiere
+    nada por palabras clave; el staff revisa cada una a mano, igual que el resto de
+    la migración (apartado 10.10, R24).
 
-Sin pendientes por ahora. Antes de escribir la migración de reservas hay que consultar
-en producción el formato real de las columnas `reservas` y `reservasFecha`.
+Sin pendientes. Ya se consultó producción el formato real de las columnas `reservas` y
+`reservasFecha` (apartado 10.10, R24): confirma que es texto libre y no fiable, tal
+como se esperaba.
 
 ## 15. Documentos relacionados
 
