@@ -244,20 +244,20 @@ function opg_adviento2026_catalogo()
         7 => array('dia' => 7, 'tipo' => 'nikas', 'id' => '', 'cantidad' => 10, 'nombre' => '10 Nikas'),
         8 => array('dia' => 8, 'tipo' => 'objeto', 'id' => 'INV002', 'cantidad' => 1, 'nombre' => 'Cofre Artefacto T2'),
         9 => array('dia' => 9, 'tipo' => 'experiencia', 'id' => '', 'cantidad' => 50, 'nombre' => '50 Exp'),
-        10 => array('dia' => 10, 'tipo' => 'objeto', 'id' => 'NTC001', 'cantidad' => 1, 'nombre' => 'Nota de Crafteo T1'),
+        10 => array('dia' => 10, 'tipo' => 'objeto', 'id' => 'NTC101', 'cantidad' => 1, 'nombre' => 'Nota de Crafteo'),
         11 => array('dia' => 11, 'tipo' => 'objeto', 'id' => 'RTO101', 'cantidad' => 1, 'nombre' => 'Manual de Crafteo'),
         12 => array('dia' => 12, 'tipo' => 'objeto', 'id' => 'TTUN101', 'cantidad' => 1, 'nombre' => 'Ticket de Tecnica Unica'),
         13 => array('dia' => 13, 'tipo' => 'puntos_oficio', 'id' => '', 'cantidad' => 1000, 'nombre' => '1.000 Puntos de oficio'),
         14 => array('dia' => 14, 'tipo' => 'objeto', 'id' => 'CFR004', 'cantidad' => 1, 'nombre' => 'Cofre Cobrizo'),
         15 => array('dia' => 15, 'tipo' => 'objeto', 'id' => 'CFR002', 'cantidad' => 1, 'nombre' => 'Cofre Decente'),
         16 => array('dia' => 16, 'tipo' => 'berries', 'id' => '', 'cantidad' => 2000000, 'nombre' => '2 M de Berries'),
-        17 => array('dia' => 17, 'tipo' => 'objeto', 'id' => 'NTC002', 'cantidad' => 1, 'nombre' => 'Nota de Crafteo T2'),
+        17 => array('dia' => 17, 'tipo' => 'objeto', 'id' => 'NTC101', 'cantidad' => 1, 'nombre' => 'Nota de Crafteo'),
         18 => array('dia' => 18, 'tipo' => 'objeto', 'id' => 'TMJT101', 'cantidad' => 1, 'nombre' => 'Ticket Mejora de Tecnica'),
         19 => array('dia' => 19, 'tipo' => 'objeto', 'id' => 'INV002', 'cantidad' => 1, 'nombre' => 'Cofre Artefacto T2'),
         20 => array('dia' => 20, 'tipo' => 'objeto', 'id' => 'CFR004', 'cantidad' => 1, 'nombre' => 'Cofre Cobrizo'),
         21 => array('dia' => 21, 'tipo' => 'experiencia', 'id' => '', 'cantidad' => 100, 'nombre' => '100 Exp'),
         22 => array('dia' => 22, 'tipo' => 'puntos_oficio', 'id' => '', 'cantidad' => 1000, 'nombre' => '1.000 Puntos de oficio'),
-        23 => array('dia' => 23, 'tipo' => 'objeto', 'id' => 'NTC002', 'cantidad' => 1, 'nombre' => 'Nota de Crafteo T2'),
+        23 => array('dia' => 23, 'tipo' => 'objeto', 'id' => 'NTC101', 'cantidad' => 1, 'nombre' => 'Nota de Crafteo'),
         24 => array('dia' => 24, 'tipo' => 'experiencia', 'id' => '', 'cantidad' => 50, 'nombre' => '50 Exp'),
         25 => array('dia' => 25, 'tipo' => 'objeto', 'id' => 'CFR005', 'cantidad' => 1, 'nombre' => 'Cofre Argenteo'),
         26 => array('dia' => 26, 'tipo' => 'nikas', 'id' => '', 'cantidad' => 20, 'nombre' => '20 Nikas'),
@@ -276,6 +276,49 @@ function opg_adviento2026_recompensa($dia)
     }
     $catalogo = opg_adviento2026_catalogo();
     return $catalogo[(int)$dia];
+}
+
+/**
+ * Tiene la virtud Sin Oficio (D024). Igual chequeo que opg/tirada_cofre.php,
+ * op/oficios.php y op/mejoras.php.
+ */
+function opg_adviento2026_tiene_sin_oficio($uid)
+{
+    global $db;
+    $uid = opg_adviento2026_entero_positivo($uid);
+    if ($uid === null) {
+        return false;
+    }
+    $tabla = $db->table_prefix . 'op_virtudes_usuarios';
+    $query = $db->write_query(
+        "SELECT virtud_id FROM `{$tabla}` WHERE uid='{$uid}' AND virtud_id='D024' LIMIT 1", 1
+    );
+    return $query !== false && (bool) $db->fetch_array($query);
+}
+
+/**
+ * Adapta la recompensa del catalogo al personaje que reclama: Sin Oficio
+ * (D024) convierte puntos_oficio en experiencia (cantidad / 10), igual que
+ * opg/tirada_cofre.php::darOficio(). El resto de tipos no cambia. Se aplica
+ * ANTES de reservar la entrega para que lo guardado y lo auditado coincidan
+ * con lo que de verdad se entrega.
+ */
+function opg_adviento2026_recompensa_para_uid($uid, $recompensa)
+{
+    $recompensa = opg_adviento2026_normalizar_recompensa($recompensa);
+    if ($recompensa === null || $recompensa['tipo'] !== 'puntos_oficio') {
+        return $recompensa;
+    }
+    if (!opg_adviento2026_tiene_sin_oficio($uid)) {
+        return $recompensa;
+    }
+    $cantidadExp = (int) round($recompensa['cantidad'] / 10);
+    return array(
+        'tipo' => 'experiencia',
+        'id' => '',
+        'cantidad' => $cantidadExp,
+        'nombre' => $cantidadExp . ' Exp (Sin Oficio)',
+    );
 }
 
 function opg_adviento2026_contexto_fecha($ahora = null)
@@ -639,6 +682,10 @@ function opg_adviento2026_entregar($uid, $dia, $username = '', $fecha = null)
 {
     global $db;
     $recompensa = opg_adviento2026_recompensa($dia);
+    if ($recompensa === null) {
+        return array('success' => false, 'code' => 'invalid_day', 'message' => 'El dia solicitado no es valido.');
+    }
+    $recompensa = opg_adviento2026_recompensa_para_uid($uid, $recompensa);
     if ($recompensa === null) {
         return array('success' => false, 'code' => 'invalid_day', 'message' => 'El dia solicitado no es valido.');
     }

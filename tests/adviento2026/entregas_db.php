@@ -123,6 +123,11 @@ CREATE TABLE mybb_users (
     username VARCHAR(120) NOT NULL DEFAULT '',
     newpoints DECIMAL(12,2) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE mybb_op_virtudes_usuarios (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    uid INT UNSIGNED NOT NULL,
+    virtud_id VARCHAR(10) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ";
 ad_prueba('crea esquema de premios', ad_ejecutar_script($db->link, $esquemaPremios), null);
 
@@ -260,8 +265,8 @@ ad_prueba('la tabla usa InnoDB', $db->fetch_array($estructura)['Engine'], 'InnoD
 $indice = $db->write_query("SHOW INDEX FROM mybb_op_adviento2026_entregas WHERE Key_name='uq_adviento2026_uid_dia'");
 ad_prueba('existe el indice unico uid dia', mysqli_num_rows($indice), 2);
 
-$idsObjetos = array('CFD002', 'CFR003', 'INV001', 'CFR001', 'INV002', 'NTC001', 'RTO101', 'TTUN101',
-    'CFR004', 'CFR002', 'NTC002', 'TMJT101', 'CFR005', 'CFD003', 'CFR006');
+$idsObjetos = array('CFD002', 'CFR003', 'INV001', 'CFR001', 'INV002', 'NTC101', 'RTO101', 'TTUN101',
+    'CFR004', 'CFR002', 'TMJT101', 'CFR005', 'CFD003', 'CFR006');
 foreach ($idsObjetos as $idObjeto) {
     $idSql = $db->escape_string($idObjeto);
     $db->write_query("INSERT INTO mybb_op_objetos (objeto_id, nombre) VALUES ('{$idSql}', '{$idSql}')");
@@ -297,6 +302,20 @@ $experiencia = opg_adviento2026_entregar(105, 9, 'Calendario', 2006);
 $usuario = $db->fetch_array($db->write_query('SELECT newpoints FROM mybb_users WHERE uid=105'));
 ad_prueba('suma experiencia', array($experiencia['success'], (float)$usuario['newpoints']), array(true, 55.0));
 
+// Sin Oficio (D024): el dia 3 (500 puntos de oficio) se convierte en 50 Exp, nunca en puntos_oficio.
+$db->write_query("INSERT INTO mybb_op_fichas (fid, berries, nika, puntos_oficio) VALUES (108, 10, 2, 3)");
+$db->write_query("INSERT INTO mybb_users (uid, newpoints) VALUES (108, 5)");
+$db->write_query("INSERT INTO mybb_op_virtudes_usuarios (uid, virtud_id) VALUES (108, 'D024')");
+$sinOficio = opg_adviento2026_entregar(108, 3, 'Calendario', 2011);
+$fichaSinOficio = $db->fetch_array($db->write_query('SELECT puntos_oficio FROM mybb_op_fichas WHERE fid=108'));
+$usuarioSinOficio = $db->fetch_array($db->write_query('SELECT newpoints FROM mybb_users WHERE uid=108'));
+$entregaSinOficio = opg_adviento2026_entrega_por_uid_dia(108, 3);
+ad_prueba('Sin Oficio convierte puntos_oficio en experiencia / 10', array(
+    $sinOficio['success'], $sinOficio['data']['tipo'], $sinOficio['data']['cantidad'],
+    (int)$fichaSinOficio['puntos_oficio'], (float)$usuarioSinOficio['newpoints'],
+    $entregaSinOficio['tipo'], $entregaSinOficio['recompensa_id'], (int)$entregaSinOficio['cantidad'], $entregaSinOficio['nombre'],
+), array(true, 'experiencia', 50, 3, 55.0, 'experiencia', '', 50, '50 Exp (Sin Oficio)'));
+
 $berriesDuplicadas = opg_adviento2026_entregar(102, 2, 'Calendario', 2007);
 $ficha = $db->fetch_array($db->write_query('SELECT berries FROM mybb_op_fichas WHERE fid=102'));
 ad_prueba('duplicado no vuelve a entregar y devuelve el premio persistido', array(
@@ -327,7 +346,7 @@ ad_prueba('auditoria incluye dia tipo id y cantidad', array(
     count($auditoriasAdviento),
     $auditoriasAdviento[0][2],
     $auditoriasAdviento[0][3],
-), array(6, '[Adviento 2026]', 'Dia 1: Cofre Dial T2 (CFD002), tipo objeto, cantidad +1.'));
+), array(7, '[Adviento 2026]', 'Dia 1: Cofre Dial T2 (CFD002), tipo objeto, cantidad +1.'));
 
 $db->write_query("DROP DATABASE IF EXISTS `{$base}`");
 echo ($fallos === 0 ? 'OK' : 'CON FALLOS') . " Adviento 2026 entregas: {$pruebas} pruebas, {$fallos} fallos\n";

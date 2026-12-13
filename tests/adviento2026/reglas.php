@@ -22,11 +22,11 @@ $esperados = array(
     1 => 'objeto:CFD002:1', 2 => 'berries::1000000', 3 => 'puntos_oficio::500',
     4 => 'objeto:CFR003:1', 5 => 'objeto:INV001:1', 6 => 'objeto:CFR001:1',
     7 => 'nikas::10', 8 => 'objeto:INV002:1', 9 => 'experiencia::50',
-    10 => 'objeto:NTC001:1', 11 => 'objeto:RTO101:1', 12 => 'objeto:TTUN101:1',
+    10 => 'objeto:NTC101:1', 11 => 'objeto:RTO101:1', 12 => 'objeto:TTUN101:1',
     13 => 'puntos_oficio::1000', 14 => 'objeto:CFR004:1', 15 => 'objeto:CFR002:1',
-    16 => 'berries::2000000', 17 => 'objeto:NTC002:1', 18 => 'objeto:TMJT101:1',
+    16 => 'berries::2000000', 17 => 'objeto:NTC101:1', 18 => 'objeto:TMJT101:1',
     19 => 'objeto:INV002:1', 20 => 'objeto:CFR004:1', 21 => 'experiencia::100',
-    22 => 'puntos_oficio::1000', 23 => 'objeto:NTC002:1', 24 => 'experiencia::50',
+    22 => 'puntos_oficio::1000', 23 => 'objeto:NTC101:1', 24 => 'experiencia::50',
     25 => 'objeto:CFR005:1', 26 => 'nikas::20', 27 => 'objeto:CFD003:1',
     28 => 'objeto:RTO101:1', 29 => 'nikas::30', 30 => 'objeto:CFR006:1',
     31 => 'objeto:THR001:1',
@@ -44,8 +44,8 @@ ar_prueba('totales exactos', $totales, array(
     'berries' => 3000000, 'puntos_oficio' => 2500, 'experiencia' => 200, 'nikas' => 60,
 ));
 
-$ids = array('CFD002', 'CFR003', 'INV001', 'CFR001', 'INV002', 'NTC001', 'RTO101', 'TTUN101',
-    'CFR004', 'CFR002', 'NTC002', 'TMJT101', 'CFR005', 'CFD003', 'CFR006', 'THR001');
+$ids = array('CFD002', 'CFR003', 'INV001', 'CFR001', 'INV002', 'NTC101', 'RTO101', 'TTUN101',
+    'CFR004', 'CFR002', 'TMJT101', 'CFR005', 'CFD003', 'CFR006', 'THR001');
 ar_prueba('todos los objetos existen en catalogo simulado', opg_adviento2026_validar_objetos_catalogo($ids), array());
 $sinHaki = array_values(array_diff($ids, array('THR001')));
 ar_prueba('informa objeto ausente una vez', opg_adviento2026_validar_objetos_catalogo($sinHaki), array('THR001'));
