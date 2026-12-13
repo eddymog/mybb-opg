@@ -1,6 +1,6 @@
 <?php
 /**
- * MONITOR DE SEGURIDAD - Solo accesible para staff
+ * MONITOR DE SEGURIDAD - Solo accesible para administradores (muestra direcciones IP)
  */
 
 // Incluir configuración de MyBB
@@ -13,10 +13,10 @@ global $templates, $mybb, $db;
 global $templates, $mybb, $db;
 
 // ============================================
-// PÁGINA DE MONITOREO (Solo para staff)
+// PÁGINA DE MONITOREO (Solo para administradores)
 // ============================================
 
-if (isset($_GET['monitor']) && is_staff($mybb->user['uid'])) {
+if (isset($_GET['monitor']) && $mybb->usergroup['cancp'] == 1) {
     ?>
     <!DOCTYPE html>
     <html>

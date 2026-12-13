@@ -132,6 +132,66 @@
 	  .box-active {
 		  background-color: #ffa600;
 	  }
+
+	  /* Botones de tipo (oficiales / usuarios / mascotas): el morado va por clase para
+	     que el naranja de .box-active se vea al seleccionarlos. */
+	  .tipoBox { background-color: #853dee; }
+	  .tipoBox.box-active { background-color: #ffa600; }
+	  /* ── Selector de vista y árbol jerárquico ── */
+	  .vistaSelector { display: flex; margin: 0 9px 8px 9px; width: 98%; border: 2px solid black; border-radius: 10px; overflow: hidden; }
+	  .vistaBtn { flex: 1; text-align: center; background-color: #853dee; cursor: pointer; padding: 6px 0; font-family: moonGetHeavy; color: white; font-size: 18px; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); }
+	  .vistaBtn + .vistaBtn { border-left: 2px solid black; }
+	  .vistaBtn.box-active { background-color: #ffa600; }
+	  .jerarquiaTabs { display: flex; gap: 6px; margin: 0 9px 8px 9px; }
+	  .jerarquiaTab { flex: 1; text-align: center; padding: 8px 4px; border: 2px solid black; border-radius: 8px; cursor: pointer; font-family: moonGetHeavy; color: white; font-size: 15px; letter-spacing: 1px; text-shadow: 2px 2px 3px black; opacity: 0.55; }
+	  .jerarquiaTab.activa { opacity: 1; box-shadow: 0 0 8px rgba(255,255,255,0.6); }
+	  .jerarquiaTab[data-faccion="Marina"], .arbolJerarquia[data-faccion="Marina"] .rangoNodoTitulo { background: linear-gradient(42deg, #002282 20%, #00b8fa 50%, #002282 80%); }
+	  .jerarquiaTab[data-faccion="CipherPol"], .arbolJerarquia[data-faccion="CipherPol"] .rangoNodoTitulo { background: linear-gradient(42deg, #1b1424 20%, #9577ba 50%, #1b1424 80%); }
+	  .jerarquiaTab[data-faccion="Revolucionario"], .arbolJerarquia[data-faccion="Revolucionario"] .rangoNodoTitulo { background: linear-gradient(42deg, #4e3e2c 20%, #e9c696 50%, #4e3e2c 80%); }
+	  .jerarquiaLeyenda { display: flex; justify-content: center; gap: 16px; margin-bottom: 6px; font-family: InterRegular, sans-serif; font-size: 12px; color: white; text-shadow: 1px 1px 2px black; }
+	  .jl-item { display: inline-flex; align-items: center; gap: 5px; }
+	  .jl-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid black; display: inline-block; }
+	  .jl-usuario { background: #ffd23f; } .jl-npc { background: #e0e0e0; } .jl-npc_usuario { background: #b07cff; }
+	  .arbolJerarquia { display: flex; flex-direction: column; align-items: center; padding: 10px 9px 20px 9px; }
+	  .nivelJerarquia { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; position: relative; padding-top: 22px; width: 100%; }
+	  .nivelJerarquia:first-child { padding-top: 0; }
+	  .nivelJerarquia:not(:first-child)::before { content: ""; position: absolute; top: 0; left: 50%; width: 3px; height: 22px; background: rgba(255,255,255,0.75); transform: translateX(-50%); }
+	  .rangoNodo { background: rgba(0,0,0,0.45); border: 2px solid black; border-radius: 10px; min-width: 150px; max-width: 100%; overflow: hidden; }
+	  .rangoNodo.vacante { opacity: 0.45; }
+	  .rangoNodoTitulo { font-family: moonGetHeavy; color: white; font-size: 14px; letter-spacing: 1px; text-align: center; padding: 5px 10px; text-shadow: 2px 2px 3px black; border-bottom: 2px solid black; text-transform: uppercase; }
+	  .rangoNodoMiembros { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px; }
+	  .rangoNodoVacio { font-family: InterRegular, sans-serif; font-size: 11px; color: #ddd; padding: 6px 10px; text-align: center; font-style: italic; }
+	  .miembroJerarquia { width: 74px; text-align: center; cursor: pointer; text-decoration: none; display: block; }
+	  .miembroJerarquia img { width: 58px; height: 58px; object-fit: cover; border-radius: 50%; border: 3px solid #e0e0e0; box-shadow: 0 1px 4px black; display: block; margin: 0 auto; background: #222; }
+	  .miembroJerarquia.usuario img { border-color: #ffd23f; }
+	  .miembroJerarquia.npc_usuario img { border-color: #b07cff; }
+	  .miembroJerarquia span { display: block; margin-top: 3px; font-family: InterRegular, sans-serif; font-size: 11px; line-height: 1.15; color: white; text-shadow: 1px 1px 2px black; word-break: break-word; }
+	  .miembroJerarquia:hover img { transform: scale(1.08); }
+	  /* Personajes muertos: retrato en blanco y negro tachado con una X roja. */
+	  .retratoJerarquia { position: relative; width: 58px; height: 58px; margin: 0 auto; }
+	  .miembroJerarquia.muerto img { filter: grayscale(1); }
+	  .miembroJerarquia.muerto span { color: #bbb; text-decoration: line-through; text-decoration-color: #e00000; }
+	  .miembroJerarquia.muerto .retratoJerarquia::before, .miembroJerarquia.muerto .retratoJerarquia::after {
+	      content: ''; position: absolute; top: 50%; left: -4px; right: -4px; height: 5px; margin-top: -2px;
+	      background: #e00000; border-radius: 3px; box-shadow: 0 0 3px black; pointer-events: none;
+	  }
+	  .miembroJerarquia.muerto .retratoJerarquia::before { transform: rotate(45deg); }
+	  .miembroJerarquia.muerto .retratoJerarquia::after { transform: rotate(-45deg); }
+	  .bloqueJerarquia { display: flex; flex-direction: column; align-items: center; width: 100%; }
+	  .bloqueTitulo { font-family: moonGetHeavy; color: white; font-size: 16px; letter-spacing: 1px; text-shadow: 2px 2px 3px black; background: rgba(0,0,0,0.55); border: 2px solid black; border-radius: 20px; padding: 3px 14px; margin-bottom: 4px; text-transform: uppercase; }
+	  .seccionJerarquia { font-family: InterRegular, sans-serif; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #ffd98a; text-shadow: 1px 1px 2px black; margin-top: 18px; padding: 2px 10px; border-top: 1px solid rgba(255,255,255,0.35); border-bottom: 1px solid rgba(255,255,255,0.35); }
+	  .seccionJerarquia + .nivelJerarquia { padding-top: 10px; }
+	  .seccionJerarquia + .nivelJerarquia::before { height: 10px; }
+	  .bloqueJerarquia > .nivelJerarquia:first-of-type::before, .nivelJerarquia.sinConector::before { display: none; }
+	  .bloqueTitulo + .nivelJerarquia, .bloqueTitulo + .seccionJerarquia { margin-top: 0; padding-top: 4px; }
+	  .ramasJerarquia { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 14px; width: 100%; margin-top: 22px; padding-top: 22px; position: relative; border-top: 3px solid rgba(255,255,255,0.75); }
+	  .ramasJerarquia::before { content: ''; position: absolute; top: -25px; left: 50%; width: 3px; height: 22px; background: rgba(255,255,255,0.75); transform: translateX(-50%); }
+	  .ramaJerarquia { flex: 1 1 220px; min-width: 200px; position: relative; padding-top: 4px; }
+	  .ramaJerarquia::before { content: ''; position: absolute; top: -22px; left: 50%; width: 3px; height: 22px; background: rgba(255,255,255,0.75); transform: translateX(-50%); }
+	  .rangoNodo.clasificado { opacity: 0.8; border-style: dashed; }
+	  .rangoNodo.secreto .rangoNodoTitulo::after { content: ' 🔒'; }
+	  .aparteJerarquia { margin-top: 30px; width: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 14px; border-top: 2px dashed rgba(255,255,255,0.4); }
+	  .sinRangoJerarquia .rangoNodoTitulo { background: #555 !important; }
 	  
 	  .npcBoxTab, .tierBox:last-child {
 		  border-right: 2px solid black;

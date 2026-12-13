@@ -516,101 +516,102 @@ $g_ultimos_post_rol = '';
 $g_ultimos_post_off = '';
 $ultimos_post_count = 0;
 
-$g_ultimos_post_query = $db->query(" SELECT th.tid, th.fid, th.subject, th.prefix, th.username, th.lastpost, th.lastposter, th.lastposteruid, th.uid, mybb_forums.name, mybb_usergroups.namestyle as namestyle FROM `mybb_threads` AS th INNER JOIN mybb_forums ON th.fid=mybb_forums.fid INNER JOIN mybb_users ON th.lastposteruid=mybb_users.uid INNER JOIN mybb_usergroups ON mybb_users.usergroup=mybb_usergroups.gid WHERE mybb_forums.pid != 27 AND mybb_forums.fid != 27 AND mybb_forums.parentlist NOT LIKE '%27,%' AND th.visible > 0 ORDER BY th.lastpost DESC LIMIT 20; ");
-$g_ultimos_post_query_rol = $db->query(" SELECT th.tid, th.fid, th.subject, th.prefix, th.username, th.lastpost, th.lastposter, th.lastposteruid, th.uid, mybb_forums.name, mybb_usergroups.namestyle as namestyle FROM `mybb_threads` AS th INNER JOIN mybb_forums ON th.fid=mybb_forums.fid INNER JOIN mybb_users ON th.lastposteruid=mybb_users.uid INNER JOIN mybb_usergroups ON mybb_users.usergroup=mybb_usergroups.gid WHERE mybb_forums.pid != 27 AND mybb_forums.fid != 27 AND mybb_forums.fid = 10 OR mybb_forums.parentlist LIKE '%10,%' AND th.visible > 0 ORDER BY th.lastpost DESC LIMIT 20; ");
-$g_ultimos_post_query_off = $db->query(" SELECT th.tid, th.fid, th.subject, th.prefix, th.username, th.lastpost, th.lastposter, th.lastposteruid, th.uid, mybb_forums.name, mybb_usergroups.namestyle as namestyle FROM `mybb_threads` AS th INNER JOIN mybb_forums ON th.fid=mybb_forums.fid INNER JOIN mybb_users ON th.lastposteruid=mybb_users.uid INNER JOIN mybb_usergroups ON mybb_users.usergroup=mybb_usergroups.gid WHERE mybb_forums.pid != 27 AND mybb_forums.fid != 27 AND mybb_forums.fid != 10 AND mybb_forums.parentlist NOT LIKE '%10,%' AND mybb_forums.parentlist NOT LIKE '%27,%' AND th.visible > 0 ORDER BY th.lastpost DESC LIMIT 20; ");
-
-while ($q = $db->fetch_array($g_ultimos_post_query)) { 
-
-	$up_titulo = $q['subject'];
-	$up_tid = $q['tid'];
-	$up_uid = $q['lastposteruid'];
-	$up_fid = $q['fid'];
-	$up_username = $q['lastposter'];
-	$up_username_display = str_replace("{username}",$up_username,$q['namestyle']);
-
-	$up_forum_name = $q['name'];
-	$up_lastpost = intval($q['lastpost']) + (3600 * 8);
-
-	$up_thread_url = "/showthread.php?tid=$up_tid&action=lastpost";
-	$up_user_profile = "/op/personaje.php?uid=$up_uid";
-	$up_forum = "/forumdisplay.php?fid=$up_fid";
-	$timestamp = "1696037165";
-
-	$up_fecha = date('d/m ', $up_lastpost);
-	$up_hora = date('H:i ', $up_lastpost);
-	
-	$ultimos_post_count = $ultimos_post_count + 1;
-	$up_bg_color = $ultimos_post_count % 2 ? '#ffe3a0' : '#fcecd2';
-
-	$g_ultimos_post .= "
-		<div class='ultimos_post_section' style=' font-family: moonGetHeavy; font-size: 9px; color: black; padding: 7px 24px; background-color: $up_bg_color; '>
-			<a href='$up_thread_url'><span style='color: #ff7e00;' class='username_bright'>$up_titulo</span></a>
-			$up_fecha publicado a las $up_hora por <a href='$up_user_profile'><span>$up_username_display</span></a> En... 
-			<a href='$up_forum'><span style='color: #ff7e00;' class='username_bright'>$up_forum_name</span></a>.
-		</div>";
+$up_select = " SELECT th.tid, th.fid, th.subject, th.prefix, th.username, th.lastpost, th.lastposter, th.lastposteruid, th.uid, mybb_forums.name, mybb_usergroups.namestyle as namestyle FROM `mybb_threads` AS th INNER JOIN mybb_forums ON th.fid=mybb_forums.fid INNER JOIN mybb_users ON th.lastposteruid=mybb_users.uid INNER JOIN mybb_usergroups ON mybb_users.usergroup=mybb_usergroups.gid ";
+$up_listas = array(
+    'todo' => $up_select . "WHERE mybb_forums.pid != 27 AND mybb_forums.fid != 27 AND mybb_forums.parentlist NOT LIKE '%27,%' AND th.visible > 0 ORDER BY th.lastpost DESC LIMIT 20",
+    // Paréntesis en el OR: antes se colaban temas ocultos/no aprobados del foro de rol.
+    'rol'  => $up_select . "WHERE mybb_forums.pid != 27 AND mybb_forums.fid != 27 AND (mybb_forums.fid = 10 OR mybb_forums.parentlist LIKE '%10,%') AND th.visible > 0 ORDER BY th.lastpost DESC LIMIT 20",
+    'off'  => $up_select . "WHERE mybb_forums.pid != 27 AND mybb_forums.fid != 27 AND mybb_forums.fid != 10 AND mybb_forums.parentlist NOT LIKE '%10,%' AND mybb_forums.parentlist NOT LIKE '%27,%' AND th.visible > 0 ORDER BY th.lastpost DESC LIMIT 20",
+);
+$up_filas = array();
+$up_tids = array();
+foreach ($up_listas as $up_lista => $up_sql) {
+    $up_filas[$up_lista] = array();
+    $up_query = $db->query($up_sql);
+    while ($q = $db->fetch_array($up_query)) {
+        $up_filas[$up_lista][] = $q;
+        $up_tids[(int) $q['tid']] = true;
+    }
 }
 
-while ($q = $db->fetch_array($g_ultimos_post_query_rol)) { 
-
-	$up_titulo = $q['subject'];
-	$up_tid = $q['tid'];
-	$up_uid = $q['uid'];
-	$up_fid = $q['fid'];
-	$up_username = $q['lastposter'];
-	$up_username_display = str_replace("{username}",$up_username,$q['namestyle']);
-
-	$up_forum_name = $q['name'];
-	$up_lastpost = $q['lastpost'];
-
-	$up_thread_url = "/showthread.php?tid=$up_tid";
-	$up_user_profile = "/op/personaje.php?uid=$up_uid";
-	$up_forum = "/forumdisplay.php?fid=$up_fid";
-	$timestamp = "1696037165";
-
-	$up_fecha = date('d/m ', $up_lastpost);
-	$up_hora = date('H:i ', $up_lastpost);
-	
-	$ultimos_post_count = $ultimos_post_count + 1;
-	$up_bg_color = $ultimos_post_count % 2 ? '#ffe3a0' : '#fcecd2';
-
-	$g_ultimos_post_rol .= "
-		<div class='ultimos_post_section' style=' font-family: moonGetHeavy; font-size: 9px; color: black; padding: 7px 24px; background-color: $up_bg_color; '>
-			<a href='$up_thread_url'><span style='color: #ff7e00;'>$up_titulo</span></a>
-			$up_fecha publicado a las $up_hora por <a href='$up_user_profile'><span>$up_username_display</span></a> En... 
-			<a href='$up_forum'><span style='color: #ff7e00;'>$up_forum_name</span></a>.
-		</div>";
+// Último mensaje de cada tema listado, sólo si lleva máscara ([personajenpc] o [personajesecreto]):
+// la lista debe mostrar el NPC o la identidad secreta, no la cuenta que lo escribió.
+$up_mascaras = array(); // tid => array('tipo' => 'npc'|'secreta', ...)
+if ($up_tids) {
+    $up_in = implode(',', array_keys($up_tids));
+    $up_q = $db->query("
+        SELECT p.tid, p.uid, p.message
+        FROM mybb_posts p
+        INNER JOIN (SELECT tid, MAX(dateline) AS d FROM mybb_posts WHERE tid IN ({$up_in}) AND visible = 1 GROUP BY tid) ult
+            ON ult.tid = p.tid AND ult.d = p.dateline
+        WHERE p.visible = 1 AND (p.message LIKE '%[personajenpc=%' OR p.message LIKE '%[personajesecreto]%')
+    ");
+    $up_secretas = array();
+    while ($p = $db->fetch_array($up_q)) {
+        $up_npc = function_exists('op_npc_mascara_en') ? op_npc_mascara_en($p['message'], (int) $p['uid']) : null;
+        if ($up_npc) {
+            $up_mascaras[(int) $p['tid']] = array('tipo' => 'npc', 'nombre' => $up_npc['nombre'], 'uid' => (int) $p['uid']);
+        } elseif (stripos($p['message'], '[personajesecreto]') !== false) {
+            $up_mascaras[(int) $p['tid']] = array('tipo' => 'secreta', 'uid' => (int) $p['uid']);
+            $up_secretas[(int) $p['uid']] = true;
+        }
+    }
+    if ($up_secretas) {
+        $up_q = $db->query("SELECT fid, nombre FROM mybb_op_fichas_secret WHERE secret_number = '1' AND fid IN (" . implode(',', array_keys($up_secretas)) . ")");
+        $up_nombres_secretos = array();
+        while ($s = $db->fetch_array($up_q)) { $up_nombres_secretos[(int) $s['fid']] = $s['nombre']; }
+        foreach ($up_mascaras as $up_t => $up_m) {
+            if ($up_m['tipo'] === 'secreta') {
+                $up_nombre = trim((string) ($up_nombres_secretos[$up_m['uid']] ?? ''));
+                $up_mascaras[$up_t]['nombre'] = $up_nombre !== '' ? $up_nombre : 'Personaje secreto';
+            }
+        }
+    }
 }
 
-while ($q = $db->fetch_array($g_ultimos_post_query_off)) { 
+foreach ($up_filas as $up_lista => $up_rows) {
+    $up_html = '';
+    foreach ($up_rows as $q) {
+        $up_tid = (int) $q['tid'];
+        $up_fid = (int) $q['fid'];
+        $up_titulo = htmlspecialchars_uni($q['subject']);
+        $up_forum_name = htmlspecialchars_uni($q['name']);
+        // La lista general sumaba 8 horas; las de rol/off no. Se mantiene tal cual.
+        $up_lastpost = intval($q['lastpost']) + ($up_lista === 'todo' ? 3600 * 8 : 0);
 
-	$up_titulo = $q['subject'];
-	$up_tid = $q['tid'];
-	$up_uid = $q['uid'];
-	$up_fid = $q['fid'];
-	$up_username = $q['lastposter'];
-	$up_username_display = str_replace("{username}",$up_username,$q['namestyle']);
+        $up_thread_url = "/showthread.php?tid=$up_tid";
+        $up_forum = "/forumdisplay.php?fid=$up_fid";
 
-	$up_forum_name = $q['name'];
-	$up_lastpost = $q['lastpost'];
+        if (isset($up_mascaras[$up_tid]) && $up_mascaras[$up_tid]['tipo'] === 'npc') {
+            // Escrito como NPC oficial: su nombre y enlace al registro de NPCs.
+            $up_autor = "<a href='/op/compas.php'><span>" . htmlspecialchars_uni($up_mascaras[$up_tid]['nombre']) . "</span></a>";
+        } elseif (isset($up_mascaras[$up_tid]) && $up_mascaras[$up_tid]['tipo'] === 'secreta') {
+            // Identidad secreta: su nombre, sin enlace (la ficha secreta sólo la ven staff y dueño).
+            $up_autor = "<span>" . htmlspecialchars_uni($up_mascaras[$up_tid]['nombre']) . "</span>";
+        } else {
+            // Enlace al perfil de quien publicó el ÚLTIMO mensaje (rol/off enlazaban al autor del tema).
+            $up_uid = (int) $q['lastposteruid'];
+            $up_username_display = str_replace("{username}", htmlspecialchars_uni($q['lastposter']), $q['namestyle']);
+            $up_autor = "<a href='/member.php?action=profile&uid=$up_uid'><span>$up_username_display</span></a>";
+        }
 
-	$up_thread_url = "/showthread.php?tid=$up_tid";
-	$up_user_profile = "/op/personaje.php?uid=$up_uid";
-	$up_forum = "/forumdisplay.php?fid=$up_fid";
-	$timestamp = "1696037165";
+        $up_fecha = date('d/m ', $up_lastpost);
+        $up_hora = date('H:i ', $up_lastpost);
 
-	$up_fecha = date('d/m ', $up_lastpost);
-	$up_hora = date('H:i ', $up_lastpost);
-	
-	$ultimos_post_count = $ultimos_post_count + 1;
-	$up_bg_color = $ultimos_post_count % 2 ? '#ffe3a0' : '#fcecd2';
+        $ultimos_post_count = $ultimos_post_count + 1;
+        $up_bg_color = $ultimos_post_count % 2 ? '#ffe3a0' : '#fcecd2';
+        $up_clase = $up_lista === 'todo' ? " class='username_bright'" : '';
 
-	$g_ultimos_post_off .= "
+        $up_html .= "
 		<div class='ultimos_post_section' style=' font-family: moonGetHeavy; font-size: 9px; color: black; padding: 7px 24px; background-color: $up_bg_color; '>
-			<a href='$up_thread_url'><span style='color: #ff7e00;'>$up_titulo</span></a>
-			$up_fecha publicado a las $up_hora por <a href='$up_user_profile'><span>$up_username_display</span></a> En... 
-			<a href='$up_forum'><span style='color: #ff7e00;'>$up_forum_name</span></a>.
+			<a href='$up_thread_url'><span style='color: #ff7e00;'$up_clase>$up_titulo</span></a>
+			$up_fecha publicado a las $up_hora por $up_autor En... 
+			<a href='$up_forum'><span style='color: #ff7e00;'$up_clase>$up_forum_name</span></a>.
 		</div>";
+    }
+    if ($up_lista === 'todo') $g_ultimos_post = $up_html;
+    if ($up_lista === 'rol')  $g_ultimos_post_rol = $up_html;
+    if ($up_lista === 'off')  $g_ultimos_post_off = $up_html;
 }
 
 $g_uid = $mybb->user['uid'];
@@ -618,9 +619,6 @@ $g_is_staff = false;
 $g_is_narra = false;
 $g_tiene_ficha = false;
 $g_ficha = null;
-$g_aventuras_revision = 0;
-$g_aventuras_entregas = 0;
-$g_aventuras_pendientes = 0;
 
 // InicializaciÃ³n de variables condicionales de seguimiento (evita warnings en templates)
 $g_crafteo_completo          = false;
@@ -629,6 +627,8 @@ $g_creaciones_completo       = false;
 $g_creaciones_en_curso       = false;
 $g_entrenamiento_completo    = false;
 $g_entrenamiento_en_curso    = false;
+$g_entrenamiento_tecnica_completo = false;
+$g_entrenamiento_tecnica_en_curso = false;
 $g_oficio_completo           = false;
 $g_oficio_en_curso           = false;
 $g_recompensa_completa       = false;
@@ -643,19 +643,13 @@ $g_enable_hentai = 0;
 $g_sabiasque = null;
 
 $tiempo_entreno = 0;
+$tiempo_tecnicas = 0;
 $tiempo_crafteo = 0;
 $tiempo_oficio = 0;
 $tiempo_creaciones = 0;
 
 $g_sabiasque_query = $db->query(" SELECT * FROM mybb_op_sabiasque WHERE tipo='$banner_sabias_que' ORDER BY RAND() LIMIT 1");
 while ($q = $db->fetch_array($g_sabiasque_query)) { $g_sabiasque = $q; }
-// header.html imprime $g_sabiasque['texto']/['autor'] crudo (sin htmlspecialchars) en
-// el header de TODA página del foro: escapar acá, en el único punto donde esto se
-// lee, cierra ese XSS sin depender de que cada plantilla que lo consuma lo escape.
-if ($g_sabiasque) {
-    $g_sabiasque['texto'] = htmlspecialchars($g_sabiasque['texto'], ENT_QUOTES, 'UTF-8');
-    $g_sabiasque['autor'] = htmlspecialchars($g_sabiasque['autor'], ENT_QUOTES, 'UTF-8');
-}
 
 if ($g_uid != 0) {
 	$query_hentai = $db->query("
@@ -758,6 +752,27 @@ if ($g_uid != 0) {
 			}
 		}
 
+		$g_query_user_tecnicas = $db->query("
+			SELECT * FROM mybb_op_tecnicas_usuarios WHERE uid='$g_uid'
+		");
+
+		while ($e = $db->fetch_array($g_query_user_tecnicas)) {
+			$efecto = 1;
+			$time_now = time();
+			
+			$tecnica_duracion = intval($e['duracion']);
+			$extra_time = $tecnica_duracion - ($tecnica_duracion * (1 / $efecto)); 
+
+			$tiempo_tecnicas = intval($e['tiempo_finaliza'] - $extra_time) * 1000;
+			$tid = $e['tid'] ?? null;
+
+			if (time() > (intval($e['tiempo_finaliza']) - $extra_time)) {
+				$g_entrenamiento_tecnica_completo = true;
+			} else {
+				$g_entrenamiento_tecnica_en_curso = true;
+			}
+		}
+
 		// Revisar recompensa completada
 		$g_two_days = 2 * 24 * 3600;
 		$g_last_two_days = time() - $g_two_days;
@@ -820,25 +835,6 @@ if (is_narra($g_uid)) {
 
 if (is_staff($g_uid) || is_mod($g_uid) || is_user($g_uid)) {
 	$g_is_staff = true;
-}
-
-if ($g_is_staff || $g_is_narra) {
-	$g_query_aventuras_pendientes = $db->query("
-		SELECT
-			(SELECT COUNT(*) FROM `mybb_op_peticionAventuras` WHERE estado = 0) AS en_revision,
-			((SELECT COUNT(*) FROM `mybb_op_aventuras_entregas` WHERE estado = 'pendiente')
-			 + (SELECT COUNT(*) FROM `mybb_op_aventuras_autonarradas`
-			    WHERE entregada_at IS NOT NULL AND estado_pago <> 'aplicado')) AS entregas
-	");
-	$g_fila_aventuras_pendientes = $db->fetch_array($g_query_aventuras_pendientes);
-	if ($g_fila_aventuras_pendientes) {
-		$g_aventuras_revision = (int) $g_fila_aventuras_pendientes['en_revision'];
-		$g_aventuras_entregas = (int) $g_fila_aventuras_pendientes['entregas'];
-		$g_aventuras_pendientes = $g_aventuras_revision + $g_aventuras_entregas;
-	}
-}
-
-if ($g_is_staff) {
 	$g_query_peticiones = $db->query("
 		SELECT count(*) as numero_de_peticiones FROM `mybb_op_peticiones` WHERE resuelto=0 AND categoria != 'programacion'
 	");
@@ -904,6 +900,28 @@ if ($g_is_staff) {
 	while ($q = $db->fetch_array($query_total_creaciones_pendientes)) {
 		$g_total_creaciones_pendientes = $q['total_creaciones'];
 	}
+}
+
+// Contador de aventuras del panel "Pendientes por resolver" (staff y narradores).
+// Mismo criterio que opg_av_resumen_consola(): solicitudes en revisión (estado 0)
+// y entregas pendientes (normales + autonarradas sin pagar).
+$g_aventuras_revision = 0;
+$g_aventuras_entregas = 0;
+$g_aventuras_pendientes = 0;
+if ($g_is_staff || $g_is_narra) {
+	if ($db->table_exists('op_peticionAventuras')) {
+		$g_av_q = $db->query("SELECT COUNT(*) AS n FROM " . TABLE_PREFIX . "op_peticionAventuras WHERE estado = 0");
+		$g_aventuras_revision = (int)$db->fetch_field($g_av_q, 'n');
+	}
+	if ($db->table_exists('op_aventuras_entregas')) {
+		$g_av_q = $db->query("SELECT COUNT(*) AS n FROM " . TABLE_PREFIX . "op_aventuras_entregas WHERE estado = 'pendiente'");
+		$g_aventuras_entregas += (int)$db->fetch_field($g_av_q, 'n');
+	}
+	if ($db->table_exists('op_aventuras_autonarradas')) {
+		$g_av_q = $db->query("SELECT COUNT(*) AS n FROM " . TABLE_PREFIX . "op_aventuras_autonarradas WHERE entregada_at IS NOT NULL AND estado_pago <> 'aplicado'");
+		$g_aventuras_entregas += (int)$db->fetch_field($g_av_q, 'n');
+	}
+	$g_aventuras_pendientes = $g_aventuras_revision + $g_aventuras_entregas;
 }
 
 // If the board is closed and we have a usergroup allowed to view the board when closed, then show board closed warning

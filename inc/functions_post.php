@@ -139,12 +139,20 @@ function build_postbit($post, $post_type=0)
 	$faccion_secreta = '';
 	$rango_secreto = '';
 
+	$faccion_secreta_ficha = '';
 	while ($q = $db->fetch_array($query_secreta)) {
 		$rango_secreto = $q['rango'];
+		$faccion_secreta_ficha = $q['faccion'];
 	}
 
 	while ($q = $db->fetch_array($query_post)) {
 		$faccion_secreta = $q['faccionsecreta'];
+	}
+
+	// Mensaje escrito con [personajesecreto]: usar la facción de la identidad secreta aunque
+	// mybb_posts.faccionsecreta esté vacía (el hook que la rellenaba, postbit_start, no existe).
+	if ($faccion_secreta == '' && $faccion_secreta_ficha != '' && isset($post['message']) && stripos($post['message'], '[personajesecreto]') !== false) {
+		$faccion_secreta = $faccion_secreta_ficha;
 	}
 
 	while ($q = $db->fetch_array($query_ficha)) {
@@ -171,7 +179,8 @@ function build_postbit($post, $post_type=0)
 		
 		//Condición para Facción en Identidad secreta al postear
 		if ($faccion_secreta != '') {
-			$faccion = $faccion_secreta;	
+			// Mensajes antiguos guardaron 'Marine', 'Gob. Mundial'...: se pasan a la clave oficial para que tengan color.
+			$faccion = function_exists('op_faccion_normalizar') ? op_faccion_normalizar($faccion_secreta) : $faccion_secreta;	
 		} else {
 			$faccion = $q['faccion'];
 		}

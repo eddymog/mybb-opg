@@ -70,7 +70,7 @@
         '</div>' +
       '</div>';
 
-    var depositBtn = BC.isOwner
+    var depositBtn = BC.canCofre
       ? '<button type="button" class="bai-btn bai-btn-deposit" onclick="baiAbrirModalDepositar()">+ Depositar &iacute;tem</button>'
       : '';
 
@@ -274,13 +274,26 @@
     ruptura:     [1, 1, 2, 2, 3],
   };
 
-  function _calcBonusMejora(tipo) {
+  // Incremento que da la mejora sobre el valor ANTES de aplicarla.
+  // Si ya está aplicada, el stat guardado ya lo incluye: se busca el valor original
+  // que, con la misma fórmula del servidor, da el valor actual.
+  function _incrementoMejora(actual, aplicada, fn) {
+    actual = actual || 0;
+    if (!aplicada) return fn(actual);
+    var aprox = Math.round(actual / 1.4);
+    for (var base = Math.max(0, aprox - 400); base <= actual; base++) {
+      if (base + fn(base) === actual) return fn(base);
+    }
+    return fn(actual);
+  }
+
+  function _calcBonusMejora(tipo, aplicada) {
     var tier = (BC.tierBarco || 1);
     var idx  = Math.max(0, Math.min(4, tier - 1));
     switch (tipo) {
       case 'tripulacion': return '+' + _BONUS_MEJORA.tripulacion[idx] + ' espacios';
-      case 'vitalidad':   return '+' + Math.floor(0.4 * (BC.vitalidadBarco || 0)) + ' vitalidad';
-      case 'resistencia': return '+' + Math.floor(0.1 * (BC.resistenciaBarco || 0) + 50) + ' resistencia';
+      case 'vitalidad':   return '+' + _incrementoMejora(BC.vitalidadBarco, aplicada, function (v) { return Math.floor(0.4 * v); }) + ' vitalidad';
+      case 'resistencia': return '+' + _incrementoMejora(BC.resistenciaBarco, aplicada, function (v) { return Math.floor(0.1 * v + 50); }) + ' resistencia';
       case 'ruptura':     return '+' + _BONUS_MEJORA.ruptura[idx] + ' ruptura';
     }
     return '';
@@ -301,7 +314,7 @@
       var info    = _MEJORAS_INFO[tipo];
       var aplicada = !!ma[tipo];
       var coste   = _COSTES_MEJORA[tipo][idx];
-      var bonus   = _calcBonusMejora(tipo);
+      var bonus   = _calcBonusMejora(tipo, aplicada);
       var bloqueada = tipo === 'ruptura' && (!ma.vitalidad || !ma.resistencia);
       var puedeAplicar = BC.isCarpinteroMejora && !aplicada && !bloqueada;
 
@@ -354,8 +367,13 @@
         if (tipo === 'resistencia') BC.resistenciaBarco = resp.valor_nuevo;
         if (tipo === 'tripulacion') BC.maxEspaciosTrip  = resp.valor_nuevo;
         if (tipo === 'ruptura')     BC.ruputura         = resp.valor_nuevo;
+        // Refrescar la cabecera del barco y la tripulación sin recargar
+        var _statIds = { vitalidad: ['bai-stat-vitalidad', 'Vitalidad '], resistencia: ['bai-stat-resistencia', 'Resist. '], tripulacion: ['bai-stat-carga', 'Carga '], ruptura: ['bai-stat-ruptura', 'Ruptura '] };
+        var _st = _statIds[tipo] && document.getElementById(_statIds[tipo][0]);
+        if (_st) _st.textContent = _statIds[tipo][1] + resp.valor_nuevo;
         renderSalas();
         renderCofre();
+        if (tipo === 'tripulacion') renderTripulacion();
       } else {
         alert(resp.error || 'Error al aplicar la mejora.');
       }
@@ -395,7 +413,7 @@
     if (!modal || !list) return;
 
     list.innerHTML = '';
-    var invComerciable = (BC.inventario || []).filter(function (i) { return parseInt(i.comerciable, 10) === 0; });
+    var invComerciable = (BC.inventario || []).filter(function (i) { return parseInt(i.comerciable, 10) < 1; });   // el servidor ya aplica las normas de intercambio
     if (!invComerciable.length) {
       list.innerHTML = '<div class="bai-empty-small">No tienes &iacute;tems comerciables para depositar.</div>';
     } else {
@@ -1219,6 +1237,7 @@
       '<thead><tr style="background:#ff8900;color:#fff;">' +
         '<th style="padding:6px 8px;text-align:left;">ID</th>' +
         '<th style="padding:6px 8px;text-align:left;">Nombre</th>' +
+        '<th style="padding:6px 8px;text-align:left;">Dueño</th>' +
         '<th style="padding:6px 8px;text-align:center;">Vit</th>' +
         '<th style="padding:6px 8px;text-align:center;">Carga</th>' +
         '<th style="padding:6px 8px;text-align:center;">Vel</th>' +
@@ -1236,6 +1255,7 @@
       html += '<tr style="background:' + bg + ';">' +
         '<td style="padding:5px 8px;font-family:monospace;">' + esc(b.barco_id) + '</td>' +
         '<td style="padding:5px 8px;">' + esc(b.nombre_barco) + '</td>' +
+        '<td style="padding:5px 8px;">' + (b.duenos ? esc(b.duenos) : '<span style="color:#999;">—</span>') + '</td>' +
         '<td style="padding:5px 8px;text-align:center;">' + b.vitalidad + '</td>' +
         '<td style="padding:5px 8px;text-align:center;">' + b.espacios + '</td>' +
         '<td style="padding:5px 8px;text-align:center;">' + b.velocidad + '</td>' +

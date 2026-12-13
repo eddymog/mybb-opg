@@ -320,6 +320,28 @@
             </div>
 
             <div class="nm-seccion">
+                <div class="nm-seccion-titulo">Virtudes, defectos y equipamiento</div>
+                <div class="nm-row">
+                    <div class="af-field nm-ancho-completo">
+                        <label for="virtudes">Virtudes y defectos</label>
+                        <input type="text" id="virtudes" name="virtudes" value="{$npc_virtudes_esc}" placeholder="V037, V040, D013">
+                        <small>IDs separados por comas (V = virtud, D = defecto). Los que no existan se descartan al guardar. Se muestran en el [ficha] de los mensajes escritos con [personajenpc].</small>
+                    </div>
+                </div>
+                <div class="nm-row">
+                    <div class="af-field"><label for="equip_bolsa">Bolsa (ID de objeto)</label><input type="text" id="equip_bolsa" name="equip_bolsa" value="{$npc_equip_bolsa_esc}"></div>
+                    <div class="af-field"><label for="equip_ropa">Ropa (ID de objeto)</label><input type="text" id="equip_ropa" name="equip_ropa" value="{$npc_equip_ropa_esc}"></div>
+                </div>
+                <div class="nm-row">
+                    <div class="af-field nm-ancho-completo">
+                        <label for="equip_espacios">Objetos equipados (IDs de objeto)</label>
+                        <input type="text" id="equip_espacios" name="equip_espacios" value="{$npc_equip_espacios_esc}" placeholder="ESP001, ARM014, ...">
+                        <small>Separados por comas; cada uno ocupa un espacio, en este orden.</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="nm-seccion">
                 <div class="nm-seccion-titulo">Extra, información y notas</div>
                 <div class="nm-row">
                     <div class="af-field nm-ancho-completo"><label for="extra">Extra</label><textarea id="extra" name="extra" class="nm-textarea-grande">{$npc_esc['extra']}</textarea></div>

@@ -21,15 +21,7 @@ $aviso_id = $mybb->get_input('aviso_id');
 
 $reload_js = "<script>window.location.href = window.location.pathname;</script>";
 
-if (
-    $uid == 304 || 
-    $uid == 850 ||
-    $uid == 279 ||
-    $uid == 268 ||
-    $uid == 23  ||
-    $uid == 10  ||
-    $uid == 7
-   ) {
+if ($mybb->usergroup['cancp'] == 1) {
     $avisos_li = "";
 
     $query_avisos = $db->query("

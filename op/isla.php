@@ -131,6 +131,10 @@ if ($db->table_exists('op_islas') && !$db->field_exists('lore', 'op_islas')) {
     op_isla_migrate($db, "ALTER TABLE `mybb_op_islas` ADD `lore` MEDIUMTEXT NULL");
 }
 
+// Registro de cambios por isla (solo staff, se ve en op/ciudad.php): compara antes/después de cada edición
+require_once MYBB_ROOT . 'inc/plugins/lib/islas_registro.php';
+isla_registro_instrumentar($action, $uid);
+
 // Log todas las peticiones
 error_log("[ISLA] Peticion recibida - Action: {$action}, Method: {$_SERVER['REQUEST_METHOD']}, UID: {$uid}");
 

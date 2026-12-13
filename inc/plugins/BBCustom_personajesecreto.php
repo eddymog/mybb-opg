@@ -46,8 +46,10 @@ function BBCustom_personajesecreto_log_error($message, $context = array())
     }
 }
 
-// Hook temprano: escribe faccionsecreta en BD ANTES de que functions_post.php la lea
-$plugins->add_hook("postbit_start", "BBCustom_personajesecreto_prewrite");
+// Guarda faccionsecreta en mybb_posts. Antes colgaba de "postbit_start", un hook que este MyBB no
+// lanza, así que nunca se ejecutaba. functions_post.php ya detecta [personajesecreto] por su cuenta;
+// esto sólo deja la columna rellena (prioridad 1: antes que el resto de plugins de postbit).
+$plugins->add_hook("postbit", "BBCustom_personajesecreto_prewrite", 1);
 // Hook de display: modifica los campos visuales del post
 $plugins->add_hook("postbit", "BBCustom_personajesecreto_run");
 
@@ -77,6 +79,9 @@ function BBCustom_personajesecreto_prewrite(&$post)
         if (!isset($post['message']) || stripos($post['message'], '[personajesecreto]') === false) {
             return;
         }
+        if (!empty($post['faccionsecreta'])) {
+            return; // ya guardada
+        }
 
         $pid = isset($post['pid']) ? intval($post['pid']) : 0;
         $uid = isset($post['uid']) ? intval($post['uid']) : 0;
@@ -99,6 +104,9 @@ function BBCustom_personajesecreto_prewrite(&$post)
 
         if ($ficha) {
             $secret_faccion = isset($ficha['faccion']) ? trim($ficha['faccion']) : '';
+            if (function_exists('op_faccion_normalizar') && $secret_faccion !== '') {
+                $secret_faccion = op_faccion_normalizar($secret_faccion); // 'Marine' -> 'Marina', etc.
+            }
             $db->query("UPDATE mybb_posts SET faccionsecreta='" . $db->escape_string($secret_faccion) . "' WHERE pid='{$pid}'");
         }
     } catch (Exception $e) {

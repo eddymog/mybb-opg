@@ -1,9 +1,20 @@
 <script>
 	
-let faccionFilterActive = false;
+// Filtros combinables: dentro de cada grupo basta con cumplir uno (O);
+// entre grupos y con la búsqueda hay que cumplirlos todos (Y).
+const filtrosFaccion = new Set();   // 'Pirata', 'Marina', ...
+const filtrosTipo = new Set();      // 'oficial', 'usuario', 'mascota'
+let textoBusqueda = '';
 let tierFilterActive = false;
-let currentFaccionFilter = '';
 let currentTierFilter = 0;
+
+// Tipo según npc_id: '<uid>-PET...' mascota, '<uid>-NPC...' NPC de usuario, resto oficial.
+function tipoDeNpc(npcId) {
+  const id = String(npcId || '');
+  if (/^\d+-PET/i.test(id)) return 'mascota';
+  if (/^\d+-NPC/i.test(id)) return 'usuario';
+  return 'oficial';
+}
 
 // ── Rejilla de disciplinas (catálogo de BD, ver OPG Catálogos) ──
 // Antes eran 12 bloques fijos en op_compas.html. Ahora se generan aquí desde
@@ -115,7 +126,7 @@ for (let i = 0; i < NPCs.length; i++) {
 	}
 	
 	$('.npcList').append(`
-	 <div class="npcBox npcItem" data-npc_id="` + NPCs[i].npc_id +`" data-faccion="` + NPCs[i].faccion +`" onclick="clickNpc(` + i +`)" style="position: relative; background: url(` + NPCs[i].avatar1 +`);background-size: cover; background-position: center; background-repeat: no-repeat;border: 3px solid ` + npcBoxBorderColor + `;">
+	 <div class="npcBox npcItem" data-npc_id="` + NPCs[i].npc_id +`" data-faccion="` + NPCs[i].faccion +`" data-tipo="` + tipoDeNpc(NPCs[i].npc_id) +`" onclick="clickNpc(` + i +`)" style="position: relative; background: url(` + NPCs[i].avatar1 +`);background-size: cover; background-position: center; background-repeat: no-repeat;border: 3px solid ` + npcBoxBorderColor + `;">
 		<div class="clipBox" style=" background-color: ` + clipBoxBackgroundColor + `;  "></div>
 		<div style=" text-align: center; transform: rotate(349deg); ">
 			<span class="npcName">` + NPCs[i].nombre +`</span>
@@ -124,83 +135,181 @@ for (let i = 0; i < NPCs.length; i++) {
 `);
 }		
 	
-const npcItems = document.querySelectorAll('.npcItem');	
+const npcItems = document.querySelectorAll('.npcItem');
+// ── Árbol jerárquico de facciones (datos calculados en op/compas.php) ──
+const JERARQUIA = {$jerarquia_json};
+let jerarquiaActual = (JERARQUIA[0] && JERARQUIA[0].clave) || '';
+
+function cambiarVista(vista) {
+  const esJerarquia = vista === 'jerarquia';
+  $('#vista_listado').toggleClass('box-active', !esJerarquia);
+  $('#vista_jerarquia').toggleClass('box-active', esJerarquia);
+  $('.filterBox').css('display', esJerarquia ? 'none' : '');
+  $('.npcList').css('display', esJerarquia ? 'none' : '');
+  $('#vistaJerarquia').css('display', esJerarquia ? 'block' : 'none');
+  if (esJerarquia) pintarJerarquia();
+  try { localStorage.setItem('op.compas.vista', vista); } catch (e) {}
+}
+
+function elemento(tag, clase, texto) {
+  const el = document.createElement(tag);
+  if (clase) el.className = clase;
+  if (texto !== undefined) el.textContent = texto;
+  return el;
+}
+
+function crearMiembro(m) {
+  const nodo = elemento(m.tipo === 'usuario' ? 'a' : 'div', 'miembroJerarquia ' + m.tipo + (m.muerto ? ' muerto' : ''));
+  if (m.tipo === 'usuario') {
+    nodo.href = '/op/ficha.php?uid=' + encodeURIComponent(m.uid);
+  } else {
+    nodo.addEventListener('click', function () { clickNpc(m.idx); });
+  }
+  const tipoTexto = m.tipo === 'usuario' ? 'Personaje de usuario' : (m.tipo === 'npc_usuario' ? 'NPC de usuario' : 'NPC oficial');
+  nodo.title = m.nombre + ' — ' + tipoTexto + (m.rango_texto ? ' (' + m.rango_texto + ')' : '') + (m.muerto ? ' — Muerto' : '');
+  const img = document.createElement('img');
+  img.loading = 'lazy';
+  img.alt = '';
+  img.src = m.avatar || '/images/op/misc/AvatarOculto_One_Piece_Gaiden_Foro_Rol.png';
+  img.onerror = function () { this.onerror = null; this.src = '/images/op/misc/AvatarOculto_One_Piece_Gaiden_Foro_Rol.png'; };
+  // El retrato va dentro de un contenedor para poder dibujar encima la X de los muertos.
+  const retrato = elemento('div', 'retratoJerarquia');
+  retrato.appendChild(img);
+  nodo.appendChild(retrato);
+  nodo.appendChild(elemento('span', '', m.nombre));
+  return nodo;
+}
+
+function crearNodoRango(rango) {
+  const miembros = rango.miembros || [];
+  let clase = 'rangoNodo';
+  if (rango.clasificado) clase += ' clasificado';
+  else if (!miembros.length) clase += ' vacante';
+  if (rango.secreto) clase += ' secreto';
+  const nodo = elemento('div', clase);
+  const titulo = rango.nombre + (miembros.length ? ' (' + miembros.length + ')' : '');
+  nodo.appendChild(elemento('div', 'rangoNodoTitulo', titulo));
+  if (rango.clasificado) {
+    nodo.appendChild(elemento('div', 'rangoNodoVacio', 'Información clasificada'));
+  } else if (miembros.length) {
+    const lista = elemento('div', 'rangoNodoMiembros');
+    miembros.forEach(function (m) { lista.appendChild(crearMiembro(m)); });
+    nodo.appendChild(lista);
+  } else {
+    nodo.appendChild(elemento('div', 'rangoNodoVacio', rango.vacio || 'Vacante'));
+  }
+  return nodo;
+}
+
+// Un bloque es una cadena de niveles (de arriba abajo) de la que pueden colgar ramas.
+function crearBloque(bloque) {
+  const cont = elemento('div', 'bloqueJerarquia');
+  if (bloque.titulo) cont.appendChild(elemento('div', 'bloqueTitulo', bloque.titulo));
+  (bloque.cadena || []).forEach(function (nivel) {
+    if (nivel.seccion) {
+      cont.appendChild(elemento('div', 'seccionJerarquia', nivel.seccion));
+      return;
+    }
+    const fila = elemento('div', 'nivelJerarquia');
+    nivel.rangos.forEach(function (r) { fila.appendChild(crearNodoRango(r)); });
+    cont.appendChild(fila);
+  });
+  if (bloque.ramas && bloque.ramas.length) {
+    const ramas = elemento('div', 'ramasJerarquia');
+    bloque.ramas.forEach(function (r) {
+      const rama = elemento('div', 'ramaJerarquia');
+      rama.appendChild(crearBloque(r));
+      ramas.appendChild(rama);
+    });
+    cont.appendChild(ramas);
+  }
+  return cont;
+}
+
+function pintarJerarquia() {
+  const tabs = document.getElementById('jerarquiaTabs');
+  const arbol = document.getElementById('arbolJerarquia');
+  tabs.innerHTML = '';
+  arbol.innerHTML = '';
+  JERARQUIA.forEach(function (f) {
+    const tab = elemento('div', 'jerarquiaTab' + (f.clave === jerarquiaActual ? ' activa' : ''), f.titulo.toUpperCase());
+    tab.setAttribute('data-faccion', f.clave);
+    tab.addEventListener('click', function () { jerarquiaActual = f.clave; pintarJerarquia(); });
+    tabs.appendChild(tab);
+  });
+  const faccion = JERARQUIA.find(function (f) { return f.clave === jerarquiaActual; });
+  if (!faccion) return;
+  arbol.setAttribute('data-faccion', faccion.clave);
+  arbol.appendChild(crearBloque(faccion.arbol));
+  if (faccion.aparte && faccion.aparte.rangos.length) {
+    const aparte = elemento('div', 'aparteJerarquia');
+    aparte.appendChild(elemento('div', 'bloqueTitulo', faccion.aparte.titulo));
+    const fila = elemento('div', 'nivelJerarquia sinConector');
+    faccion.aparte.rangos.forEach(function (r) { fila.appendChild(crearNodoRango(r)); });
+    aparte.appendChild(fila);
+    arbol.appendChild(aparte);
+  }
+  if (faccion.sin_rango && faccion.sin_rango.length) {
+    const extra = elemento('div', 'aparteJerarquia sinRangoJerarquia');
+    extra.appendChild(crearNodoRango({ nombre: 'Rango no reconocido (sólo staff)', miembros: faccion.sin_rango }));
+    arbol.appendChild(extra);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  let vista = null;
+  try { vista = localStorage.getItem('op.compas.vista'); } catch (e) {}
+  if (vista === 'jerarquia') cambiarVista('jerarquia');
+});	
 	
 function filterByFaccion(faccion) {
-
-  $('.categoriaBox').removeClass("box-active");
-  
-  if (currentFaccionFilter == faccion && faccionFilterActive == false) {
-	 faccionFilterActive = true;  
-	 $('#' + faccion).addClass("box-active");
+  if (filtrosFaccion.has(faccion)) {
+    filtrosFaccion.delete(faccion);
+    $('#' + faccion).removeClass('box-active');
   } else {
-	  faccionFilterActive = false;   
+    filtrosFaccion.add(faccion);
+    $('#' + faccion).addClass('box-active');
   }
-	
-  if (currentFaccionFilter != faccion) {
-	  $('#' + faccion).addClass("box-active");
-	  faccionFilterActive = true;
+  applyFilters();
+}
+
+function toggleTipo(tipo) {
+  if (filtrosTipo.has(tipo)) {
+    filtrosTipo.delete(tipo);
+    $('#tipo_' + tipo).removeClass('box-active');
+  } else {
+    filtrosTipo.add(tipo);
+    $('#tipo_' + tipo).addClass('box-active');
   }
-	
-  currentFaccionFilter = faccion;
   applyFilters();
 }
 
 function searchByName() {
-  // Restablecer todos los filtros activos previamente
-  $('.categoriaBox').removeClass("box-active");
-  faccionFilterActive = false;
-  currentFaccionFilter = '';
-  
-  // Obtener el texto de bUsqueda
-  const searchText = document.getElementById('searchInput').value.toLowerCase();
-  
-  // Si no hay texto de bUsqueda, mostrar todos los elementos
-  if (!searchText) {
-    npcItems.forEach(item => {
-      item.style.display = 'block';
-    });
-    return;
+  textoBusqueda = document.getElementById('searchInput').value.trim().toLowerCase();
+  applyFilters();
+}
+
+function limpiarFiltros() {
+  filtrosFaccion.clear();
+  filtrosTipo.clear();
+  textoBusqueda = '';
+  document.getElementById('searchInput').value = '';
+  $('.categoriaBox').removeClass('box-active');
+  applyFilters();
+}
+
+// Busca en nombre y etiqueta; los prefijos 'npc-' y 'mas-' siguen buscando en facción.
+function coincideBusqueda(npc) {
+  if (!textoBusqueda) return true;
+  const nombre = String(npc.nombre || '').toLowerCase();
+  const etiqueta = String(npc.etiqueta || '').toLowerCase();
+  const faccion = String(npc.faccion || '').toLowerCase();
+  if (nombre.includes(textoBusqueda) || (etiqueta && etiqueta.includes(textoBusqueda))) return true;
+  if (textoBusqueda.startsWith('npc-') || textoBusqueda.startsWith('mas-')) {
+    const prefijo = textoBusqueda.slice(0, 4);
+    return faccion.startsWith(prefijo) && (textoBusqueda === prefijo || faccion.includes(textoBusqueda));
   }
-  
-  npcItems.forEach(item => {
-    const npcIndex = parseInt(item.getAttribute('onclick').match(/\d+/)[0]);
-    const npcName = NPCs[npcIndex].nombre.toLowerCase();
-    const npcEtiqueta = NPCs[npcIndex].etiqueta ? NPCs[npcIndex].etiqueta.toLowerCase() : '';
-    
-    let showItem = false;
-    
-    // Caso 1: Buscar por nombre
-    if (npcName.includes(searchText)) {
-      showItem = true;
-    }
-    // Caso 2: Buscar por etiqueta 
-    else if (npcEtiqueta && npcEtiqueta.includes(searchText)) {
-      showItem = true;
-    }
-    // Caso 3: Buscar por prefijo NPC- 
-    else if (searchText.startsWith('npc-')) {
-      // Si la facciOn comienza con NPC- y el resto coincide con la bUsqueda
-      if (NPCs[npcIndex].faccion.toLowerCase().startsWith('npc-')) {
-        // Si solo escribiO el prefijo o la facciOn contiene el texto completo
-        if (searchText === 'npc-' || NPCs[npcIndex].faccion.toLowerCase().includes(searchText)) {
-          showItem = true;
-        }
-      }
-    }
-    // Caso 4: Buscar por prefijo MAS-
-    else if (searchText.startsWith('mas-')) {
-      // Si la facciOn comienza con MAS- y el resto coincide con la bUsqueda
-      if (NPCs[npcIndex].faccion.toLowerCase().startsWith('mas-')) {
-        // Si solo escribiO el prefijo o la facciOn contiene el texto completo
-        if (searchText === 'mas-' || NPCs[npcIndex].faccion.toLowerCase().includes(searchText)) {
-          showItem = true;
-        }
-      }
-    }
-    
-    item.style.display = showItem ? 'block' : 'none';
-  });
+  return false;
 }
 
 // También podemos añadir la bUsqueda al presionar Enter en el campo de texto
@@ -234,35 +343,12 @@ function filterByTier(tier) {
 
 function applyFilters() {
   npcItems.forEach(item => {
-	  
-	console.log(item);  
-	  
-    const itemFaccion = item.getAttribute('data-faccion');
-    const itemNPCId = item.getAttribute('data-npc_id');
-    let itemMatches = false;
-    
-    // Caso especial para NPCUsuarios - buscar facciones que comiencen con "NPC-"
-    if (currentFaccionFilter === 'NPC-') {
-      itemMatches = itemNPCId.includes('-NPC');
-    } else if (currentFaccionFilter === 'MAS-') {
-      // Puedes definir aquí la lOgica para filtrar mascotas si es necesario
-      itemMatches = itemNPCId.includes('-PET');
-    } else {
-      // Para el resto de facciones, mantener la comparaciOn exacta
-      itemMatches = itemFaccion === currentFaccionFilter;
-    }
-    
-    const itemTier = parseInt(item.getAttribute('data-tier')) === currentTierFilter;
-
-    if (faccionFilterActive && tierFilterActive) {
-      item.style.display = itemMatches && itemTier ? 'block' : 'none';
-    } else if (faccionFilterActive) {
-      item.style.display = itemMatches ? 'block' : 'none';
-    } else if (tierFilterActive) {
-      item.style.display = itemTier ? 'block' : 'none';
-    } else {
-      item.style.display = 'block'; // No hay filtros activos, mostrar todos los elementos
-    }
+    const npcIndex = parseInt(item.getAttribute('onclick').match(/\d+/)[0]);
+    const npc = NPCs[npcIndex] || {};
+    const okFaccion = filtrosFaccion.size === 0 || filtrosFaccion.has(item.getAttribute('data-faccion'));
+    const okTipo = filtrosTipo.size === 0 || filtrosTipo.has(item.getAttribute('data-tipo'));
+    const okTier = !tierFilterActive || parseInt(item.getAttribute('data-tier')) === currentTierFilter;
+    item.style.display = (okFaccion && okTipo && okTier && coincideBusqueda(npc)) ? 'block' : 'none';
   });
 }
 </script>

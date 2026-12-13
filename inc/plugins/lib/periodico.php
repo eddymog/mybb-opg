@@ -35,14 +35,86 @@ function opg_periodico_slug($texto)
     return trim(substr($texto, 0, 100), '-') ?: 'edicion';
 }
 
+/**
+ * Registro único de publicaciones. Para añadir una nueva basta con una entrada aquí
+ * y su página pública (ver op/alaslibertad.php). clave => nombre, firma por defecto y ruta.
+ */
+function opg_periodico_publicaciones()
+{
+    return array(
+        'periodico'     => array('nombre' => 'El Gaviotazo',        'firma' => 'Big News Morgans',         'ruta' => 'periodico.php'),
+        'prensa_rosa'   => array('nombre' => 'Prensa Rosa',         'firma' => 'Queen of Hearts Reporter', 'ruta' => 'prensarosa.php'),
+        'alas_libertad' => array('nombre' => 'Alas de la Libertad', 'firma' => 'Redacción Alas de la Libertad', 'ruta' => 'alaslibertad.php'),
+    );
+}
+
+function opg_periodico_publicacion_valida($publicacion)
+{
+    $lista = opg_periodico_publicaciones();
+    return is_string($publicacion) && isset($lista[$publicacion]);
+}
+
 function opg_periodico_publicacion($publicacion)
 {
-    return $publicacion === 'prensa_rosa' ? 'prensa_rosa' : 'periodico';
+    return opg_periodico_publicacion_valida($publicacion) ? $publicacion : 'periodico';
 }
 
 function opg_periodico_publicacion_nombre($publicacion)
 {
-    return opg_periodico_publicacion($publicacion) === 'prensa_rosa' ? 'Prensa Rosa' : 'El Gaviotazo';
+    $lista = opg_periodico_publicaciones();
+    return $lista[opg_periodico_publicacion($publicacion)]['nombre'];
+}
+
+function opg_periodico_publicacion_firma($publicacion)
+{
+    $lista = opg_periodico_publicaciones();
+    return $lista[opg_periodico_publicacion($publicacion)]['firma'];
+}
+
+function opg_periodico_publicacion_ruta($publicacion)
+{
+    $lista = opg_periodico_publicaciones();
+    return $lista[opg_periodico_publicacion($publicacion)]['ruta'];
+}
+
+/**
+ * Esquema que necesitan las publicaciones nuevas y el buzón. Se llama desde las páginas del
+ * staff y del buzón (no en cada visita al periódico):
+ *  - mybb_op_periodicos.publicacion debe admitir cualquier clave del registro (si fuera un
+ *    ENUM('periodico','prensa_rosa'), guardar 'alas_libertad' fallaría).
+ *  - mybb_op_periodico_buzon: noticias enviadas por los usuarios, pendientes de revisión.
+ */
+function opg_periodico_asegurar_esquema($db)
+{
+    static $hecho = false;
+    if ($hecho) { return; }
+    $hecho = true;
+    if ($db->table_exists('op_periodicos') && $db->field_exists('publicacion', 'op_periodicos')) {
+        $col = $db->fetch_array($db->query("SHOW COLUMNS FROM " . TABLE_PREFIX . "op_periodicos LIKE 'publicacion'"));
+        if ($col && stripos((string) $col['Type'], 'enum') === 0) {
+            $db->write_query("ALTER TABLE " . TABLE_PREFIX . "op_periodicos MODIFY `publicacion` VARCHAR(30) NOT NULL DEFAULT 'periodico'");
+        }
+    }
+    if (!$db->table_exists('op_periodico_buzon')) {
+        $db->write_query("CREATE TABLE " . TABLE_PREFIX . "op_periodico_buzon (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            publicacion VARCHAR(30) NOT NULL DEFAULT 'periodico',
+            uid INT UNSIGNED NOT NULL DEFAULT 0,
+            firma VARCHAR(120) NOT NULL DEFAULT '',
+            encabezado VARCHAR(255) NOT NULL DEFAULT '',
+            subencabezado VARCHAR(500) NOT NULL DEFAULT '',
+            contenido MEDIUMTEXT NOT NULL,
+            estado VARCHAR(20) NOT NULL DEFAULT 'pendiente',
+            nota_revision VARCHAR(1000) NOT NULL DEFAULT '',
+            revisor_uid INT UNSIGNED NOT NULL DEFAULT 0,
+            periodico_id INT UNSIGNED NOT NULL DEFAULT 0,
+            fecha_envio DATETIME NOT NULL,
+            fecha_revision DATETIME NULL DEFAULT NULL,
+            PRIMARY KEY (id),
+            KEY estado_publicacion (estado, publicacion),
+            KEY uid (uid)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    }
 }
 
 function opg_periodico_bloque_vacio_portada()
@@ -53,7 +125,7 @@ function opg_periodico_bloque_vacio_portada()
 function opg_periodico_edicion_vacia($publicacion = 'periodico')
 {
     $publicacion = opg_periodico_publicacion($publicacion);
-    $firma = $publicacion === 'prensa_rosa' ? 'Queen of Hearts Reporter' : 'Big News Morgans';
+    $firma = opg_periodico_publicacion_firma($publicacion);
     return array('publicacion' => $publicacion, 'titulo' => '', 'subtitulo' => '', 'numero' => '', 'slug' => '', 'portada' => '', 'tema' => 'clasico', 'firma_visible' => $firma, 'paginas' => array(array('titulo' => '', 'tema' => '', 'bloques' => array(opg_periodico_bloque_vacio_portada()))));
 }
 
@@ -101,7 +173,7 @@ function opg_periodico_validar_payload($payload, &$errores)
     if (!is_array($payload)) { $errores[] = 'Datos de edición inválidos.'; return null; }
     $datos = array();
     $publicacion = isset($payload['publicacion']) ? trim((string) $payload['publicacion']) : '';
-    if (!in_array($publicacion, array('periodico', 'prensa_rosa'), true)) {
+    if (!opg_periodico_publicacion_valida($publicacion)) {
         $errores[] = 'Selecciona una publicación válida.';
     }
     $datos['publicacion'] = opg_periodico_publicacion($publicacion);
@@ -112,7 +184,7 @@ function opg_periodico_validar_payload($payload, &$errores)
     $datos['portada'] = isset($payload['portada']) ? trim((string) $payload['portada']) : '';
     $temas_permitidos = array('clasico', 'pirata', 'marine', 'revolucionario', 'cipher-pol', 'civil');
     $datos['tema'] = isset($payload['tema']) && in_array($payload['tema'], $temas_permitidos, true) ? $payload['tema'] : 'clasico';
-    $firma_defecto = $datos['publicacion'] === 'prensa_rosa' ? 'Queen of Hearts Reporter' : 'Big News Morgans';
+    $firma_defecto = opg_periodico_publicacion_firma($datos['publicacion']);
     $datos['firma_visible'] = isset($payload['firma_visible']) ? trim((string) $payload['firma_visible']) : $firma_defecto;
     if ($datos['numero'] < 1) { $errores[] = 'El número de edición es obligatorio.'; }
     if ($datos['titulo'] === '' || my_strlen($datos['titulo']) > 255) { $errores[] = 'El título es obligatorio y debe tener menos de 256 caracteres.'; }
@@ -240,7 +312,7 @@ function opg_periodico_listar($db, $filtro = '', $publicacion = '')
 {
     $condiciones = array();
     if (in_array($filtro, array('borrador', 'publicado', 'archivado'), true)) { $condiciones[] = "estado='" . $db->escape_string($filtro) . "'"; }
-    if (in_array($publicacion, array('periodico', 'prensa_rosa'), true)) { $condiciones[] = "publicacion='" . $db->escape_string($publicacion) . "'"; }
+    if (opg_periodico_publicacion_valida($publicacion)) { $condiciones[] = "publicacion='" . $db->escape_string($publicacion) . "'"; }
     $where = implode(' AND ', $condiciones);
     $resultado = $db->simple_select('op_periodicos', '*', $where, array('order_by' => 'numero', 'order_dir' => 'DESC'));
     $ediciones = array();
@@ -297,4 +369,154 @@ function opg_periodico_render_edicion($edicion)
     $html = '<section class="periodico-edicion publicacion-' . str_replace('_', '-', $publicacion) . ' tema-' . opg_periodico_esc($edicion['tema']) . '"><header class="periodico-masthead"><span>' . opg_periodico_esc(mb_strtoupper($nombre_publicacion)) . '</span><h1>' . opg_periodico_esc($edicion['titulo']) . '</h1><p>' . opg_periodico_esc($edicion['subtitulo']) . '</p><small>Edición ' . (int) $edicion['numero'] . ' · ' . opg_periodico_esc($edicion['firma_visible']) . '</small></header>';
     foreach ($edicion['paginas'] as $indice => $pagina) { $html .= '<section class="periodico-pagina" id="pagina-' . ($indice + 1) . '">'; foreach ($pagina['bloques'] as $bloque) { $html .= opg_periodico_render_bloque($bloque); } $html .= '</section>'; }
     return $html . '</section>';
+}
+
+// ─── Buzón de prensa ──────────────────────────────────────────────────────────
+// Cualquier usuario envía noticias firmadas (encabezado, subencabezado y contenido en BBCode,
+// con [img]) a una publicación. Staff y narradores las revisan: aceptar, rechazar, editar,
+// copiar su BBCode o añadirlas como noticia a un borrador de esa publicación.
+
+function opg_buzon_estados()
+{
+    return array(
+        'pendiente' => 'Pendiente de revisión',
+        'aceptada'  => 'Aceptada',
+        'incluida'  => 'Incluida en una edición',
+        'rechazada' => 'Rechazada',
+    );
+}
+
+/** Máximo de envíos pendientes por usuario, para que el buzón no se llene de golpe. */
+function opg_buzon_max_pendientes()
+{
+    return 5;
+}
+
+/** Valida y normaliza un envío. Devuelve el array limpio o null (con $errores rellenos). */
+function opg_buzon_validar($entrada, &$errores)
+{
+    $errores = array();
+    $datos = array(
+        'publicacion'   => isset($entrada['publicacion']) ? trim((string) $entrada['publicacion']) : '',
+        'firma'         => isset($entrada['firma']) ? trim((string) $entrada['firma']) : '',
+        'encabezado'    => isset($entrada['encabezado']) ? trim((string) $entrada['encabezado']) : '',
+        'subencabezado' => isset($entrada['subencabezado']) ? trim((string) $entrada['subencabezado']) : '',
+        'contenido'     => isset($entrada['contenido']) ? trim((string) $entrada['contenido']) : '',
+    );
+    if (!opg_periodico_publicacion_valida($datos['publicacion'])) { $errores[] = 'Elige a qué periódico va la noticia.'; }
+    if ($datos['firma'] === '' || my_strlen($datos['firma']) > 120) { $errores[] = 'La noticia debe ir firmada (máximo 120 caracteres).'; }
+    if ($datos['encabezado'] === '' || my_strlen($datos['encabezado']) > 255) { $errores[] = 'El encabezado es obligatorio (máximo 255 caracteres).'; }
+    if ($datos['subencabezado'] === '' || my_strlen($datos['subencabezado']) > 500) { $errores[] = 'El subencabezado es obligatorio (máximo 500 caracteres).'; }
+    if ($datos['contenido'] === '' || my_strlen($datos['contenido']) > 30000) { $errores[] = 'El contenido es obligatorio (máximo 30.000 caracteres).'; }
+    // Imágenes sólo con [img] y por https o desde /images/op/uploads/ (mismo criterio que el periódico).
+    if (preg_match_all('#\[img(?:=[^\]]*)?\](.*?)\[/img\]#is', $datos['contenido'], $m)) {
+        foreach ($m[1] as $url) {
+            if (!opg_periodico_url_imagen_valida(trim($url))) {
+                $errores[] = 'Las imágenes deben ser enlaces https o de /images/op/uploads/: ' . trim($url);
+                break;
+            }
+        }
+    }
+    return empty($errores) ? $datos : null;
+}
+
+function opg_buzon_cargar($db, $id)
+{
+    $q = $db->simple_select('op_periodico_buzon', '*', "id='" . (int) $id . "'");
+    return $db->fetch_array($q) ?: null;
+}
+
+/** BBCode listo para copiar en el editor del periódico o en un mensaje. */
+function opg_buzon_bbcode($noticia)
+{
+    return '[size=x-large][b]' . $noticia['encabezado'] . "[/b][/size]\n"
+        . '[i]' . $noticia['subencabezado'] . "[/i]\n\n"
+        . $noticia['contenido'] . "\n\n"
+        . '[align=right][i]— ' . $noticia['firma'] . '[/i][/align]';
+}
+
+/** Vista previa en HTML (BBCode sin HTML, con [img]). */
+function opg_buzon_render($noticia)
+{
+    return '<article class="buzon-noticia">'
+        . '<h2>' . opg_periodico_esc($noticia['encabezado']) . '</h2>'
+        . '<p class="buzon-noticia__sub">' . opg_periodico_esc($noticia['subencabezado']) . '</p>'
+        . '<div class="buzon-noticia__cuerpo">' . opg_periodico_render_bbcode($noticia['contenido']) . '</div>'
+        . '<p class="buzon-noticia__firma">— ' . opg_periodico_esc($noticia['firma']) . '</p>'
+        . '</article>';
+}
+
+/** Borradores de una publicación a los que se puede añadir una noticia. */
+function opg_buzon_borradores($db, $publicacion)
+{
+    $publicacion = $db->escape_string(opg_periodico_publicacion($publicacion));
+    $q = $db->simple_select('op_periodicos', 'id,numero,titulo', "publicacion='{$publicacion}' AND estado='borrador'", array('order_by' => 'numero', 'order_dir' => 'DESC'));
+    $lista = array();
+    while ($fila = $db->fetch_array($q)) { $lista[] = $fila; }
+    return $lista;
+}
+
+/**
+ * Añade la noticia como bloque "noticia" al final de la última página de un borrador de la
+ * misma publicación, y la marca como incluida. Devuelve '' si todo fue bien o el error.
+ */
+function opg_buzon_incluir_en_edicion($db, $noticia, $periodico_id, $uid)
+{
+    $edicion = opg_periodico_cargar($db, $periodico_id);
+    if (!$edicion) { return 'No existe esa edición.'; }
+    if (($edicion['estado'] ?? '') !== 'borrador') { return 'Sólo se puede añadir a ediciones en borrador.'; }
+    if (opg_periodico_publicacion($edicion['publicacion'] ?? 'periodico') !== opg_periodico_publicacion($noticia['publicacion'])) {
+        return 'La edición es de otra publicación.';
+    }
+    $payload = array(
+        'publicacion' => opg_periodico_publicacion($edicion['publicacion'] ?? 'periodico'),
+        'numero' => (int) $edicion['numero'], 'titulo' => $edicion['titulo'], 'subtitulo' => $edicion['subtitulo'],
+        'slug' => $edicion['slug'], 'portada' => $edicion['portada'], 'tema' => $edicion['tema'],
+        'firma_visible' => $edicion['firma_visible'], 'paginas' => array(),
+    );
+    foreach ($edicion['paginas'] as $pagina) {
+        $payload['paginas'][] = array('titulo' => $pagina['titulo'], 'tema' => $pagina['tema'], 'bloques' => $pagina['bloques']);
+    }
+    if (empty($payload['paginas'])) { return 'La edición no tiene páginas.'; }
+    $ultima = count($payload['paginas']) - 1;
+    $payload['paginas'][$ultima]['bloques'][] = array('tipo' => 'noticia', 'contenido' => array(
+        'titular' => $noticia['encabezado'], 'bajada' => $noticia['subencabezado'],
+        'cuerpo' => $noticia['contenido'], 'autor' => $noticia['firma'], 'canon' => false,
+    ));
+    $errores = array();
+    $datos = opg_periodico_validar_payload($payload, $errores);
+    if (!$datos) { return 'No se pudo añadir: ' . implode(' ', $errores); }
+    opg_periodico_guardar($db, (int) $edicion['id'], $datos, $uid);
+    $db->update_query('op_periodico_buzon', array(
+        'estado' => 'incluida', 'periodico_id' => (int) $edicion['id'],
+        'revisor_uid' => (int) $uid, 'fecha_revision' => date('Y-m-d H:i:s'),
+    ), "id='" . (int) $noticia['id'] . "'");
+    return '';
+}
+
+/** Estilos comunes de las páginas del buzón (no dependen de periodico.css). */
+function opg_buzon_css()
+{
+    return '<style>
+.buzon{max-width:1000px;margin:0 auto;padding:10px 16px;font-family:InterRegular,sans-serif;color:#2b1a10}
+.buzon h1{font-family:moonGetHeavy,sans-serif;letter-spacing:1px;margin:6px 0}
+.buzon-card{background:#fff7e8;border:2px solid #3a2414;border-radius:10px;padding:14px 16px;margin:12px 0;box-shadow:0 3px 0 #3a2414}
+.buzon-form label{display:block;margin:10px 0 4px;font-weight:bold}
+.buzon-form input[type=text],.buzon-form select,.buzon-form textarea{width:100%;box-sizing:border-box;padding:7px;border:1px solid #8a6a4a;border-radius:6px;font:inherit}
+.buzon-form textarea{min-height:260px;font-family:monospace}
+.buzon-ayuda{font-size:12px;color:#6b5240}
+.buzon-alerta{background:#ffe1e1;border:2px solid #b30000;border-radius:8px;padding:10px;margin:10px 0}
+.buzon-ok{background:#e3ffe1;border:2px solid #217a1d;border-radius:8px;padding:10px;margin:10px 0}
+.buzon-estado{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:bold;color:#fff;background:#777}
+.buzon-estado--pendiente{background:#c27a00}.buzon-estado--aceptada{background:#217a1d}.buzon-estado--incluida{background:#1d4f9a}.buzon-estado--rechazada{background:#9a1d1d}
+.buzon-noticia{background:#fffdf7;border:1px solid #d8c4a4;border-radius:8px;padding:12px 16px}
+.buzon-noticia h2{font-family:moonGetHeavy,sans-serif;margin:0 0 4px}
+.buzon-noticia__sub{font-style:italic;margin:0 0 10px}
+.buzon-noticia__cuerpo img{max-width:100%}
+.buzon-noticia__firma{text-align:right;font-style:italic}
+.buzon-filtros a{display:inline-block;margin:3px;padding:4px 10px;border:1px solid #3a2414;border-radius:999px;text-decoration:none;color:#3a2414;background:#fff}
+.buzon-filtros a.activo{background:#3a2414;color:#fff}
+.buzon-acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.buzon-tabla{width:100%;border-collapse:collapse}.buzon-tabla td,.buzon-tabla th{border-bottom:1px solid #d8c4a4;padding:6px;text-align:left;vertical-align:top}
+</style>';
 }

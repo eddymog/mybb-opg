@@ -64,8 +64,14 @@ function BBCustom_recursos_run(&$post)
         $energia_actual = intval($matches[2]);
         $haki_actual = intval($matches[3]);
 
+        // Si va DESPUÉS de un [personajenpc=ID] válido, los máximos son los del NPC.
+        $pos_recursos = strpos($message, $matches[0]);
+        $npc = function_exists('op_npc_mascara_en') ? op_npc_mascara_en($message, $user_uid, $pos_recursos) : null;
+        // Clave del "recurso anterior" (animación): el NPC lleva la suya propia.
+        $clave = $npc ? $user_uid . ':npc:' . $npc['npc_id'] : (string) $user_uid;
+
         // Obtener los valores máximos de la ficha del usuario
-        $ficha_data = BBCustom_recursos_get_ficha($user_uid, $db);
+        $ficha_data = $npc ? $npc : BBCustom_recursos_get_ficha($user_uid, $db);
 
         if (!$ficha_data) {
             $html = '<div style="background: #f44336; color: white; padding: 10px; border-radius: 5px; text-align: center;">
@@ -78,25 +84,32 @@ function BBCustom_recursos_run(&$post)
             continue;
         }
 
-        // Calcular valores máximos (igual que en BBCustom_ficha.php)
-        $stats = BBCustom_recursos_calc_stats($ficha_data, $user_uid, $db);
+        // Calcular valores máximos (igual que en BBCustom_ficha.php). El NPC usa sus valores tal cual.
+        $stats = $npc
+            ? array('vitalidad' => (int) $npc['vitalidad'], 'energia' => (int) $npc['energia'], 'haki' => (int) $npc['haki'])
+            : BBCustom_recursos_calc_stats($ficha_data, $user_uid, $db);
 
         $vida_max    = $stats['vitalidad'];
         $energia_max = $stats['energia'];
         $haki_max    = $stats['haki'];
 
         // Primera vez que vemos este uid en este request: buscar en páginas anteriores del hilo
-        if (!isset($prev_initialized[$user_uid])) {
-            $prev_initialized[$user_uid] = true;
+        if (!isset($prev_initialized[$clave])) {
+            $prev_initialized[$clave] = true;
             $tid_thread = (int)$post['tid'];
-            if ($tid_thread > 0 && (int)$pid > 0 && !isset($prev_recursos[$user_uid])) {
+            if ($tid_thread > 0 && (int)$pid > 0 && !isset($prev_recursos[$clave])) {
+                // El anterior del NPC se busca entre los mensajes con su máscara; el del
+                // personaje, entre los que no la llevan.
+                $filtro_npc = $npc
+                    ? "AND message LIKE '%[personajenpc=" . $db->escape_string($npc['npc_id']) . "]%'"
+                    : "AND message NOT LIKE '%[personajenpc=%'";
                 $q_prev = $db->query("SELECT message FROM mybb_posts
                                       WHERE tid='{$tid_thread}' AND uid='{$user_uid}' AND pid < '{$pid}'
-                                        AND message LIKE '%[recursos=%'
+                                        AND message LIKE '%[recursos=%' {$filtro_npc}
                                       ORDER BY dateline DESC LIMIT 1");
                 if ($row_prev = $db->fetch_array($q_prev)) {
                     if (preg_match('#\[recursos=["\']?([0-9]+)/([0-9]+)/([0-9]+)["\']?#si', $row_prev['message'], $mp)) {
-                        $prev_recursos[$user_uid] = [
+                        $prev_recursos[$clave] = [
                             'vida' => (int)$mp[1],
                             'ene'  => (int)$mp[2],
                             'haki' => (int)$mp[3],
@@ -107,13 +120,13 @@ function BBCustom_recursos_run(&$post)
         }
 
         // Valores de partida de la animación: el [recursos=] anterior de este uid, o el máximo si es el primero
-        $prev = isset($prev_recursos[$user_uid]) ? $prev_recursos[$user_uid] : null;
+        $prev = isset($prev_recursos[$clave]) ? $prev_recursos[$clave] : null;
         $from_vida = $prev ? $prev['vida'] : $vida_max;
         $from_ene  = $prev ? $prev['ene']  : $energia_max;
         $from_haki = $prev ? $prev['haki'] : $haki_max;
 
         // Actualizar el registro del anterior para el siguiente post de este uid
-        $prev_recursos[$user_uid] = ['vida' => $vida_actual, 'ene' => $energia_actual, 'haki' => $haki_actual];
+        $prev_recursos[$clave] = ['vida' => $vida_actual, 'ene' => $energia_actual, 'haki' => $haki_actual];
 
         // Calcular porcentajes para las barras
         $vida_percent    = ($vida_max    > 0) ? round(($vida_actual    / $vida_max)    * 100) : 0;

@@ -309,6 +309,36 @@ function op_facciones_color_columns()
  * facción no existe o la tabla/columnas todavía no están creadas, igual que
  * el `?? $faccion_colors['Civil']` que ya usaban esos archivos.
  */
+/**
+ * Convierte variantes antiguas o escritas a mano de una facción a su clave oficial
+ * (la de mybb_op_facciones): 'Marine' -> 'Marina', 'Gob. Mundial' -> 'CipherPol',
+ * 'Cazador' -> 'Cazadores'... Así los colores y los rangos se encuentran siempre.
+ * Lo que no reconoce lo devuelve tal cual.
+ */
+function op_faccion_normalizar($faccion)
+{
+    $f = trim((string) $faccion);
+    $n = strtolower(str_replace(array(' ', '.', '_', '-'), '', $f));
+    $mapa = array(
+        'pirata' => 'Pirata', 'piratas' => 'Pirata',
+        'marina' => 'Marina', 'marine' => 'Marina', 'marines' => 'Marina',
+        'cipherpol' => 'CipherPol', 'cp' => 'CipherPol', 'gobmundial' => 'CipherPol', 'gobiernomundial' => 'CipherPol', 'gobierno' => 'CipherPol',
+        'revolucionario' => 'Revolucionario', 'revolucionarios' => 'Revolucionario', 'revo' => 'Revolucionario',
+        'cazadores' => 'Cazadores', 'cazador' => 'Cazadores', 'cazarrecompensas' => 'Cazadores',
+        'civil' => 'Civil', 'civiles' => 'Civil',
+        'staff' => 'Staff',
+    );
+    return isset($mapa[$n]) ? $mapa[$n] : $f;
+}
+
+/** Nombre para mostrar de una facción (la clave de CipherPol se muestra como Gobierno Mundial). */
+function op_faccion_nombre_visible($faccion)
+{
+    $clave = op_faccion_normalizar($faccion);
+    $nombres = array('CipherPol' => 'Gobierno Mundial', 'Revolucionario' => 'Revolucionario', 'Cazadores' => 'Cazadores');
+    return isset($nombres[$clave]) ? $nombres[$clave] : $clave;
+}
+
 function op_faccion_colors($faccion)
 {
     global $db;

@@ -15,6 +15,10 @@
                 
                 <div class="akumaBanner">
                 </div>
+                <div class="vistaSelector">
+                    <div id="vista_listado" class="vistaBtn box-active" onclick="cambiarVista('listado')"><span>LISTADO</span></div>
+                    <div id="vista_jerarquia" class="vistaBtn" onclick="cambiarVista('jerarquia')"><span>JERARQUÍAS</span></div>
+                </div>
                 <div class="filterBox">
                     <div class="akumaTypeRow">
                         <div style="width: 163px" id="Pirata" onclick="filterByFaccion('Pirata')" class="categoriaBox filterClass">
@@ -38,15 +42,21 @@
                     </div>
                     <!-- Añadir la nueva fila de botones aquI -->
                     <div class="akumaTypeRow" style="margin-top: 5px;">
-                        <div style="width: 34%; background-color: #853dee;" id="NPCUsuarios" onclick="filterByFaccion('NPC-')" class="categoriaBox filterClass">
+                        <div style="width: 34%;" id="tipo_oficial" onclick="toggleTipo('oficial')" class="categoriaBox tipoBox filterClass">
+                            <span>NPCS OFICIALES</span>
+                        </div>
+                        <div style="width: 32%;" id="tipo_usuario" onclick="toggleTipo('usuario')" class="categoriaBox tipoBox filterClass">
                             <span>NPCS USUARIOS</span>
                         </div>
-                        <div style="width: 32%; background-color: #853dee; display: flex; align-items: center; justify-content: center; padding: 5px;" class="categoriaBox">
-                            <input type="text" id="searchInput" placeholder="Buscar por nombre..." style="width: 70%; height: 25px; border-radius: 5px; border: 1px solid black; padding: 0 5px;">
-                            <button onclick="searchByName()" style="margin-left: 5px; height: 25px; background-color: #ff7b00; color: white; border: none; border-radius: 5px; cursor: pointer; font-family: 'moonGetHeavy';">Buscar</button>
-                        </div>
-                        <div style="width: 34%; background-color: #853dee;" id="Mascotas" onclick="filterByFaccion('MAS-')" class="categoriaBox filterClass">
+                        <div style="width: 34%;" id="tipo_mascota" onclick="toggleTipo('mascota')" class="categoriaBox tipoBox filterClass">
                             <span>MASCOTAS</span>
+                        </div>
+                    </div>
+                    <div class="akumaTypeRow" style="margin-top: 5px;">
+                        <div style="width: 100%; background-color: #853dee; display: flex; align-items: center; justify-content: center; padding: 5px; gap: 5px;" class="categoriaBox">
+                            <input type="text" id="searchInput" placeholder="Buscar por nombre o etiqueta..." style="width: 60%; height: 25px; border-radius: 5px; border: 1px solid black; padding: 0 5px;">
+                            <button onclick="searchByName()" style="height: 25px; background-color: #ff7b00; color: white; border: none; border-radius: 5px; cursor: pointer; font-family: 'moonGetHeavy';">Buscar</button>
+                            <button onclick="limpiarFiltros()" style="height: 25px; background-color: #444; color: white; border: none; border-radius: 5px; cursor: pointer; font-family: 'moonGetHeavy';">Quitar filtros</button>
                         </div>
                     </div>
 <!-- 					<div class="tierRow">
@@ -71,6 +81,15 @@
                 </div>
                 </if>
                 
+                <div id="vistaJerarquia" style="display: none;">
+                    <div class="jerarquiaTabs" id="jerarquiaTabs"></div>
+                    <div class="jerarquiaLeyenda">
+                        <span class="jl-item"><span class="jl-dot jl-usuario"></span>Personaje de usuario</span>
+                        <span class="jl-item"><span class="jl-dot jl-npc"></span>NPC oficial</span>
+                        <span class="jl-item"><span class="jl-dot jl-npc_usuario"></span>NPC de usuario</span>
+                    </div>
+                    <div id="arbolJerarquia" class="arbolJerarquia"></div>
+                </div>
                 <div class="npcList">
 
                 </div>

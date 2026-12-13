@@ -201,25 +201,34 @@
 
   function openVisibleS1Modal() {
     if (!g_is_staff) return;
-    var textBoxModal = `<div style="text-align:center;"><div id="visibleTextS1" style="font-family:InterRegular;margin:3px;font-size:14px;width:765px;height:19px;">Visibilidad Actual: ${ficha_secret1.es_visible ? 'Sí' : 'No'}</div><button onclick="cambiarVisibleS1();" style="width:100px;margin:auto;margin-top:8px;">Cambiar</button></div>`;
+    var textBoxModal = `<div style="text-align:center;"><div id="visibleTextS1" style="font-family:InterRegular;margin:3px;font-size:14px;width:765px;height:19px;">Visibilidad Actual: ${String(ficha_secret1.es_visible) === '1' ? 'Sí' : 'No'}</div><button onclick="cambiarVisibleS1();" style="width:100px;margin:auto;margin-top:8px;">Cambiar</button></div>`;
     $('#myModal').html(`<div class="modal-content" style="background-color:#ffedd2;border:4px solid #ffe59b;border-radius:8px;height:128px;width:820px;"><div class="modal-body" style="display:flex;flex-direction:column;"><div style="font-size:20px;text-align:center;font-family:interRegular;margin-top:10px;">¿Es Visible Tu Identidad?</div>` + textBoxModal + `</div></div>`);
     modal.style.display = 'block';
   }
 
   // ── Rango / Facción ───────────────────────────────────────────
 
+  // Mismo criterio que op_faccion_normalizar() en PHP: valores antiguos -> clave oficial.
+  function normalizarFaccionSecreta(f) {
+    var n = String(f || '').trim().toLowerCase().replace(/[\s._-]/g, '');
+    var mapa = { pirata: 'Pirata', piratas: 'Pirata', marina: 'Marina', marine: 'Marina', marines: 'Marina',
+      cipherpol: 'CipherPol', cp: 'CipherPol', gobmundial: 'CipherPol', gobiernomundial: 'CipherPol', gobierno: 'CipherPol',
+      revolucionario: 'Revolucionario', revolucionarios: 'Revolucionario', revo: 'Revolucionario',
+      cazadores: 'Cazadores', cazador: 'Cazadores', cazarrecompensas: 'Cazadores', civil: 'Civil', civiles: 'Civil' };
+    return mapa[n] || String(f || '').trim();
+  }
+
   function openRangoS1Modal() {
     if (!g_is_staff) return;
     var rangosPorFaccion = {
       "Civil":         { "Civil": "Ciudadano" },
       "Pirata":        { "Pirata": "Pirata", "Capitán Pirata": "CapitanPirata", "Corsario": "Corsario", "Bucanero": "Bucanero", "Lobo de Mar": "LoboDeMar", "Supernova": "Supernova", "Pirata Afamado": "PirataAfamado", "Vice Capitán Famoso": "ViceCapitanFamoso", "Capitán Famoso": "CapitanFamoso", "Shichibukai": "Shichibukai", "Gran Pirata": "GranPirata", "Gran Vice Capitán": "GranViceCapitan", "Gran Capitán": "GranCapitan", "Comandante de Yonkou": "ComandanteP", "Primer Comandante de Yonkou": "PrimerComandante", "Yonkou": "Yonkou", "Leyenda del Mar": "LeyendaDelMar", "Ala del Rey": "AladelRey", "Rey de los Piratas": "ReyPirata" },
-      "Marine":        { "Recluta": "ReclutaM", "Soldado Raso": "SoldadoM", "Sargento": "SargentoM", "Suboficial": "Suboficial", "Alferez": "Alferez", "Teniente": "Teniente", "Comandante": "ComandanteM", "Capitán": "Capitan", "Comodoro": "Comodoro", "Contralmirante": "ContraAlmirante", "Vice Almirante": "Vicealmirante", "Almirante": "Almirante", "Almirante de Flota": "AlmiranteFlota", "Instructor": "Instructor", "Inspector General": "Inspector", "Heroe de la Marina": "HeroeDeLaMarina" },
+      "Marina":        { "Recluta": "ReclutaM", "Soldado Raso": "SoldadoM", "Sargento": "SargentoM", "Suboficial": "Suboficial", "Alferez": "Alferez", "Teniente": "Teniente", "Comandante": "ComandanteM", "Capitán": "Capitan", "Comodoro": "Comodoro", "Contralmirante": "ContraAlmirante", "Vice Almirante": "Vicealmirante", "Almirante": "Almirante", "Almirante de Flota": "AlmiranteFlota", "Instructor": "Instructor", "Inspector General": "Inspector", "Heroe de la Marina": "HeroeDeLaMarina" },
       "CipherPol":     { "Cipher Pol 1": "CP1", "Cipher Pol 2": "CP2", "Cipher Pol 3": "CP3", "Cipher Pol 4": "CP4", "Cipher Pol 5": "CP5", "Cipher Pol 6": "CP6", "Cipher Pol 7": "CP7", "Cipher Pol 8": "CP8", "Cipher Pol 9": "CP9", "Cipher Pol 0": "CPAegis0", "Cipher Pol Masquerade": "CPMasquerade", "Comisario": "CPComisario", "Comandante Ejecutivo": "CPComandanteEjecutivo", "Caballero Divino": "CPCaballeroDivino", "Comandante Supremo": "CPComandanteSupremo" },
-      "Cazador":       { "Cazador": "Cazador", "Cazador Zeta": "CazadorZeta", "Cazador Epsilon": "CazadorEpsilon", "Cazador Delta": "CazadorDelta", "Cazador Gamma": "CazadorGamma", "Cazador Beta": "CazadorBeta", "Cazador Alpha": "CazadorAlpha", "Cazador Omega": "CazadorOmega", "Rey de los Cazadores": "ReyCazador" },
+      "Cazadores":     { "Cazador": "Cazador", "Cazador Zeta": "CazadorZeta", "Cazador Epsilon": "CazadorEpsilon", "Cazador Delta": "CazadorDelta", "Cazador Gamma": "CazadorGamma", "Cazador Beta": "CazadorBeta", "Cazador Alpha": "CazadorAlpha", "Cazador Omega": "CazadorOmega", "Rey de los Cazadores": "ReyCazador" },
       "Revolucionario": { "Recluta": "ReclutaR", "Soldado Raso": "SoldadoR", "Sargento": "SargentoR", "Agente": "AgenteR", "Oficial": "Oficial", "Mariscal Revolucionario": "Mariscal", "General": "General", "Comandante Adjunto": "ComandanteAdjunto", "Comandante Revolucionario": "ComandanteR", "Jefe de Personal": "JefePersonal", "Comandante Supremo": "ComandanteSupremo" }
     };
-    var faccionGuardada = (ficha_secret1.faccion || '').trim();
-    if (faccionGuardada === 'Gob. Mundial') faccionGuardada = 'CipherPol';
+    var faccionGuardada = normalizarFaccionSecreta(ficha_secret1.faccion);
     var opcionesRango = rangosPorFaccion[faccionGuardada] || { '': '' };
     var selectOptions = '';
     for (var valorEnvio in opcionesRango) {
@@ -234,9 +243,9 @@
 
   function openFaccionS1Modal() {
     if (!g_is_staff) return;
-    var opcionesFaccion = { "Civil": "Civil", "Pirata": "Pirata", "Marine": "Marine", "Gob. Mundial": "Gob. Mundial", "Cazador": "Cazador", "Revolucionario": "Revolucionario" };
-    var faccionGuardada = (ficha_secret1.faccion || '').trim();
-    if (faccionGuardada === 'CipherPol') faccionGuardada = 'Gob. Mundial';
+    // Valor = clave oficial de la facción (la que usan colores y rangos); texto = nombre visible.
+    var opcionesFaccion = { "Civil": "Civil", "Pirata": "Pirata", "Marina": "Marina", "CipherPol": "Gobierno Mundial", "Cazadores": "Cazadores", "Revolucionario": "Revolucionario" };
+    var faccionGuardada = normalizarFaccionSecreta(ficha_secret1.faccion);
     var selectOptions = '';
     for (var valorEnvio in opcionesFaccion) {
       var textoVisible = opcionesFaccion[valorEnvio];
@@ -251,59 +260,21 @@
   // ── Banda sonora ──────────────────────────────────────────────
 
   function openBandaSonoraModal() {
-    // Ya no hay guardia de permisos acá: la abren TODOS (dueño, staff y
-    // visitantes). Lo que cambia según quién la abre es el CONTENIDO —
-    // el campo de URL + Guardar/Probar solo aparecen para dueño/staff (la
-    // protección real sigue siendo del servidor, esto es solo qué se
-    // ofrece en la interfaz). Mismo patrón que openCronologiaModal() más
-    // abajo.
-    var puedeEditar = is_owner || g_is_staff;
-    var tieneVideo  = !!(window.extraerYoutubeId && window.extraerYoutubeId(banda_sonora));
-    var volumenInicial  = (window.bandaSonora ? window.bandaSonora.volumenActual() : 70);
-    var autoplayInicial = (window.bandaSonora ? window.bandaSonora.autoplayHabilitado() : true);
-
-    // El contenedor de video SIEMPRE se renderiza (aunque no haya banda
-    // sonora guardada todavía): si el dueño escribe una URL nueva y le da
-    // "Probar", bandaSonora.js necesita un elemento ya existente para
-    // reemplazar por el reproductor real — más simple que armarlo recién en
-    // ese momento.
-    var videoHtml = `<div id="bandaSonoraModalVideo" style="margin-top:18px;width:480px;height:270px;background:#00000018;border:2px solid #000;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:16px;text-align:center;padding:14px;box-sizing:border-box;">`
-      + (tieneVideo ? '' : 'Esta ficha todavía no tiene banda sonora configurada.')
-      + `</div>`;
-
-    var edicionHtml = puedeEditar ? `
-      <hr style="width:100%;margin:18px 0;border:none;border-top:2px dashed #d8b06a;">
-      <div style="font-size:16px;text-align:justify;">Ingresa un enlace de YouTube. Esta canción se reproducirá automáticamente cuando alguien visite tu ficha.</div>
-      <input id="bandaSonoraURL" type="text" class="textbox" style="width:100%;margin-top:12px;box-sizing:border-box;font-size:15px;padding:8px;" placeholder="youtube.com/watch?v=..." value="${escAttrBanda(banda_sonora)}" oninput="validarEnlaceBandaSonora();" autocomplete="off">
-      <div id="bandaSonoraEstado" role="status" aria-live="polite" style="margin-top:8px;min-height:20px;font-size:13px;text-align:left;"></div>
-      <div style="margin-top:10px;display:flex;gap:12px;">
-        <button onclick="guardarBandaSonora();" style="width:120px;font-size:14px;padding:8px 0;">Guardar</button>
-        <button onclick="probarBandaSonora();" style="width:120px;font-size:14px;padding:8px 0;">Probar</button>
-      </div>
-    ` : '';
-
+    if (!(is_owner || g_is_staff)) return;
     $('#myModal').html(`
-      <div class="modal-content" style="background-color:#ffedd2;border:4px solid #ffe59b;border-radius:8px;height:auto;max-height:90vh;overflow-y:auto;width:540px;box-sizing:border-box;padding-bottom:22px;">
-        <div class="modal-body" style="display:flex;flex-direction:column;align-items:center;">
-          <div style="font-size:24px;text-align:center;font-family:moonGetHeavy;color:black;margin-top:14px;">Banda Sonora</div>
-          ${videoHtml}
-          <div style="margin-top:18px;display:flex;align-items:center;gap:14px;">
-            <button type="button" onclick="window.bandaSonora && window.bandaSonora.alternarModal();" style="width:130px;font-size:15px;padding:8px 0;">▶️ / ⏸</button>
-            <span style="font-size:16px;">🔉</span>
-            <input type="range" id="bandaSonoraVolumenModal" min="0" max="100" value="${volumenInicial}" oninput="window.bandaSonora && window.bandaSonora.cambiarVolumen(this.value);" style="width:200px;accent-color:#e85d04;">
+      <div class="modal-content" style="background-color:#ffedd2;border:4px solid #ffe59b;border-radius:8px;height:300px;width:620px;">
+        <div class="modal-body" style="display:flex;flex-direction:column;">
+          <div style="font-size:20px;text-align:center;font-family:moonGetHeavy;color:black;margin-top:10px;">Editar Banda Sonora</div>
+          <div style="margin-top:10px;font-size:18px;text-align:justify;">Ingresa un enlace de YouTube. Esta canción se reproducirá automáticamente cuando alguien visite tu ficha.</div>
+          <input id="bandaSonoraURL" type="text" class="textbox" style="width:540px;margin:auto;margin-top:20px;" placeholder="https://www.youtube.com/watch?v=..." value="${banda_sonora}">
+          <div style="margin:auto;margin-top:15px;display:flex;gap:10px;">
+            <button onclick="cambiarBandaSonora();" style="width:100px;">Guardar</button>
+            <button onclick="probarSonido();" style="width:100px;">Probar</button>
           </div>
-          <label style="margin-top:18px;font-size:14px;display:flex;align-items:center;gap:8px;max-width:460px;text-align:left;">
-            <input type="checkbox" id="bandaSonoraAutoplayCheck" ${autoplayInicial ? 'checked' : ''} onchange="window.bandaSonora && window.bandaSonora.setAutoplayHabilitado(this.checked);">
-            Activar banda sonora automáticamente al entrar a una ficha
-          </label>
-          ${edicionHtml}
+          <div style="margin-top:15px;font-size:14px;text-align:center;font-style:italic;">Formatos aceptados: youtube.com/watch?v=ID o youtu.be/ID</div>
         </div>
       </div>`);
     modal.style.display = 'block';
-
-    if (tieneVideo && window.bandaSonora) {
-      window.bandaSonora.mostrarEnModal('bandaSonoraModalVideo');
-    }
   }
 
   // ── Cronología ────────────────────────────────────────────────
@@ -342,110 +313,36 @@
 
   // ── Banda sonora — acciones ───────────────────────────────────
 
-  function escAttrBanda(valor) {
-    return String(valor == null ? '' : valor).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function cambiarBandaSonora() {
+    var url = $('#bandaSonoraURL').val();
+    FICHA.PendingQueue.addParams({ cambiar_banda_sonora: url });
+    modal.style.display = 'none';
   }
 
-  function avisoBandaSonora(texto, tipo) {
-    if (window.bandaSonora && window.bandaSonora.aviso) { window.bandaSonora.aviso(texto, tipo); }
-  }
-
-  // Aviso en vivo mientras se escribe: dice si el enlace sirve y cómo se va a guardar.
-  function validarEnlaceBandaSonora() {
-    var texto = ($('#bandaSonoraURL').val() || '').trim();
-    if (texto === '') { avisoBandaSonora('', ''); return; }
-    var r = window.analizarEnlaceYoutube(texto);
-    if (r.ok) {
-      avisoBandaSonora('✔ Enlace válido. Se guardará como ' + r.canonica, 'ok');
-    } else {
-      avisoBandaSonora('✖ ' + r.motivo, 'err');
+  function probarSonido() {
+    var url = $('#bandaSonoraURL').val();
+    if (!url) { alert('Por favor, introduce un enlace de YouTube.'); return; }
+    var videoId = '';
+    var youtubeRegex = [
+      /youtube\.com\/watch\?v=([^&]+)/,
+      /youtu\.be\/([^?]+)/,
+      /youtube\.com\/embed\/([^?]+)/,
+      /youtube\.com\/v\/([^?]+)/
+    ];
+    for (var i = 0; i < youtubeRegex.length; i++) {
+      var m = url.match(youtubeRegex[i]);
+      if (m && m[1]) { videoId = m[1]; break; }
     }
-  }
-
-  // Se guarda al momento (sin pasar por la cola de "Guardar Cambios") para poder decir si el servidor lo aceptó.
-  function enviarBandaSonora(valor) {
-    var uidFicha = (typeof query_uid !== 'undefined') ? query_uid : '';
-    avisoBandaSonora('Guardando...', '');
-    // Solo se envía el ID del video (no el enlace): un https:// en el cuerpo de la petición lo bloquea el cortafuegos del hosting (406).
-    var idVideo = valor ? window.extraerYoutubeId(valor) : '';
-    $.post('/op/personaje.php?uid=' + encodeURIComponent(uidFicha), { cambiar_banda_sonora_id: idVideo })
-      .done(function (respuesta) {
-        if (String(respuesta).trim() === 'success') {
-          modal.style.display = 'none'; // el observer de bandaSonora.js ve este cierre y limpia el reproductor del modal solo
-          location.reload();
-          return;
-        }
-        var detalle = String(respuesta).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300);
-        avisoBandaSonora('✖ El servidor no guardó el enlace.', 'err');
-        alert('No se pudo guardar la banda sonora.' + (detalle ? ' Respuesta del servidor: ' + detalle : ''));
-      })
-      .fail(function (xhr) {
-        avisoBandaSonora('✖ No se pudo conectar con el servidor.', 'err');
-        alert('No se pudo guardar la banda sonora (error ' + xhr.status + ').');
+    if (videoId && typeof player !== 'undefined') {
+      var currentVideoId = player.getVideoData().video_id;
+      player.loadVideoById({ videoId: videoId, startSeconds: 0 });
+      alert('Reproduciendo música de prueba. El video actual se restaurará al cerrar el modal.');
+      $(window).one('click', function (e) {
+        if (e.target == modal) player.loadVideoById({ videoId: currentVideoId, startSeconds: 0 });
       });
-  }
-
-  var guardandoBandaSonora = false;
-
-  // Guarda la banda sonora tras avisar si el enlace sirve: formato válido y video existente.
-  function guardarBandaSonora() {
-    if (guardandoBandaSonora) { return; }
-    var texto = ($('#bandaSonoraURL').val() || '').trim();
-
-    if (texto === '') {
-      if (confirm('El campo está vacío: se quitará la banda sonora de esta ficha. ¿Continuar?')) { enviarBandaSonora(''); }
-      return;
+    } else {
+      alert('No se pudo extraer un ID de YouTube válido del enlace proporcionado.');
     }
-
-    var r = window.analizarEnlaceYoutube(texto);
-    if (!r.ok) {
-      avisoBandaSonora('✖ ' + r.motivo, 'err');
-      alert('No se puede guardar: ' + r.motivo);
-      return;
-    }
-
-    guardandoBandaSonora = true;
-    avisoBandaSonora('Comprobando el video...', '');
-    var terminar = function () { guardandoBandaSonora = false; };
-    window.bandaSonora.verificarVideo(r.id, function (resultado) {
-      terminar();
-      if (resultado === 'ok') {
-        enviarBandaSonora(r.canonica);
-      } else if (resultado === 'no-existe') {
-        avisoBandaSonora('✖ Ese video no existe o es privado.', 'err');
-        alert('No se puede guardar: YouTube dice que ese video no existe o es privado.');
-      } else if (resultado === 'no-incrustable') {
-        avisoBandaSonora('✖ El dueño del video no permite reproducirlo fuera de YouTube.', 'err');
-        alert('No se puede guardar: ese video no se puede reproducir en la ficha (el dueño no permite incrustarlo o es privado).');
-      } else if (confirm('El enlace tiene un formato válido, pero no pudimos comprobar que el video exista. ¿Guardarlo de todos modos?')) {
-        enviarBandaSonora(r.canonica);
-      } else {
-        avisoBandaSonora('', '');
-      }
-    });
-  }
-
-  function probarBandaSonora() {
-    var texto = ($('#bandaSonoraURL').val() || '').trim();
-    if (texto === '') { alert('Por favor, introduce un enlace de YouTube.'); return; }
-    var r = window.analizarEnlaceYoutube(texto);
-    if (!r.ok) {
-      avisoBandaSonora('✖ ' + r.motivo, 'err');
-      alert('No se puede probar: ' + r.motivo);
-      return;
-    }
-    // actualizarVideoModal() reemplaza lo que haya en #bandaSonoraModalVideo
-    // (el mensaje de "sin banda sonora" o un video anterior) por el video de
-    // prueba real — se ve y se escucha ahí mismo, sin tener que tocar el
-    // reproductor de fondo para nada.
-    avisoBandaSonora('Comprobando el video...', '');
-    if (window.bandaSonora) { window.bandaSonora.actualizarVideoModal('bandaSonoraModalVideo', r.canonica); }
-    window.bandaSonora.verificarVideo(r.id, function (resultado) {
-      if (resultado === 'ok') { avisoBandaSonora('✔ El video existe y se puede reproducir. Guarda para usarlo como banda sonora.', 'ok'); }
-      else if (resultado === 'no-existe') { avisoBandaSonora('✖ Ese video no existe o es privado.', 'err'); }
-      else if (resultado === 'no-incrustable') { avisoBandaSonora('✖ El dueño del video no permite reproducirlo fuera de YouTube.', 'err'); }
-      else { avisoBandaSonora('El formato es válido; no pudimos comprobar el video. Si se reproduce arriba, sirve.', ''); }
-    });
   }
 
   // ── Guardar avatares ──────────────────────────────────────────
@@ -480,7 +377,7 @@
   }
 
   function cambiarVisibleS1() {
-    var opp = ficha_secret1.es_visible == '0' ? '1' : '0';
+    var opp = String(ficha_secret1.es_visible) === '1' ? '0' : '1';
     FICHA.PendingQueue.addParams({ cambiar_visibleS1: opp });
     modal.style.display = 'none';
   }
@@ -518,9 +415,8 @@
   w.abrirCronologia        = abrirCronologia;
   w.closeCronologiaModal   = closeCronologiaModal;
   w.cambiarCronologia      = cambiarCronologia;
-  w.guardarBandaSonora     = guardarBandaSonora;
-  w.probarBandaSonora      = probarBandaSonora;
-  w.validarEnlaceBandaSonora = validarEnlaceBandaSonora;
+  w.cambiarBandaSonora     = cambiarBandaSonora;
+  w.probarSonido           = probarSonido;
   w.cambiarAvatar1         = cambiarAvatar1;
   w.cambiarAvatar2         = cambiarAvatar2;
   w.cambiarAvatar3         = cambiarAvatar3;

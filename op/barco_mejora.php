@@ -73,7 +73,7 @@ if (!$es_carpintero) {
 $q = $db->query("
     SELECT b.vitalidad, b.espacios, b.resistencia, b.ruputura,
            b.mejora_tripulacion, b.mejora_vitalidad, b.mejora_resistencia, b.mejora_ruptura,
-           COALESCE(o.tier, 0) AS tier
+           COALESCE(o.tier, 0) AS tier, COALESCE(o.descripcion, '') AS descripcion
     FROM mybb_op_barcos b
     LEFT JOIN mybb_op_objetos o ON o.objeto_id = b.barco_id COLLATE utf8_unicode_ci
     WHERE b.barco_id = '$barco_id_safe'
@@ -140,6 +140,10 @@ switch ($tipo) {
         $stat_campo    = 'ruputura';
         $incremento    = $bonus_ruptura[$tierIdx];
         $valor_actual  = (int)$barco['ruputura'];
+        // Si la BD no tiene la ruptura base, tomarla de la descripción ("Ruptura: N")
+        if (preg_match('/Ruptura\s*:\s*(\d+)/i', (string)$barco['descripcion'], $m_rupt)) {
+            $valor_actual = max($valor_actual, (int)$m_rupt[1]);
+        }
         break;
 }
 

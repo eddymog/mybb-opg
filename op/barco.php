@@ -118,6 +118,7 @@ if ($barco_id_raw && $owner_uid_param) {
         FROM mybb_op_inventario i
         LEFT JOIN mybb_op_objetos o ON o.objeto_id = i.objeto_id
         WHERE i.uid = '" . $uid . "' AND LOWER(COALESCE(o.subcategoria, '')) != 'barcos'
+          AND COALESCE(o.comerciable, 1) < 1 AND (COALESCE(o.tier, 0) <= 5 OR LOWER(COALESCE(o.subcategoria, '')) = 'akuma no mi')   -- mismas normas que los intercambios
         ORDER BY obj_nombre ASC
         LIMIT 300
     ");
@@ -185,7 +186,12 @@ if ($barco_id_raw && $owner_uid_param) {
     $barco_resistencia  = (int)$barco_data['resistencia'];
     $barco_espacios_c   = (int)$barco_data['espacios_carga'];
     $tier_barco_js      = (int)$barco_data['tier'];
-    $ruputura_js        = (int)$barco_data['ruputura'];
+    // Ruptura efectiva: muchos barcos solo la tienen en la descripción ("Ruptura: N")
+    $ruptura_desc = 0;
+    if (preg_match('/Ruptura\s*:\s*(\d+)/i', (string)$barco_data['descripcion'], $m_rupt)) { $ruptura_desc = (int)$m_rupt[1]; }
+    $ruptura_bonus = [1, 1, 2, 2, 3];
+    $ruptura_bonus_val = (int)$barco_data['mejora_ruptura'] ? $ruptura_bonus[max(1, min(5, (int)$barco_data['tier'])) - 1] : 0;
+    $ruputura_js        = max((int)$barco_data['ruputura'], $ruptura_desc + $ruptura_bonus_val);
     $mejoras_aplicadas_js = json_encode([
         'tripulacion' => (bool)$barco_data['mejora_tripulacion'],
         'vitalidad'   => (bool)$barco_data['mejora_vitalidad'],
@@ -330,10 +336,11 @@ if ($barco_id_raw && $owner_uid_param) {
         ? '<button type="button" class="bai-img-edit-btn" onclick="baiAbrirEditarImagen()" title="Cambiar imagen">&#x270F;</button>'
         : '';
     $barco_header_img_html = '<div class="bai-header-img-wrap">' . $img_inner . $edit_btn . '</div>';
-    $barco_stat_vitalidad   = $barco_vitalidad   ? '<span class="bai-stat">Vitalidad '   . $barco_vitalidad   . '</span>' : '';
+    $barco_stat_vitalidad   = $barco_vitalidad   ? '<span class="bai-stat" id="bai-stat-vitalidad">Vitalidad '   . $barco_vitalidad   . '</span>' : '';
     $barco_stat_velocidad   = $barco_velocidad   ? '<span class="bai-stat">Velocidad '   . $barco_velocidad   . '</span>' : '';
-    $barco_stat_resistencia = $barco_resistencia ? '<span class="bai-stat">Resist. '     . $barco_resistencia . '</span>' : '';
-    $barco_stat_espacios_c  = $barco_espacios_c  ? '<span class="bai-stat">Carga '       . $barco_espacios_c  . '</span>' : '';
+    $barco_stat_resistencia = $barco_resistencia ? '<span class="bai-stat" id="bai-stat-resistencia">Resist. '     . $barco_resistencia . '</span>' : '';
+    $barco_stat_ruptura     = $ruputura_js       ? '<span class="bai-stat" id="bai-stat-ruptura">Ruptura '     . $ruputura_js       . '</span>' : '';
+    $barco_stat_espacios_c  = $barco_espacios_c  ? '<span class="bai-stat" id="bai-stat-carga">Carga '       . $barco_espacios_c  . '</span>' : '';
     $barco_stat_mejoras     = $max_salas_js      ? '<span class="bai-stat">Mejoras '     . $max_salas_js      . '</span>' : '';
 
     // ── Historial de viajes de este barco ──

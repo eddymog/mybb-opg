@@ -1,7 +1,8 @@
 <?php
 /**
  * Tarea programada (registrada por inc/plugins/op_tasks.php): resuelve en
- * segundo plano rango, fama y nivel de los personajes.
+ * segundo plano rango, fama y nivel de los personajes, y la felicidad semanal
+ * de las ciudades (inc/plugins/lib/ciudades.php, ciudad_tick_semanal).
  *
  * NO resuelve entrenamientos (experiencia, oficios ni tecnicas): esos los
  * reclama el jugador a mano en entrenamiento.php, oficios.php y
@@ -27,7 +28,16 @@ function task_op_worldtick($task)
     $total += op_worldtick_resolver_nivel($db, $now);
     $total += op_worldtick_resolver_nivel_bajada($db, $now);
 
-    add_task_log($task, "op_worldtick: $total cola(s) resuelta(s).");
+    // Ciudades: actualización semanal de la felicidad (lunes 00:00, hora de España).
+    $ciudades = 0;
+    try {
+        require_once MYBB_ROOT . 'inc/plugins/lib/ciudades.php';
+        $ciudades = ciudad_tick_semanal($now);
+    } catch (Throwable $e) {
+        error_log('[op_worldtick] ciudades: ' . $e->getMessage());
+    }
+
+    add_task_log($task, "op_worldtick: $total cola(s) resuelta(s), $ciudades ciudad(es) con cambios de felicidad.");
 }
 
 /**

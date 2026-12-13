@@ -123,8 +123,18 @@ function BBCustom_ficha_run(&$post)
 				'match_raw' => $matches[0]
 			));
 			
+			// Si va DESPUÉS de un [personajenpc=ID] válido, la ficha es la del NPC del registro
+			// (sin virtudes ni equipamiento del personaje del narrador: se calcula con uid 0).
+			$pos_ficha = strpos($message, $matches[0]);
+			$npc = function_exists('op_npc_mascara_en') ? op_npc_mascara_en($message, $uid, $pos_ficha) : null;
+			$uid_stats = $uid;
+			if ($npc) {
+				$ficha_data = BBCustom_ficha_datos_npc($npc);
+				$uid_stats = 0;
+			} else {
 			// Obtener ficha del thread o ficha general
 			$ficha_data = BBCustom_ficha_get_data($db, $uid, $tid, $pid, $nivel_fijo, $fecha_fija);
+			}
 			
 			if (!$ficha_data) {
 				BBCustom_ficha_log_error("No se encontró ficha", array(
@@ -138,10 +148,10 @@ function BBCustom_ficha_run(&$post)
 			}
 			
 			// Calcular estadísticas completas
-			$stats = BBCustom_ficha_calc_stats($db, $uid, $ficha_data);
+			$stats = BBCustom_ficha_calc_stats($db, $uid_stats, $ficha_data);
 			
 			// Generar HTML
-			$ficha_html = BBCustom_ficha_generate_html($db, $uid, $tid, $stats);
+			$ficha_html = BBCustom_ficha_generate_html($db, $uid_stats, $tid, $stats, $npc);
 			
 			BBCustom_ficha_log_error("HTML de ficha generado", array(
 				'html_preview' => substr($ficha_html, 0, 500)
@@ -182,6 +192,20 @@ function BBCustom_ficha_run(&$post)
 	
 	// Marcar como procesado
 	$processed_pids[] = $current_pid;
+}
+
+/**
+ * Ficha de un NPC del registro con el formato que espera BBCustom_ficha_calc_stats():
+ * sus valores tal cual, sin pasivas.
+ */
+function BBCustom_ficha_datos_npc($npc)
+{
+	$datos = array('nombre' => $npc['nombre'], 'nivel' => $npc['nivel']);
+	foreach (array('fuerza', 'resistencia', 'destreza', 'punteria', 'agilidad', 'reflejos', 'voluntad', 'vitalidad', 'energia', 'haki') as $c) {
+		$datos[$c] = (int) $npc[$c];
+		$datos[$c . '_pasiva'] = 0;
+	}
+	return $datos;
 }
 
 // Hook para reemplazar placeholders al final del procesado
@@ -319,10 +343,16 @@ function BBCustom_ficha_has_virtue($db, $uid, $virtud_id)
 	return $row['count'] > 0;
 }
 
-function BBCustom_ficha_generate_html($db, $uid, $tid, $stats)
+function BBCustom_ficha_generate_html($db, $uid, $tid, $stats, $npc = null)
 {
-	$virtudes = BBCustom_ficha_get_virtudes($db, $uid);
-	$equipamiento_html = BBCustom_ficha_get_equipamiento($db, $uid, $tid);
+	if ($npc) {
+		// NPC del registro ([personajenpc]): sus columnas virtudes / equipamiento.
+		$virtudes = BBCustom_ficha_get_virtudes_npc($db, $npc);
+		$equipamiento_html = BBCustom_ficha_render_equipamiento($db, (string) ($npc['equipamiento'] ?? ''));
+	} else {
+		$virtudes = BBCustom_ficha_get_virtudes($db, $uid);
+		$equipamiento_html = BBCustom_ficha_get_equipamiento($db, $uid, $tid);
+	}
 	
 	return "<div style='border-radius: 15px; padding: 20px; margin: 10px 0; box-shadow: 0 8px 32px rgba(0,0,0,0.3); color: white; background-color: #2c2c2c;'>
 		<div style='text-align: center; margin-bottom: 20px;'>
@@ -379,6 +409,12 @@ function BBCustom_ficha_get_equipamiento($db, $uid, $tid)
 		}
 	}
 	
+	return BBCustom_ficha_render_equipamiento($db, $equipamiento_json);
+}
+
+/** Pinta un equipamiento con el formato JSON de mybb_op_fichas.equipamiento (también el de los NPCs). */
+function BBCustom_ficha_render_equipamiento($db, $equipamiento_json)
+{
 	// Procesar JSON
 	$equipamiento_data = json_decode($equipamiento_json, true);
 	
@@ -390,8 +426,8 @@ function BBCustom_ficha_get_equipamiento($db, $uid, $tid)
 	
 	// Procesar bolsa
 	if ($equipamiento_data && isset($equipamiento_data['bolsa']) && !empty($equipamiento_data['bolsa'])) {
-		$bolsa_id = $equipamiento_data['bolsa'];
-		$query = $db->query("SELECT nombre FROM mybb_op_objetos WHERE objeto_id='$bolsa_id'");
+		$bolsa_id = htmlspecialchars_uni($equipamiento_data['bolsa']);
+		$query = $db->query("SELECT nombre FROM mybb_op_objetos WHERE objeto_id='" . $db->escape_string($equipamiento_data['bolsa']) . "'");
 		if ($obj = $db->fetch_array($query)) {
 			$slot_bolsa_html = "
 				<div style='display: flex; flex-direction: column; align-items: center;'>
@@ -403,8 +439,8 @@ function BBCustom_ficha_get_equipamiento($db, $uid, $tid)
 	
 	// Procesar ropa
 	if ($equipamiento_data && isset($equipamiento_data['ropa']) && !empty($equipamiento_data['ropa'])) {
-		$ropa_id = $equipamiento_data['ropa'];
-		$query = $db->query("SELECT nombre FROM mybb_op_objetos WHERE objeto_id='$ropa_id'");
+		$ropa_id = htmlspecialchars_uni($equipamiento_data['ropa']);
+		$query = $db->query("SELECT nombre FROM mybb_op_objetos WHERE objeto_id='" . $db->escape_string($equipamiento_data['ropa']) . "'");
 		if ($obj = $db->fetch_array($query)) {
 			$slot_ropa_html = "
 				<div style='display: flex; flex-direction: column; align-items: center;'>
@@ -418,8 +454,8 @@ function BBCustom_ficha_get_equipamiento($db, $uid, $tid)
 	if ($equipamiento_data && isset($equipamiento_data['espacios']) && is_array($equipamiento_data['espacios'])) {
 		foreach ($equipamiento_data['espacios'] as $espacio_id => $objeto_info) {
 			if (isset($objeto_info['objetoId'])) {
-				$objeto_id = $objeto_info['objetoId'];
-				$query = $db->query("SELECT nombre, espacios FROM mybb_op_objetos WHERE objeto_id='$objeto_id'");
+				$objeto_id = htmlspecialchars_uni($objeto_info['objetoId']);
+				$query = $db->query("SELECT nombre, espacios FROM mybb_op_objetos WHERE objeto_id='" . $db->escape_string($objeto_info['objetoId']) . "'");
 				if ($obj = $db->fetch_array($query)) {
 					$espacios_obj = isset($obj['espacios']) && is_numeric($obj['espacios']) ? intval($obj['espacios']) : 1;
 					$espacios_html .= "
@@ -475,25 +511,41 @@ function BBCustom_ficha_get_equipamiento($db, $uid, $tid)
 
 function BBCustom_ficha_get_virtudes($db, $uid)
 {
-	$html = '';
-	
-	$query = $db->query("SELECT v.nombre, v.descripcion FROM mybb_op_virtudes_usuarios vu 
-		INNER JOIN mybb_op_virtudes v ON v.virtud_id = vu.virtud_id 
-		WHERE vu.uid = '$uid' AND vu.virtud_id LIKE 'V%' ORDER BY v.nombre");
-	
-	while ($row = $db->fetch_array($query)) {
-		$html .= "<span style='color: #008e02; font-weight: bold;'>{$row['nombre']}</span>: {$row['descripcion']}<br>";
+	return BBCustom_ficha_virtudes_html($db, "vu.uid = '" . (int) $uid . "'", true);
+}
+
+/** Virtudes y defectos de un NPC: columna virtudes de mybb_op_npcs ('V037,D013'). */
+function BBCustom_ficha_get_virtudes_npc($db, $npc)
+{
+	$ids = array();
+	foreach (explode(',', (string) ($npc['virtudes'] ?? '')) as $id) {
+		$id = trim($id);
+		if ($id !== '') $ids[] = "'" . $db->escape_string($id) . "'";
 	}
-	
-	$html .= "<br>";
-	
-	$query = $db->query("SELECT v.nombre, v.descripcion FROM mybb_op_virtudes_usuarios vu 
-		INNER JOIN mybb_op_virtudes v ON v.virtud_id = vu.virtud_id 
-		WHERE vu.uid = '$uid' AND vu.virtud_id LIKE 'D%' ORDER BY v.nombre");
-	
+	if (!$ids) return 'Sin virtudes ni defectos';
+	return BBCustom_ficha_virtudes_html($db, 'v.virtud_id IN (' . implode(',', $ids) . ')', false);
+}
+
+/**
+ * Lista de virtudes (verde) y defectos (rojo). $con_usuario: si el filtro es sobre
+ * mybb_op_virtudes_usuarios (personaje) o directamente sobre mybb_op_virtudes (NPC).
+ */
+function BBCustom_ficha_virtudes_html($db, $where, $con_usuario)
+{
+	$from = $con_usuario
+		? 'mybb_op_virtudes_usuarios vu INNER JOIN mybb_op_virtudes v ON v.virtud_id = vu.virtud_id'
+		: 'mybb_op_virtudes v';
+	$virtudes = '';
+	$defectos = '';
+	$query = $db->query("SELECT v.virtud_id, v.nombre, v.descripcion FROM {$from} WHERE {$where} ORDER BY v.nombre");
 	while ($row = $db->fetch_array($query)) {
-		$html .= "<span style='color: #c10300; font-weight: bold;'>{$row['nombre']}</span>: {$row['descripcion']}<br>";
+		if (strtoupper(substr($row['virtud_id'], 0, 1)) === 'V') {
+			$virtudes .= "<span style='color: #008e02; font-weight: bold;'>{$row['nombre']}</span>: {$row['descripcion']}<br>";
+		} elseif (strtoupper(substr($row['virtud_id'], 0, 1)) === 'D') {
+			$defectos .= "<span style='color: #c10300; font-weight: bold;'>{$row['nombre']}</span>: {$row['descripcion']}<br>";
+		}
 	}
-	
-	return $html ?: 'Sin virtudes ni defectos';
+	// Antes siempre añadía un <br> entre ambas listas y nunca salía este texto.
+	if ($virtudes === '' && $defectos === '') return 'Sin virtudes ni defectos';
+	return $virtudes . ($virtudes !== '' && $defectos !== '' ? '<br>' : '') . $defectos;
 }

@@ -703,7 +703,7 @@
 	}
 </script>
 
-<script type="text/javascript" src="{$mybb->asset_url}/jscripts/mercadonegro.js?v=<?php echo time(); ?>"></script>
+<script type="text/javascript" src="{$mybb->asset_url}/jscripts/mercadonegro.js?v=20261208"></script>
 
 <script>
 
@@ -824,7 +824,12 @@
 		return rangos[rango.toLowerCase().trim()] || 0;
 	}
 
-	let nivelRangoUsuario = convertirRangoANivel(rangoInframundo);
+	// El nivel de acceso es el mayor entre el rango del inframundo y el que da
+	// Contrabandista (R1 = T3, R2 = T4, R3 = T5), igual que calcula el servidor.
+	let nivelContrabandista = parseInt('{$nivel_contrabandista_sub}', 10) || 0;
+	let nivelPorContrabandista = parseInt('{$nivel_efectivo_contrabandista}', 10) || 0;
+	let nivelPorRango = convertirRangoANivel(rangoInframundo);
+	let nivelRangoUsuario = Math.max(nivelPorRango, nivelPorContrabandista);
 
 	// Debug: mostrar información del rango en consola
 	console.log('Rango procesado:', rangoInframundo);
@@ -834,10 +839,12 @@
 
 	// Función para obtener el nombre actual del rango del usuario
 	function obtenerRangoActualUsuario() {
-		if (rangoInframundo === '' || rangoInframundo === 'Sin Rango') {
-			return 'SIN RANGO';
+		let nombre = (rangoInframundo === '' || rangoInframundo === 'Sin Rango') ? 'SIN RANGO' : rangoInframundo.toUpperCase();
+		// Si Contrabandista da más acceso que el rango, se indica para que el tier no parezca un error.
+		if (nivelPorContrabandista > nivelPorRango) {
+			nombre += ' · CONTRABANDISTA ' + nivelContrabandista;
 		}
-		return rangoInframundo.toUpperCase();
+		return nombre;
 	}
 
 	// Función para obtener el nombre del rango requerido
@@ -1225,13 +1232,18 @@
 
 				$.post("/op/mercado_negro.php", { 
 					accion: 'comprar',
-					comprasTotal: parseInt(comprasTotal.replace(/\./g, '')),
-					listaDeCompras: listaDeCompras,
-					listaDeComprasKeys: Object.keys(listaDeCompras)
+					my_post_key: '{$mybb->post_code}',
+					listaDeCompras: listaDeCompras
 				}, function( data ) { 
 					console.log(data[0]);
-					alert('¡Compra realizada! Estos son los resultados.\n' + data[0].log_tienda);
+					if (data && data[0] && data[0].ok) {
+						alert('¡Compra realizada! Estos son los resultados.\n' + data[0].log_tienda);
+					} else {
+						alert('No se ha podido completar la compra.\n' + ((data && data[0] && data[0].error) || 'Error desconocido.'));
+					}
 					window.location = "/op/mercado_negro.php";
+				}, 'json').fail(function() {
+					alert('Error de conexión. No se ha realizado ninguna compra.');
 				});
 			}
 		
@@ -1246,10 +1258,11 @@
 			$('#objetos_contrabando').html('<div style="text-align: center; padding: 50px; font-family: moonGetHeavy; color: white; font-size: 18px;"><i class="fa fa-spinner fa-spin"></i> Regenerando pool semanal...</div>');
 		
 			$.post("/op/mercado_negro.php", { 
-				accion: 'regenerar_pool'
+				accion: 'regenerar_pool',
+				my_post_key: '{$mybb->post_code}'
 			}, function( data ) { 
 				console.log('Respuesta del servidor:', data);
-				if (data && data[0] && data[0].success) {
+				if (data && data.ok) {
 					alert('¡Pool regenerado exitosamente!\n\nSe han generado nuevos objetos para el contrabando.');
 					window.location = "/op/mercado_negro.php";
 				} else {
@@ -1392,10 +1405,12 @@
 			console.warn('Pool semanal no tiene formato reconocido');
 		}
 	
-		// Si poolVisibleRaw es válido, usarlo en lugar del calculado
-		if (Array.isArray(poolVisibleRaw) && poolVisibleRaw.length > 0) {
+		// La lista del servidor manda: es la única que se puede comprar. El servidor
+		// la envía como { items: [ {objeto_id, ...}, ... ] }.
+		const itemsServidor = poolVisibleRaw && Array.isArray(poolVisibleRaw.items) ? poolVisibleRaw.items : null;
+		if (itemsServidor) {
 			console.log('Usando poolVisible del servidor');
-			poolVisible = [...poolVisibleRaw];
+			poolVisible = [...new Set(itemsServidor.map(o => o && o.objeto_id).filter(Boolean))];
 		}
 	
 		/* Exponer en window para inspección fácil */

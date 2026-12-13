@@ -1,42 +1,8 @@
 <html>
 <head>
-  <title>{$banda['nombre']} &mdash; Banda</title>
+  <title>{$banda_nombre_h} &mdash; {$banda_etiqueta_h}</title>
   {$headerinclude}
-  <style>
-    .banda-pestana {
-      color: #fff;
-      width: 197px;
-      text-align: center;
-      height: 35px;
-      cursor: pointer;
-      border: 2px solid {$faccionColor};
-      border-bottom: 0;
-      font-family: moonGetHeavy;
-      letter-spacing: 1px;
-    }
-    .banda-pestana:hover {
-      background-color: {$faccionColor};
-      filter: brightness(0.9);
-    }
-    .banda-pestana-active {
-      background-color: {$faccionColor};
-      filter: brightness(0.9);
-    }
-    .banda-pestana-texto {
-      color: white;
-      position: relative;
-      top: 5px;
-      text-shadow: 1px 1px 0px black;
-    }
-    .banda-fondo {
-      border: 2px solid #000;
-      background-color: {$faccionColor};
-      filter: brightness(0.9);
-      width: 1000px;
-      position: relative;
-      min-height: 600px;
-    }
-  </style>
+  {$banda_css}
 </head>
 
 <body>
@@ -46,27 +12,39 @@
       <div class="secondBackground">
         <div class="thirdBackground">
 
-          <div style="display:flex; flex-direction:row;">
-            <div class="banda-pestana banda-pestana-active" id="bpestana_portada" onclick="clickPestanaBanda('portada');">
-              <span class="banda-pestana-texto">PORTADA</span>
-            </div>
-            <div class="banda-pestana" id="bpestana_miembros" onclick="clickPestanaBanda('miembros');">
-              <span class="banda-pestana-texto">MIEMBROS</span>
-            </div>
-          </div>
+          <a class="bnd-volver" href="/op/banda.php">&laquo; Registro de tripulaciones</a>
 
-          <div class="banda-fondo">
+          <div class="bnd">
 
-            <!-- Nombre de la banda, siempre visible -->
-            <div style="text-align:center; margin-top:40px; position:relative;">
-              <img src="/images/op/ficha/MarcoNombre_One_Piece_Gaiden_Foro_Rol.png" />
-              <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-55%);">
-                <span style="font-family:'moonGetHeavy'; letter-spacing:1px; text-shadow:2px 2px 0px black; color:#ff7e00; font-size:48px; white-space:nowrap;">{$banda['nombre']}</span>
+            <div class="bnd-hero">
+              <div class="bnd-hero-bandera">{$hero_bandera}</div>
+              <div style="flex:1; min-width:0;">
+                <div class="bnd-hero-sub">{$hero_sub}</div>
+                <div class="bnd-hero-nombre">{$banda_nombre_h}</div>
+                <div class="bnd-chips">{$hero_chips}</div>
               </div>
+              {$bs_boton}
             </div>
 
-            {$op_banda_portada}
-            <div id="banda-miembros" style="display:none;"></div>
+            <div class="bnd-tabs">
+              <div class="bnd-tab activa" id="bpestana_portada" onclick="clickPestanaBanda('portada');">PORTADA</div>
+              <div class="bnd-tab" id="bpestana_miembros" onclick="clickPestanaBanda('miembros');">MIEMBROS ({$banda_total})</div>
+              <div class="bnd-tab" id="bpestana_cronica" onclick="clickPestanaBanda('cronica');">CRÓNICA ({$banda_temas_total})</div>
+              <div class="bnd-tab" id="bpestana_comunicados" onclick="clickPestanaBanda('comunicados');">COMUNICADOS</div>
+              {$pestana_votaciones}
+              <div class="bnd-tab" id="bpestana_barco" onclick="clickPestanaBanda('barco');">FLOTA</div>
+              {$pestana_chat}
+              {$pestana_gestion}
+            </div>
+
+            <div id="banda-portada" class="bnd-seccion">{$portada_html}</div>
+            <div id="banda-miembros" class="bnd-seccion" style="display:none;">{$miembros_html}</div>
+            <div id="banda-cronica" class="bnd-seccion" style="display:none;">{$cronica_html}</div>
+            <div id="banda-comunicados" class="bnd-seccion" style="display:none;">{$comunicados_html}</div>
+            {$votaciones_html}
+            <div id="banda-barco" class="bnd-seccion" style="display:none;">{$barco_html}</div>
+            {$chat_html}
+            {$gestion_html}
 
           </div>
 
@@ -76,16 +54,304 @@
   </div>
   {$footer}
 
+  <!-- Banda sonora: mismo reproductor que la ficha (jscripts/ficha/bandaSonora.js). El de fondo
+       se saca de pantalla en vez de display:none, que en algunos navegadores pausa el iframe. -->
+  <div style="position:absolute; width:1px; height:1px; overflow:hidden; left:-9999px;"><div id="pr-banda-sonora-player"></div></div>
+  <div id="bndBsModal" class="bnd-modal" onclick="if (event.target === this) bandaBsCerrar();">
+    <div class="bnd-modal-caja">
+      <span class="bnd-modal-cerrar" onclick="bandaBsCerrar();">&#10005;</span>
+      <h3 style="font-family:moonGetHeavy; letter-spacing:1px; font-weight:normal; margin:0 0 10px; font-size:20px;">&#127925; Banda sonora de {$banda_nombre_h}</h3>
+      <div class="bnd-bs-player"><div id="bnd-bs-player">Todavía no hay banda sonora.</div></div>
+      <div class="bnd-filtros" style="margin-top:10px; justify-content:space-between;">
+        <label>&#128264; Volumen <input type="range" id="bs_volumen" min="0" max="100" oninput="if (window.bandaSonora) bandaSonora.cambiarVolumen(this.value);" style="vertical-align:middle;" /></label>
+        <label><input type="checkbox" id="bs_autoplay" onchange="if (window.bandaSonora) bandaSonora.setAutoplayHabilitado(this.checked);" /> Que suene sola al entrar (en fichas y bandas)</label>
+      </div>
+      <div id="bandaSonoraEstado" class="bnd-nota"></div>
+      {$bs_editor}
+    </div>
+  </div>
+  <script>var banda_sonora = {$banda_sonora_js};</script>
+  <script src="{$mybb->asset_url}/jscripts/ficha/bandaSonora.js?v={$bs_version}"></script>
+
   <script>
+  var BANDA_ID = {$banda_id};
+  var BANDA_POST_CODE = '{$post_code}';
+  var BANDA_CHAT_ULTIMO = {$chat_ultimo_id};
+
   function clickPestanaBanda(seccion) {
-    var sections = ['portada', 'miembros'];
+    var sections = ['portada', 'miembros', 'cronica', 'comunicados', 'votaciones', 'barco', 'chat', 'gestion'];
     for (var i = 0; i < sections.length; i++) {
       var el  = document.getElementById('banda-' + sections[i]);
       var btn = document.getElementById('bpestana_' + sections[i]);
       if (el)  el.style.display = (sections[i] === seccion) ? 'block' : 'none';
-      if (btn) btn.classList.toggle('banda-pestana-active', sections[i] === seccion);
+      if (btn) btn.classList.toggle('activa', sections[i] === seccion);
+    }
+    try { history.replaceState(null, '', '#' + seccion); } catch (e) {}
+    if (seccion === 'chat') { bandaChatAbrir(); }
+  }
+  function bandaAccion(params, msgOk, destino) {
+    var data = new FormData();
+    data.append('post_code', BANDA_POST_CODE);
+    data.append('banda_id', BANDA_ID);
+    for (var k in params) { if (params.hasOwnProperty(k)) data.append(k, params[k]); }
+    fetch('/op/banda_miembros.php', { method: 'POST', body: data, credentials: 'same-origin' })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        if (res.ok) {
+          if (msgOk) alert(msgOk);
+          if (destino) { location.href = destino; } else { location.reload(); }
+        } else {
+          alert(res.error || 'Error desconocido.');
+        }
+      })
+      .catch(function() { alert('Error de conexión.'); });
+  }
+
+  function bandaRango(miembroId, actual) {
+    var r = prompt('Nuevo rango (máx. 50 caracteres):', actual);
+    if (r === null) return;
+    r = r.trim();
+    if (!r) return;
+    bandaAccion({ action: 'rango', miembro_id: miembroId, rango: r });
+  }
+
+  // mod_security responde 406 si un campo empieza por "http(s)://": la bandera se envía sin
+  // el esquema (bandera_tls indica si era https) y el servidor lo vuelve a poner.
+  function bandaSinEsquema(url) { return url.replace(/^https?:\/\//i, ''); }
+  function bandaTls(url) { return /^http:\/\//i.test(url) ? 0 : 1; }
+
+  function bandaGuardar() {
+    var bandera = document.getElementById('g_bandera').value.trim();
+    bandaAccion({
+      action: 'editar',
+      nombre: document.getElementById('g_nombre').value.trim(),
+      descripcion: document.getElementById('g_descripcion').value.trim(),
+      bandera: bandaSinEsquema(bandera),
+      bandera_tls: bandaTls(bandera),
+      owner_rango: document.getElementById('g_owner_rango').value.trim(),
+      etiqueta: document.getElementById('g_etiqueta').value.trim(),
+      reclutando: document.getElementById('g_reclutando').checked ? 1 : 0
+    }, 'Cambios guardados.');
+  }
+
+  // ── Banda sonora ───────────────────────────────────────────────────────────
+  function bandaBsAbrir() {
+    document.getElementById('bndBsModal').classList.add('abierto');
+    if (!window.bandaSonora) return;
+    document.getElementById('bs_volumen').value = bandaSonora.volumenActual();
+    document.getElementById('bs_autoplay').checked = bandaSonora.autoplayHabilitado();
+    if (banda_sonora) bandaSonora.mostrarEnModal('bnd-bs-player');
+  }
+  function bandaBsCerrar() {
+    document.getElementById('bndBsModal').classList.remove('abierto');
+    if (window.bandaSonora) bandaSonora.ocultarDeModal();
+  }
+  function bandaBsId(url) {
+    url = (url || '').trim();
+    if (/^[A-Za-z0-9_-]{11}$/.test(url)) return url;
+    var m = url.match(/(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/|\/v\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+  function bandaBsProbar() {
+    var url = document.getElementById('bs_url').value;
+    if (!bandaBsId(url)) { bandaSonora.aviso('Ese enlace de YouTube no es válido.', 'err'); return; }
+    bandaSonora.actualizarVideoModal('bnd-bs-player', url);
+    bandaSonora.aviso('Vista previa: todavía no está guardada.', '');
+  }
+  function bandaBsGuardar() {
+    var url = document.getElementById('bs_url').value.trim();
+    var id = url === '' ? '' : bandaBsId(url);
+    if (id === null) { bandaSonora.aviso('Ese enlace de YouTube no es válido.', 'err'); return; }
+    // Igual que la ficha: solo el ID, porque un enlace con https:// en la petición lo corta el cortafuegos.
+    bandaAccion({ action: 'bs_guardar', video_id: id }, id ? 'Banda sonora guardada.' : 'Banda sonora quitada.');
+  }
+
+  // ── Comunicados ────────────────────────────────────────────────────────────
+  function bandaComunicado() {
+    var titulo = document.getElementById('com_titulo').value.trim();
+    var texto = document.getElementById('com_contenido').value.trim();
+    if (!titulo || !texto) { alert('Pon un título y el texto del comunicado.'); return; }
+    var params = { action: 'com_crear', titulo: titulo,
+      publico: document.getElementById('com_publico').checked ? 1 : 0,
+      fijado: document.getElementById('com_fijado').checked ? 1 : 0 };
+    var esq = texto.match(/^(https?):\/\//i);
+    if (esq) { params.esquema = esq[1].toLowerCase(); texto = texto.replace(/^https?:\/\//i, ''); }
+    params.contenido = texto;
+    bandaAccion(params, 'Comunicado publicado.');
+  }
+
+  // ── Votaciones ─────────────────────────────────────────────────────────────
+  function bandaVotOpcion() {
+    var cont = document.getElementById('vot_opciones');
+    var n = cont.querySelectorAll('.vot-op').length;
+    if (n >= 8) { alert('Como máximo ocho opciones.'); return; }
+    cont.insertAdjacentHTML('beforeend', '<input type="text" class="bnd-input vot-op" maxlength="100" placeholder="Opción ' + (n + 1) + '" />');
+  }
+  function bandaVotCrear() {
+    var pregunta = document.getElementById('vot_pregunta').value.trim();
+    var params = { action: 'vot_crear', pregunta: pregunta, dias: document.getElementById('vot_dias').value };
+    var ops = document.querySelectorAll('#vot_opciones .vot-op'), n = 0;
+    for (var i = 0; i < ops.length; i++) {
+      var v = ops[i].value.trim();
+      if (v) { params['opciones[' + n + ']'] = v; n++; }
+    }
+    if (!pregunta) { alert('Escribe la pregunta.'); return; }
+    if (n < 2) { alert('Pon al menos dos opciones.'); return; }
+    bandaAccion(params, 'Votación propuesta.');
+  }
+
+  // ── Crónica ────────────────────────────────────────────────────────────────
+  function bandaAnadirTema() {
+    var v = document.getElementById('cr_tema').value;
+    var m = v.match(/[?&]tid=(\d+)/) || v.match(/thread-(\d+)/) || v.match(/^\s*(\d+)\s*$/);
+    if (!m) { alert('Pega el enlace del tema (showthread.php?tid=...) o su número.'); return; }
+    bandaAccion({ action: 'tema_anadir', tid: m[1], nota: document.getElementById('cr_nota').value.trim() });
+  }
+
+  // ── Chat ───────────────────────────────────────────────────────────────────
+  var chatUltimoId = 0, chatPrimerId = 0, chatCargado = false, chatTimer = null, chatEnviando = false;
+
+  function bandaPost(params) {
+    var data = new FormData();
+    data.append('post_code', BANDA_POST_CODE);
+    data.append('banda_id', BANDA_ID);
+    for (var k in params) { if (params.hasOwnProperty(k)) data.append(k, params[k]); }
+    return fetch('/op/banda_miembros.php', { method: 'POST', body: data, credentials: 'same-origin' })
+      .then(function(r) {
+        if (r.status === 406) { throw new Error('El servidor ha bloqueado el mensaje por su contenido. Prueba a reformularlo.'); }
+        return r.json();
+      });
+  }
+
+  function chatHtml(m) {
+    var autor = m.link ? '<a href="' + m.link + '">' + m.nombre + '</a>' : m.nombre;
+    return '<div class="bnd-chat-msg' + (m.propio ? ' propio' : '') + '" id="bcm' + m.id + '">'
+      + '<img src="' + m.avatar + '" alt="" />'
+      + '<div class="bnd-chat-burbuja"><div class="bnd-chat-autor">' + autor
+      + (m.cuenta ? ' <span class="bnd-chat-hora">(' + m.cuenta + ')</span>' : '')
+      + '<span class="bnd-chat-hora">' + m.fecha + '</span>'
+      + (m.borrar ? '<span class="bnd-chat-borrar" title="Borrar" onclick="bandaChatBorrar(' + m.id + ')">&#10005;</span>' : '')
+      + '</div><div class="bnd-chat-texto">' + m.texto + '</div></div></div>';
+  }
+
+  function chatMarcarVisto() {
+    try { localStorage.setItem('bnd_chat_' + BANDA_ID, String(Math.max(chatUltimoId, BANDA_CHAT_ULTIMO))); } catch (e) {}
+    var b = document.getElementById('bnd-chat-badge');
+    if (b) b.style.display = 'none';
+  }
+
+  function chatBotonAnteriores(hay) {
+    var log = document.getElementById('bnd-chat-log');
+    var viejo = document.getElementById('bnd-chat-mas');
+    if (viejo) viejo.parentNode.removeChild(viejo);
+    if (hay) {
+      log.insertAdjacentHTML('afterbegin', '<div id="bnd-chat-mas" class="bnd-chat-mas"><button type="button" class="bnd-btn" style="background:#8d6e63;" onclick="bandaChatAnteriores()">Ver mensajes anteriores</button></div>');
     }
   }
+
+  function bandaChatAbrir() {
+    var log = document.getElementById('bnd-chat-log');
+    if (!log) return;
+    if (!chatCargado) {
+      chatCargado = true;
+      bandaPost({ action: 'chat_leer' }).then(function(res) {
+        if (!res.ok) { log.innerHTML = '<div class="bnd-msg">' + (res.error || 'Error') + '</div>'; return; }
+        if (!res.mensajes.length) {
+          log.innerHTML = '<div class="bnd-nota" id="bnd-chat-vacio" style="text-align:center;margin-top:40px;">Todavía no hay mensajes. ¡Rompe el hielo!</div>';
+        } else {
+          log.innerHTML = res.mensajes.map(chatHtml).join('');
+          chatPrimerId = res.mensajes[0].id;
+          chatUltimoId = res.mensajes[res.mensajes.length - 1].id;
+          chatBotonAnteriores(res.mensajes.length >= 50);
+        }
+        log.scrollTop = log.scrollHeight;
+        chatMarcarVisto();
+      }).catch(function(e) { log.innerHTML = '<div class="bnd-msg">' + e.message + '</div>'; });
+    } else {
+      chatMarcarVisto();
+    }
+    if (!chatTimer) { chatTimer = setInterval(bandaChatSondear, 5000); }
+    var inp = document.getElementById('bnd-chat-input');
+    if (inp) inp.focus();
+  }
+
+  function bandaChatSondear() {
+    var sec = document.getElementById('banda-chat');
+    if (!sec || sec.style.display === 'none' || document.hidden || !chatCargado) return;
+    bandaPost({ action: 'chat_leer', desde: chatUltimoId }).then(function(res) {
+      if (!res.ok || !res.mensajes.length) return;
+      var log = document.getElementById('bnd-chat-log');
+      var abajo = (log.scrollHeight - log.scrollTop - log.clientHeight) < 60;
+      var vacio = document.getElementById('bnd-chat-vacio');
+      if (vacio) vacio.parentNode.removeChild(vacio);
+      for (var i = 0; i < res.mensajes.length; i++) {
+        if (!document.getElementById('bcm' + res.mensajes[i].id)) log.insertAdjacentHTML('beforeend', chatHtml(res.mensajes[i]));
+      }
+      if (!chatPrimerId) chatPrimerId = res.mensajes[0].id;
+      chatUltimoId = res.mensajes[res.mensajes.length - 1].id;
+      if (abajo) log.scrollTop = log.scrollHeight;
+      chatMarcarVisto();
+    }).catch(function() {});
+  }
+
+  function bandaChatAnteriores() {
+    bandaPost({ action: 'chat_leer', antes: chatPrimerId }).then(function(res) {
+      if (!res.ok) return;
+      var log = document.getElementById('bnd-chat-log');
+      var alto = log.scrollHeight;
+      chatBotonAnteriores(false);
+      log.insertAdjacentHTML('afterbegin', res.mensajes.map(chatHtml).join(''));
+      if (res.mensajes.length) chatPrimerId = res.mensajes[0].id;
+      chatBotonAnteriores(res.mensajes.length >= 50);
+      log.scrollTop = log.scrollHeight - alto;
+    });
+  }
+
+  function bandaChatEnviar() {
+    var inp = document.getElementById('bnd-chat-input');
+    var msg = inp.value.trim();
+    if (!msg || chatEnviando) return;
+    var params = { action: 'chat_enviar' };
+    // mod_security corta un campo que empieza por "http(s)://": se envía sin el esquema y el servidor lo repone.
+    var esq = msg.match(/^(https?):\/\//i);
+    if (esq) { params.esquema = esq[1].toLowerCase(); msg = msg.replace(/^https?:\/\//i, ''); }
+    params.mensaje = msg;
+    chatEnviando = true;
+    bandaPost(params).then(function(res) {
+      chatEnviando = false;
+      if (!res.ok) { alert(res.error || 'Error'); return; }
+      inp.value = '';
+      bandaChatSondear();
+      inp.focus();
+    }).catch(function(e) { chatEnviando = false; alert(e.message); });
+  }
+
+  function bandaChatBorrar(id) {
+    if (!confirm('¿Borrar este mensaje?')) return;
+    bandaPost({ action: 'chat_borrar', mensaje_id: id }).then(function(res) {
+      if (!res.ok) { alert(res.error || 'Error'); return; }
+      var el = document.getElementById('bcm' + id);
+      if (el) el.parentNode.removeChild(el);
+    });
+  }
+
+  (function() {
+    var inp = document.getElementById('bnd-chat-input');
+    if (inp) {
+      inp.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); bandaChatEnviar(); }
+      });
+    }
+    var badge = document.getElementById('bnd-chat-badge');
+    if (badge && BANDA_CHAT_ULTIMO > 0) {
+      var visto = 0;
+      try { visto = parseInt(localStorage.getItem('bnd_chat_' + BANDA_ID) || '0', 10); } catch (e) {}
+      if (BANDA_CHAT_ULTIMO > visto) { badge.textContent = 'nuevo'; badge.style.display = 'inline-block'; }
+    }
+    if (location.hash && document.getElementById('banda-' + location.hash.substring(1))) {
+      clickPestanaBanda(location.hash.substring(1));
+    }
+  })();
   </script>
 </body>
 </html>

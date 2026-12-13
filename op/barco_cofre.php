@@ -88,10 +88,12 @@ if ($action === 'agregar') {
     $objeto_id = $db->escape_string($objeto_id_raw);
 
     // Check comerciable and tier
-    $q_obj = $db->simple_select('op_objetos', 'comerciable, tier', "objeto_id='$objeto_id'");
+    // Mismas normas que op/intercambio.php: comerciable < 1 y (tier <= 5 o Akuma no Mi). Nunca barcos.
+    $q_obj = $db->simple_select('op_objetos', 'comerciable, tier, subcategoria', "objeto_id='$objeto_id'");
     $obj   = $db->fetch_array($q_obj);
-    if (!$obj || (int)$obj['comerciable'] !== 0) {
-        echo json_encode(['error' => 'Este ítem no se puede depositar en el cofre']); exit;
+    $obj_sub = $obj ? strtolower($obj['subcategoria'] ?? '') : '';
+    if (!$obj || (int)$obj['comerciable'] >= 1 || !((int)$obj['tier'] <= 5 || $obj_sub === 'akuma no mi') || $obj_sub === 'barcos') {
+        echo json_encode(['error' => 'Este ítem no se puede depositar en el cofre (solo lo que se puede intercambiar)']); exit;
     }
     // Check personal inventory
     $q   = $db->simple_select('op_inventario', 'id, cantidad, apodo, imagen',

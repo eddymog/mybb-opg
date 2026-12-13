@@ -18,8 +18,7 @@
 .periodico-publicacion { display: inline-block; margin-right: 8px; padding: 3px 8px; border: 2px solid var(--opg-tinta); border-radius: 3px; color: #fff; background: #6a4428; font-size: 10px; font-weight: 700; text-transform: uppercase; }
 .periodico-publicacion--prensa-rosa { background: #b82d6a; }
 .periodico-lista__item--prensa-rosa { border-left: 7px solid #cf2f78; }
-.periodico-filtro-activo { color: #fff !important; background: var(--opg-morado) !important; }
-.periodico-filtro-activo--rosa { background: #b82d6a !important; }
+.periodico-filtro--rosa { color: #fff !important; background: #b82d6a !important; }
 .periodico-editor__destino { margin: -5px 0 var(--opg-espacio-3); padding: 8px 10px; border: 2px solid var(--opg-tinta); color: var(--opg-marron); background: var(--opg-crema-dorada); font-weight: 700; }
 .periodico-editor__resumen-canon { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-3); align-items: center; justify-content: space-between; margin: 0 0 var(--opg-espacio-3); padding: 10px; border: 2px solid var(--opg-tinta); background: #fff; }
 .periodico-staff.publicacion-prensa-rosa .periodico-staff__cabecera { border-left-color: #cf2f78; }

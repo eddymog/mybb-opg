@@ -233,7 +233,7 @@ function agregarObjetoEnVenta(listing, objeto, subcategoria) {
     }
 
     let imagen = `/images/op/iconos/${imagen_nombre}`;
-    if (imagen_avatar !== '') {
+    if (imagen_avatar) {
         imagen = imagen_avatar;
     }
 
@@ -428,9 +428,12 @@ function cargarInventarioTradeable() {
 
     inventarioTradeable.forEach(item => {
 
-        const obj = objetos_comerciables_json[item.objeto_id]?.[0];
+        // Cada elemento ya trae los datos del objeto (el servidor los une al inventario).
+        // Buscarlo otra vez por ID fallaba si el ID del inventario y el de la tabla de
+        // objetos diferían en mayúsculas: la base de datos los une, JS no.
+        const obj = (item && item.nombre !== undefined) ? item : objetos_comerciables_json[item.objeto_id]?.[0];
         if (!obj) {
-            console.warn('Objeto no encontrado en objetos_comerciables_json:', item.objeto_id);
+            console.warn('Objeto sin datos en el inventario:', item && item.objeto_id);
             return;
         }
 
@@ -496,7 +499,12 @@ function cargarInventarioTradeable() {
 
         // Agregar cada objeto
         data.objetos.forEach(item => {
-            agregarObjetoVendible(item.inventario, item.objeto, subcategoria, item.badgeTexto);
+            // Un objeto con datos raros no debe dejar sin pintar el resto de la lista.
+            try {
+                agregarObjetoVendible(item.inventario, item.objeto, subcategoria, item.badgeTexto);
+            } catch (e) {
+                console.error('No se pudo mostrar el objeto', item.inventario && item.inventario.objeto_id, e);
+            }
         });
     });
 
@@ -519,7 +527,7 @@ function agregarObjetoVendible(inventarioItem, objeto, subcategoria, badgeTexto 
     }
 
     let imagen = `/images/op/iconos/${imagen_nombre}`;
-    if (imagen_avatar !== '') {
+    if (imagen_avatar) {
         imagen = imagen_avatar;
     }
 

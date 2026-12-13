@@ -13,7 +13,20 @@ if (!defined("IN_MYBB")) {
 }
 
 $plugins->add_hook("postbit",          "postbit_ficha_run");
+// [personajenpc=ID]: sólo staff y narradores, y sólo con NPCs oficiales que existan.
+$plugins->add_hook("datahandler_post_validate_post",   "postbit_ficha_validar_personajenpc");
+$plugins->add_hook("datahandler_post_validate_thread", "postbit_ficha_validar_personajenpc");
 $plugins->add_hook("showthread_start", "postbit_ficha_thread_fecha");
+// Último mensaje en listas de foros/subforos y de temas: si lleva [personajenpc] o
+// [personajesecreto], se muestra el NPC o la identidad secreta, no la cuenta que lo escribió.
+// Prioridad 5: antes de styleUsernames (10), que reescribe lastposter.
+$plugins->add_hook("build_forumbits_forum", "postbit_ficha_mascara_forumbit", 5);
+$plugins->add_hook("forumdisplay_thread",   "postbit_ficha_mascara_forumdisplay", 5);
+// Búsquedas: "Buscar mensajes/temas de este usuario" no lista lo escrito con máscara (salvo al propio
+// autor, staff y narradores), y en cualquier resultado el autor enmascarado sale con su máscara.
+$plugins->add_hook("search_do_search_process", "postbit_ficha_mascara_busqueda_filtrar");
+$plugins->add_hook("search_results_post",      "postbit_ficha_mascara_resultado_post", 5);
+$plugins->add_hook("search_results_thread",    "postbit_ficha_mascara_resultado_tema", 5);
 
 function postbit_ficha_info()
 {
@@ -135,6 +148,55 @@ function postbit_ficha_run(&$post)
         return;
     }
 
+    // ── Identidad secreta ─────────────────────────────────────────────────────────
+    // Si el mensaje se escribió con [personajesecreto], se muestran la facción (y su color),
+    // el rango, el apodo y el nombre de la identidad secreta. No se depende del orden de los
+    // plugins: se detecta aquí mismo (antes la cabecera y el color salían de la ficha real).
+    $es_secreto = !empty($post['secret_identity_active'])
+        || (isset($post['message']) && stripos($post['message'], '[personajesecreto]') !== false);
+    if ($es_secreto) {
+        static $secret_cache = [];
+        if (!array_key_exists($uid, $secret_cache)) {
+            $qs = $db->query("SELECT nombre, apodo, faccion, rango, avatar1 FROM mybb_op_fichas_secret WHERE fid='{$uid}' AND secret_number='1' LIMIT 1");
+            $secret_cache[$uid] = $db->fetch_array($qs) ?: null;
+        }
+        $sec = $secret_cache[$uid];
+        if ($sec) {
+            $post['secret_identity_active'] = true;
+            if (trim((string) $sec['nombre']) !== '') {
+                $ficha['nombre'] = $sec['nombre'];
+                $post['secret_identity_nombre'] = $sec['nombre'];
+            }
+            $ficha['apodo']   = $sec['apodo'];
+            $ficha['faccion'] = function_exists('op_faccion_normalizar') ? op_faccion_normalizar($sec['faccion']) : $sec['faccion'];
+            $ficha['rango']   = $sec['rango'];
+            $ficha['rango_inframundo'] = ''; // delataría al personaje real
+        }
+    }
+
+    // ── Máscara de NPC oficial: [personajenpc=NPC_ID] ─────────────────────────────
+    // El mensaje se muestra como el NPC del registro (nombre, facción y color, rango,
+    // apodo, retrato, estadísticas). Sólo vale si el AUTOR del mensaje es staff o narrador
+    // y el NPC es oficial (no '<uid>-NPC…' ni '<uid>-PET…'); si no, el código se ignora.
+    $npc_mask = postbit_ficha_npc_mascara($post, $uid);
+    if ($npc_mask) {
+        $ficha = array_merge($ficha, array(
+            'nombre' => $npc_mask['nombre'], 'apodo' => $npc_mask['apodo'],
+            'faccion' => $npc_mask['faccion'], 'raza' => $npc_mask['raza'], 'rango' => $npc_mask['rango'],
+            'nivel' => $npc_mask['nivel'], 'altura' => $npc_mask['altura'], 'peso' => $npc_mask['peso'],
+            'sexo' => $npc_mask['sexo'], 'edad' => $npc_mask['edad'],
+            'fuerza' => $npc_mask['fuerza'], 'resistencia' => $npc_mask['resistencia'], 'destreza' => $npc_mask['destreza'],
+            'punteria' => $npc_mask['punteria'], 'agilidad' => $npc_mask['agilidad'], 'reflejos' => $npc_mask['reflejos'],
+            'voluntad' => $npc_mask['voluntad'],
+            'fuerza_pasiva' => 0, 'resistencia_pasiva' => 0, 'destreza_pasiva' => 0, 'punteria_pasiva' => 0,
+            'agilidad_pasiva' => 0, 'reflejos_pasiva' => 0, 'voluntad_pasiva' => 0,
+            'reputacion' => $npc_mask['reputacion'], 'reputacion_positiva' => 0, 'reputacion_negativa' => 0, 'fama' => 0,
+            'nivelnarrador' => '', 'rango_inframundo' => '', 'akuma' => '', 'akuma_subnombre' => '', '_akuma' => array(),
+        ));
+        $post['secret_identity_active'] = false; // la máscara de NPC manda sobre la identidad secreta
+        $post['secret_identity_nombre'] = '';
+    }
+
     // ── Thread-locked resources (vitalidad/energia/haki) ───────────────────────
     static $virtudes_cache = [];
     $thread_key = $tid . '_' . $uid;
@@ -149,6 +211,9 @@ function postbit_ficha_run(&$post)
         $thread_cache[$thread_key] = $db->fetch_array($q_tp) ?: null;
     }
     $thread_res = ($tid > 0) ? ($thread_cache[$thread_key] ?? null) : null;
+    if ($npc_mask) {
+        $thread_res = null; // los recursos del tema son del personaje del narrador, no del NPC
+    }
 
     // Virtud bonuses (cached per uid) — needed for resources and reputation
     if (!array_key_exists($uid, $virtudes_cache)) {
@@ -290,6 +355,9 @@ function postbit_ficha_run(&$post)
 
     // Sanitizar: quedarse solo con la parte de la URL antes de cualquier carácter no válido
     // y rechazar schemes no-http (data:, javascript:, etc.)
+    if ($npc_mask) {
+        $raw_avatar = $npc_mask['avatar1'];
+    }
     $raw_avatar = trim($raw_avatar);
     if (empty($raw_avatar) || preg_match('#^(javascript|data|vbscript):#i', $raw_avatar)) {
         $raw_avatar = '';
@@ -583,6 +651,52 @@ function postbit_ficha_run(&$post)
             . $raza . '</div></div>';
         $post['user_details'] = $raza_html . $post['user_details'];
     }
+
+    if ($npc_mask) {
+        postbit_ficha_npc_aplicar($post, $npc_mask, $uid);
+    }
+}
+
+/**
+ * Devuelve los datos del NPC si el mensaje lleva [personajenpc=NPC_ID] y puede usarse:
+ * el autor es staff o narrador y el NPC es oficial. null en cualquier otro caso.
+ * Los campos marcados como ocultos en el registro ('???...') siguen ocultos.
+ */
+function postbit_ficha_npc_mascara($post, $uid)
+{
+    // Misma regla que [ficha] y [recursos] (op/functions/op_functions.php).
+    if (!function_exists('op_npc_mascara_en')) {
+        return null;
+    }
+    return op_npc_mascara_en($post['message'] ?? '', $uid);
+}
+
+/**
+ * Últimos retoques de un mensaje enmascarado como NPC: quita del texto el código,
+ * cambia el avatar redondo de la cabecera y los enlaces al perfil/ficha del autor real
+ * por los del registro de NPCs, para no delatar quién lo escribe.
+ */
+function postbit_ficha_npc_aplicar(&$post, $npc, $uid)
+{
+    $nombre = htmlspecialchars($npc['nombre'], ENT_QUOTES, 'UTF-8');
+    $etiqueta = '<div data-personajenpc="' . htmlspecialchars($npc['npc_id'], ENT_QUOTES, 'UTF-8') . '" style="display:inline-block;background:rgba(0,0,0,0.25);border-radius:20px;padding:4px 14px;margin-bottom:8px;'
+        . 'font-family:moonGetHeavy,sans-serif;font-size:11px;color:white;">&#127917; ' . $nombre . '</div>';
+    $post['message'] = preg_replace('/\[personajenpc=[A-Za-z0-9_\-]{1,60}\]/i', $etiqueta, $post['message'], 1);
+    $post['message'] = preg_replace('/\[personajenpc=[A-Za-z0-9_\-]{1,60}\]/i', '', $post['message']);
+
+    $enlace_npc = '/op/compas.php';
+    $avatar_npc = htmlspecialchars($npc['avatar2'] !== '' ? $npc['avatar2'] : $npc['avatar1'], ENT_QUOTES, 'UTF-8');
+    // Avatar redondo de la cabecera (postbit_posturl: la imagen de la cuenta del autor).
+    $post['posturl'] = preg_replace('/(<img\s+src=")[^"]*(")/i', '${1}' . $avatar_npc . '${2}', $post['posturl'] ?? '', 1);
+    foreach (array('useravatar', 'ficha_nombre_head', 'profilelink') as $campo) {
+        if (!isset($post[$campo])) continue;
+        $post[$campo] = str_replace(
+            array('/op/ficha.php?uid=' . $uid . '"', 'member.php?action=profile&uid=' . $uid . '"', 'member.php?action=profile&amp;uid=' . $uid . '"'),
+            array($enlace_npc . '"', $enlace_npc . '"', $enlace_npc . '"'),
+            $post[$campo]
+        );
+    }
+    $post['profilelink'] = $nombre;
 }
 
 function postbit_ficha_stat($value, $color, $label)
@@ -608,5 +722,289 @@ function postbit_ficha_thread_fecha()
         $thread_fecha_html = ' <span style="font-family:LemonMilkLight,sans-serif;font-size:11px;font-weight:normal;'
             . 'color:rgba(255,255,255,0.75);letter-spacing:1px;vertical-align:middle;">'
             . '(' . implode(' · ', $partes) . ')</span>';
+    }
+}
+
+/**
+ * Al publicar o editar: rechaza [personajenpc=ID] si el autor no es staff ni narrador,
+ * o si el NPC no existe en el registro o no es oficial.
+ */
+function postbit_ficha_validar_personajenpc(&$handler)
+{
+    global $db, $mybb;
+
+    $message = isset($handler->data['message']) ? (string) $handler->data['message'] : '';
+    if (stripos($message, '[personajenpc') === false || !function_exists('op_npc_mascara_buscar')) {
+        return;
+    }
+
+    // Autor del mensaje: en una edición es el autor original, no quien edita.
+    $autor = isset($handler->data['uid']) ? (int) $handler->data['uid'] : 0;
+    if ($autor <= 0 && !empty($handler->data['pid'])) {
+        $autor = (int) $db->fetch_field($db->simple_select('posts', 'uid', "pid='" . (int) $handler->data['pid'] . "'"), 'uid');
+    }
+    if ($autor <= 0) {
+        $autor = (int) $mybb->user['uid'];
+    }
+
+    if (!op_npc_mascara_puede_usar($autor)) {
+        $handler->set_error('El código [personajenpc] sólo pueden usarlo el staff y los narradores.');
+        return;
+    }
+
+    if (!preg_match_all('/\[personajenpc=([^\]]*)\]/i', $message, $m)) {
+        return;
+    }
+    foreach ($m[1] as $npc_id) {
+        $npc_id = trim($npc_id);
+        if (!preg_match('/^[A-Za-z0-9_\-]{1,60}$/', $npc_id)) {
+            $handler->set_error('[personajenpc]: el ID de NPC "' . htmlspecialchars_uni($npc_id) . '" no es válido.');
+            return;
+        }
+        if (preg_match('/^\d+-(NPC|PET)/i', $npc_id)) {
+            $handler->set_error('[personajenpc]: ' . htmlspecialchars_uni($npc_id) . ' es un NPC o mascota de usuario; sólo se pueden usar NPCs oficiales.');
+            return;
+        }
+        if (!op_npc_mascara_npc($npc_id)) {
+            $handler->set_error('[personajenpc]: no existe ningún NPC con el ID ' . htmlspecialchars_uni($npc_id) . ' en el registro.');
+            return;
+        }
+    }
+}
+
+/**
+ * Nombre a mostrar como autor del último mensaje de cada tema, sólo para los temas cuyo
+ * último mensaje visible lleva máscara. Devuelve array(tid => nombre). Misma lógica que la
+ * lista de "Últimos posts" de global.php.
+ */
+function postbit_ficha_mascaras_ultimo($tids)
+{
+    global $db;
+    static $cache = array();
+
+    $pendientes = array();
+    foreach ((array) $tids as $tid) {
+        $tid = (int) $tid;
+        if ($tid > 0 && !array_key_exists($tid, $cache)) {
+            $pendientes[$tid] = true;
+            $cache[$tid] = null;
+        }
+    }
+    if ($pendientes) {
+        $in = implode(',', array_keys($pendientes));
+        $q = $db->query("
+            SELECT p.tid, p.uid, p.message
+            FROM " . TABLE_PREFIX . "posts p
+            INNER JOIN (SELECT tid, MAX(dateline) AS d FROM " . TABLE_PREFIX . "posts WHERE tid IN ({$in}) AND visible = 1 GROUP BY tid) ult
+                ON ult.tid = p.tid AND ult.d = p.dateline
+            WHERE p.visible = 1 AND (p.message LIKE '%[personajenpc=%' OR p.message LIKE '%[personajesecreto]%')
+        ");
+        $secretas = array();
+        while ($p = $db->fetch_array($q)) {
+            $npc = function_exists('op_npc_mascara_en') ? op_npc_mascara_en($p['message'], (int) $p['uid']) : null;
+            if ($npc) {
+                $cache[(int) $p['tid']] = (string) $npc['nombre'];
+            } elseif (stripos($p['message'], '[personajesecreto]') !== false) {
+                $secretas[(int) $p['tid']] = (int) $p['uid'];
+            }
+        }
+        if ($secretas) {
+            $nombres = array();
+            $q = $db->query("SELECT fid, nombre FROM " . TABLE_PREFIX . "op_fichas_secret WHERE secret_number = '1' AND fid IN (" . implode(',', array_unique(array_values($secretas))) . ")");
+            while ($s = $db->fetch_array($q)) {
+                $nombres[(int) $s['fid']] = trim((string) $s['nombre']);
+            }
+            foreach ($secretas as $tid => $uid) {
+                $cache[$tid] = !empty($nombres[$uid]) ? $nombres[$uid] : 'Personaje secreto';
+            }
+        }
+    }
+
+    $out = array();
+    foreach ((array) $tids as $tid) {
+        $tid = (int) $tid;
+        if (!empty($cache[$tid])) {
+            $out[$tid] = $cache[$tid];
+        }
+    }
+    return $out;
+}
+
+/** Índice y subforos: corrige lastposter del foro. La primera llamada resuelve todos los foros de golpe. */
+function postbit_ficha_mascara_forumbit(&$forum)
+{
+    global $fcache;
+    static $precargado = false;
+
+    if (!$precargado) {
+        $precargado = true;
+        $tids = array();
+        if (is_array($fcache)) {
+            foreach ($fcache as $por_orden) {
+                foreach ((array) $por_orden as $foros) {
+                    foreach ((array) $foros as $f) {
+                        if (!empty($f['lastposttid'])) {
+                            $tids[] = (int) $f['lastposttid'];
+                        }
+                    }
+                }
+            }
+        }
+        postbit_ficha_mascaras_ultimo($tids);
+    }
+
+    if (empty($forum['lastposttid'])) {
+        return;
+    }
+    $mascara = postbit_ficha_mascaras_ultimo(array((int) $forum['lastposttid']));
+    if (isset($mascara[(int) $forum['lastposttid']])) {
+        // uid 0: se muestra el nombre sin enlace al perfil de la cuenta real
+        $forum['lastposter'] = $mascara[(int) $forum['lastposttid']];
+        $forum['lastposteruid'] = 0;
+    }
+}
+
+/** Lista de temas de un foro: corrige el último autor de cada tema. */
+function postbit_ficha_mascara_forumdisplay()
+{
+    global $thread, $threadcache;
+    static $precargado = false;
+
+    if (!$precargado) {
+        $precargado = true;
+        if (is_array($threadcache)) {
+            postbit_ficha_mascaras_ultimo(array_keys($threadcache));
+        }
+    }
+
+    $tid = (int) $thread['tid'];
+    $mascara = postbit_ficha_mascaras_ultimo(array($tid));
+    if (isset($mascara[$tid])) {
+        $thread['lastposter'] = $mascara[$tid];
+        $thread['lastposteruid'] = 0;
+    }
+}
+
+/** Condición SQL "el mensaje lleva máscara" sobre la columna dada. */
+function postbit_ficha_sql_mascara($col)
+{
+    return "({$col} LIKE '%[personajenpc=%' OR {$col} LIKE '%[personajesecreto]%')";
+}
+
+/** Nombre de la máscara de un mensaje (NPC oficial o identidad secreta) o null si no lleva. */
+function postbit_ficha_nombre_mascara($message, $uid)
+{
+    global $db;
+    static $secretos = array();
+    $message = (string) $message;
+    $uid = (int) $uid;
+    $npc = function_exists('op_npc_mascara_en') ? op_npc_mascara_en($message, $uid) : null;
+    if ($npc) {
+        return (string) $npc['nombre'];
+    }
+    if (stripos($message, '[personajesecreto]') === false) {
+        return null;
+    }
+    if (!array_key_exists($uid, $secretos)) {
+        $q = $db->query("SELECT nombre FROM " . TABLE_PREFIX . "op_fichas_secret WHERE secret_number = '1' AND fid = '{$uid}' LIMIT 1");
+        $fila = $db->fetch_array($q);
+        $secretos[$uid] = ($fila && trim((string) $fila['nombre']) !== '') ? trim((string) $fila['nombre']) : 'Personaje secreto';
+    }
+    return $secretos[$uid];
+}
+
+/** Nombre de la máscara del mensaje $pid (consulta por mensaje; las páginas de resultados son cortas). */
+function postbit_ficha_mascara_de_pid($pid)
+{
+    global $db;
+    static $cache = array();
+    $pid = (int) $pid;
+    if ($pid <= 0) {
+        return null;
+    }
+    if (!array_key_exists($pid, $cache)) {
+        $q = $db->query("SELECT uid, message FROM " . TABLE_PREFIX . "posts WHERE pid = '{$pid}' AND " . postbit_ficha_sql_mascara('message') . " LIMIT 1");
+        $p = $db->fetch_array($q);
+        $cache[$pid] = $p ? postbit_ficha_nombre_mascara($p['message'], $p['uid']) : null;
+    }
+    return $cache[$pid];
+}
+
+/** Quita de una lista "1,2,3" los ids que devuelva la consulta. */
+function postbit_ficha_quitar_ids($lista, $sql_ids)
+{
+    global $db;
+    $lista = trim((string) $lista);
+    if ($lista === '') {
+        return $lista;
+    }
+    $quitar = array();
+    $q = $db->query($sql_ids);
+    while ($f = $db->fetch_array($q)) {
+        $quitar[(int) reset($f)] = true;
+    }
+    if (!$quitar) {
+        return $lista;
+    }
+    $quedan = array();
+    foreach (explode(',', $lista) as $id) {
+        if (!isset($quitar[(int) $id])) {
+            $quedan[] = (int) $id;
+        }
+    }
+    return implode(',', $quedan);
+}
+
+/** search_do_search_process: filtra mensajes y temas enmascarados de finduser / finduserthreads. */
+function postbit_ficha_mascara_busqueda_filtrar()
+{
+    global $mybb, $searcharray;
+
+    $accion = $mybb->get_input('action');
+    if (($accion !== 'finduser' && $accion !== 'finduserthreads') || !is_array($searcharray)) {
+        return;
+    }
+    $viewer = (int) $mybb->user['uid'];
+    $objetivo = $mybb->get_input('uid', MyBB::INPUT_INT);
+    if ($viewer > 0 && ($viewer === $objetivo || is_staff($viewer) || is_narra($viewer) || is_mod($viewer))) {
+        return;
+    }
+
+    $pids = preg_replace('/[^0-9,]/', '', (string) $searcharray['posts']);
+    if ($pids !== '') {
+        $searcharray['posts'] = postbit_ficha_quitar_ids($pids,
+            "SELECT pid FROM " . TABLE_PREFIX . "posts WHERE pid IN ({$pids}) AND " . postbit_ficha_sql_mascara('message'));
+    }
+    $tids = preg_replace('/[^0-9,]/', '', (string) $searcharray['threads']);
+    if ($tids !== '') {
+        $searcharray['threads'] = postbit_ficha_quitar_ids($tids,
+            "SELECT t.tid FROM " . TABLE_PREFIX . "threads t INNER JOIN " . TABLE_PREFIX . "posts p ON p.pid = t.firstpost"
+            . " WHERE t.tid IN ({$tids}) AND " . postbit_ficha_sql_mascara('p.message'));
+    }
+}
+
+/** search_results_post: el autor de un mensaje enmascarado sale con su máscara, sin enlace. */
+function postbit_ficha_mascara_resultado_post()
+{
+    global $post;
+    $nombre = postbit_ficha_mascara_de_pid($post['pid']);
+    if ($nombre !== null) {
+        $post['profilelink'] = htmlspecialchars_uni($nombre);
+    }
+}
+
+/** search_results_thread: autor del tema (primer mensaje) y último autor con su máscara. */
+function postbit_ficha_mascara_resultado_tema()
+{
+    global $thread, $lastposterlink;
+    if (!empty($thread['firstpost'])) {
+        $nombre = postbit_ficha_mascara_de_pid($thread['firstpost']);
+        if ($nombre !== null) {
+            $thread['profilelink'] = htmlspecialchars_uni($nombre);
+        }
+    }
+    $ultimo = postbit_ficha_mascaras_ultimo(array((int) $thread['tid']));
+    if (isset($ultimo[(int) $thread['tid']])) {
+        $lastposterlink = htmlspecialchars_uni($ultimo[(int) $thread['tid']]);
     }
 }

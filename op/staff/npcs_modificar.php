@@ -140,6 +140,52 @@ function npc_opciones($valores, $actual)
     return $html;
 }
 
+// ── Virtudes/defectos y equipamiento del NPC ─────────────────────────────────
+// Columnas nuevas de mybb_op_npcs. Se crean al guardar (no en cada carga de página)
+// y sólo si faltan. Las lee [ficha] cuando un mensaje usa [personajenpc=ID].
+function npcs_asegurar_columnas()
+{
+    global $db;
+    if (!$db->field_exists('virtudes', 'op_npcs')) {
+        $db->write_query("ALTER TABLE `" . TABLE_PREFIX . "op_npcs` ADD `virtudes` TEXT NULL DEFAULT NULL");
+    }
+    if (!$db->field_exists('equipamiento', 'op_npcs')) {
+        $db->write_query("ALTER TABLE `" . TABLE_PREFIX . "op_npcs` ADD `equipamiento` TEXT NULL DEFAULT NULL");
+    }
+}
+
+/** 'V037, d013,X' -> array('V037,D013', array('X')): IDs válidos que existen y los descartados. */
+function npcs_normalizar_virtudes($texto)
+{
+    global $db;
+    $ids = array();
+    foreach (preg_split('/[\s,;]+/', strtoupper((string) $texto), -1, PREG_SPLIT_NO_EMPTY) as $id) {
+        $ids[$id] = true;
+    }
+    if (!$ids) return array('', array());
+    $validos = array();
+    $in = "'" . implode("','", array_map(array($db, 'escape_string'), array_keys($ids))) . "'";
+    $q = $db->query("SELECT virtud_id FROM `mybb_op_virtudes` WHERE virtud_id IN ({$in})");
+    while ($r = $db->fetch_array($q)) { $validos[strtoupper($r['virtud_id'])] = true; }
+    $ok = array(); $malos = array();
+    foreach (array_keys($ids) as $id) {
+        if (isset($validos[$id])) $ok[] = $id; else $malos[] = $id;
+    }
+    return array(implode(',', $ok), $malos);
+}
+
+/** Bolsa, ropa y espacios (IDs de objeto) -> JSON con el formato de mybb_op_fichas.equipamiento. */
+function npcs_equipamiento_json($bolsa, $ropa, $espacios)
+{
+    $eq = array('bolsa' => trim((string) $bolsa), 'ropa' => trim((string) $ropa), 'espacios' => array());
+    $n = 1;
+    foreach (preg_split('/[\s,;]+/', (string) $espacios, -1, PREG_SPLIT_NO_EMPTY) as $objeto_id) {
+        $eq['espacios'][(string) $n++] = array('objetoId' => $objeto_id);
+    }
+    if ($eq['bolsa'] === '' && $eq['ropa'] === '' && !$eq['espacios']) return '';
+    return json_encode($eq, JSON_UNESCAPED_UNICODE);
+}
+
 // Campos de texto/número cortos (todo lo que no es textarea largo).
 $CAMPOS_TEXTO = array(
     'apodo', 'faccion', 'raza', 'edad', 'altura', 'peso', 'sexo', 'temporada', 'nivel',
@@ -220,6 +266,17 @@ if ($mybb->request_method == 'post') {
             $e[$c] = $db->escape_string($val);
         }
         $e['rango'] = $db->escape_string($rango);
+
+        npcs_asegurar_columnas();
+        list($virtudes_ok, $virtudes_malas) = npcs_normalizar_virtudes($mybb->get_input('virtudes', MyBB::INPUT_STRING));
+        $equip_json = npcs_equipamiento_json(
+            $mybb->get_input('equip_bolsa', MyBB::INPUT_STRING),
+            $mybb->get_input('equip_ropa', MyBB::INPUT_STRING),
+            $mybb->get_input('equip_espacios', MyBB::INPUT_STRING)
+        );
+        $e['virtudes'] = $db->escape_string($virtudes_ok);
+        $e['equipamiento'] = $db->escape_string($equip_json);
+
         $id_esc = $db->escape_string($npc_id_new);
         $nombre_esc = $db->escape_string($nombre);
 
@@ -233,7 +290,8 @@ if ($mybb->request_method == 'post') {
             . "`estilo1`='{$e['estilo1']}', `estilo2`='{$e['estilo2']}', `estilo3`='{$e['estilo3']}', `estilo4`='{$e['estilo4']}', "
             . "`belicas`='{$e['belicas']}', `oficios`='{$e['oficios']}', `estilos`='{$e['estilos']}', `belicas_disponibles`='{$e['belicas_disponibles']}', "
             . "`belica1`='{$e['belica1']}', `belica2`='{$e['belica2']}', `belica3`='{$e['belica3']}', `belica4`='{$e['belica4']}', `belica5`='{$e['belica5']}', `belica6`='{$e['belica6']}', `belica7`='{$e['belica7']}', `belica8`='{$e['belica8']}', "
-            . "`oficio1`='{$e['oficio1']}', `oficio2`='{$e['oficio2']}', `info`='{$e['info']}', `wanted`='{$e['wanted']}', `reputacion`='{$e['reputacion']}', `etiqueta`='{$e['etiqueta']}'";
+            . "`oficio1`='{$e['oficio1']}', `oficio2`='{$e['oficio2']}', `info`='{$e['info']}', `wanted`='{$e['wanted']}', `reputacion`='{$e['reputacion']}', `etiqueta`='{$e['etiqueta']}', "
+            . "`virtudes`='{$e['virtudes']}', `equipamiento`='{$e['equipamiento']}'";
 
         if ($existe || $es_rename) {
             $id_where = $es_rename ? $npc_id_old : $npc_id_new;
@@ -249,7 +307,7 @@ if ($mybb->request_method == 'post') {
 
     my_setcookie(NPCS_MSG_COOKIE, base64_encode(json_encode(array(
         'tipo'  => $error !== '' ? 'err' : 'ok',
-        'texto' => $error !== '' ? $error : 'NPC guardado.',
+        'texto' => $error !== '' ? $error : ('NPC guardado.' . (!empty($virtudes_malas) ? ' No existen y se han descartado: ' . implode(', ', $virtudes_malas) . '.' : '')),
     ))), 15, true);
     header('Location: ' . npcs_url($error !== '' ? $npc_id_old : $npc_id_new));
     exit;
@@ -295,6 +353,19 @@ foreach ($campos_mostrar as $c) {
     $npc_esc[$c] = npc_e($npc ? $npc[$c] : '');
 }
 $npc_id_esc = npc_e($npc_id);
+
+// Virtudes y equipamiento (columnas que pueden no existir aún: se crean al guardar).
+$npc_virtudes_esc = npc_e($npc ? str_replace(',', ', ', (string) ($npc['virtudes'] ?? '')) : '');
+$npc_equip = ($npc && !empty($npc['equipamiento'])) ? json_decode($npc['equipamiento'], true) : null;
+$npc_equip_bolsa_esc = npc_e(is_array($npc_equip) ? ($npc_equip['bolsa'] ?? '') : '');
+$npc_equip_ropa_esc  = npc_e(is_array($npc_equip) ? ($npc_equip['ropa'] ?? '') : '');
+$npc_equip_espacios = array();
+if (is_array($npc_equip) && !empty($npc_equip['espacios']) && is_array($npc_equip['espacios'])) {
+    foreach ($npc_equip['espacios'] as $esp) {
+        if (!empty($esp['objetoId'])) $npc_equip_espacios[] = $esp['objetoId'];
+    }
+}
+$npc_equip_espacios_esc = npc_e(implode(', ', $npc_equip_espacios));
 
 // <select> pre-armados en PHP: MyBB no soporta llamar a una función dentro de {$...} en un template.
 $npc_rango_opciones   = npc_opciones($RANGO_OPCIONES, $npc ? $npc['rango'] : '');

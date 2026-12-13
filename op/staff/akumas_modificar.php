@@ -122,6 +122,10 @@ if ($mybb->request_method == 'post') {
         foreach ($AKUMAS_CAMPOS as $campo) {
             $campos[$campo] = trim($mybb->get_input($campo, MyBB::INPUT_STRING));
         }
+        // MyBB fuerza 'uid' a entero en clean_input() (class_core.php), así que
+        // un ID de NPC de usuario como "273-NPC001" llegaba como 273 y uno como
+        // "NPC..." como 0. Se lee el valor crudo del POST.
+        $campos['uid'] = isset($_POST['uid']) && is_string($_POST['uid']) ? trim($_POST['uid']) : '';
 
         $existe = (bool) $db->fetch_field($db->query("SELECT akuma_id FROM `mybb_op_akumas` WHERE akuma_id='" . $db->escape_string($akuma_id_new) . "'"), 'akuma_id');
         $es_rename = $akuma_id_old !== '' && $akuma_id_old !== $akuma_id_new

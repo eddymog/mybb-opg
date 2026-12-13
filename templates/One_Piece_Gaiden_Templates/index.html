@@ -13,5 +13,34 @@
 {$header}
 {$op_index}
 {$footer}
+<!-- Nieve de Navidad (solo índice). Sin el símbolo de dólar: la plantilla se evalúa en PHP. -->
+<style>
+#opg-nieve { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 9999; }
+#opg-nieve .opg-copo { position: absolute; top: -2em; color: #fff; text-shadow: 0 0 4px rgba(160,200,255,.8); user-select: none; animation-name: opg-caer, opg-mecer; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; will-change: transform; }
+@keyframes opg-caer { from { top: -2em; } to { top: 105vh; } }
+@keyframes opg-mecer { from { transform: translateX(-25px) rotate(0deg); } to { transform: translateX(25px) rotate(180deg); } }
+@media (prefers-reduced-motion: reduce) { #opg-nieve { display: none; } }
+</style>
+<div id="opg-nieve" aria-hidden="true"></div>
+<script type="text/javascript">
+(function () {
+	var capa = document.getElementById('opg-nieve');
+	if (!capa) { return; }
+	var formas = ['❄', '❅', '❆', '•'];
+	var total = window.innerWidth < 700 ? 25 : 55;
+	for (var i = 0; i < total; i++) {
+		var c = document.createElement('span');
+		c.className = 'opg-copo';
+		c.textContent = formas[Math.floor(Math.random() * formas.length)];
+		var caida = 8 + Math.random() * 12;
+		c.style.left = (Math.random() * 100) + 'vw';
+		c.style.fontSize = (0.6 + Math.random() * 1.1) + 'em';
+		c.style.opacity = (0.4 + Math.random() * 0.6).toFixed(2);
+		c.style.animationDuration = caida + 's, ' + (2 + Math.random() * 3) + 's';
+		c.style.animationDelay = (-Math.random() * caida) + 's, 0s';
+		capa.appendChild(c);
+	}
+})();
+</script>
 </body>
 </html>

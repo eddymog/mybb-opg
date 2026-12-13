@@ -14,6 +14,8 @@
     $('#tecnicass').css('display', 'none');
     $('#inventario').css('display', 'none');
     $('#secreto1').css('display', 'none');
+    // El color de fondo vuelve al de la facción real (la pestaña secreta lo cambia).
+    $('.fondo-ficha').css('background-color', faccionColor);
 
     $('.nombre').css({ 'text-decoration': 'none', 'background-color': 'transparent', 'color': '' });
     $('.apodo').css({ 'text-decoration': 'none', 'background-color': 'transparent', 'color': faccionColor });
@@ -45,7 +47,10 @@
     }
     if (tipo === 'secreto1') {
       $('#secreto1').css('display', 'block');
-      $('.fondo-ficha').css('background-image', 'url(/images/op/uploads/Fondo' + faccion + 'Secret_One_Piece_Gaiden_Foro_Rol.webp)');
+      // Fondo y color de la facción SECRETA (antes usaba los de la facción real).
+      var faccionS1 = (typeof faccionSecreta !== 'undefined' && faccionSecreta) ? faccionSecreta : faccion;
+      $('.fondo-ficha').css('background-image', 'url(/images/op/uploads/Fondo' + faccionS1 + 'Secret_One_Piece_Gaiden_Foro_Rol.webp)');
+      if (typeof faccionColorS1 !== 'undefined' && faccionColorS1) $('.fondo-ficha').css('background-color', faccionColorS1);
       $('#pestana_secreto1').addClass('pestana-active');
       $('.nombre').css({
         'text-decoration': 'line-through',
