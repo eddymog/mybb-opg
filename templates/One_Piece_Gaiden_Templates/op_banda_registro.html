@@ -1,0 +1,70 @@
+<html>
+<head>
+  <title>Registro de Tripulaciones</title>
+  {$headerinclude}
+  {$banda_css}
+</head>
+<body>
+  {$header}
+  <div class="indice">
+    <div class="mainBackground">
+      <div class="secondBackground">
+        <div class="thirdBackground">
+
+          <div class="bnd">
+
+            <div class="bnd-hero">
+              <div class="bnd-hero-bandera">&#127988;</div>
+              <div style="flex:1; min-width:0;">
+                <div class="bnd-hero-sub">TRIPULACIONES, ORGANIZACIONES Y DESTACAMENTOS</div>
+                <div class="bnd-hero-nombre">REGISTRO DE TRIPULACIONES</div>
+                <div class="bnd-chips"><span class="bnd-chip">{$total} registradas</span></div>
+              </div>
+            </div>
+
+            <div class="bnd-seccion">
+
+              {$mi_panel}
+
+              <div class="bnd-pills">{$pills}</div>
+
+              <form method="get" action="/op/banda.php" class="bnd-filtros" style="margin-bottom:20px;">
+                <input type="hidden" name="faccion" value="{$faccion_hidden}" />
+                <input type="text" name="q" value="{$buscar_h}" class="bnd-input" style="width:280px;" placeholder="Buscar por nombre..." />
+                <label style="display:inline-flex; gap:6px; align-items:center; color:#e8dcc8;"><input type="checkbox" name="reclutando" value="1" {$recluta_checked} /> Solo las que reclutan</label>
+                <button type="submit" class="bnd-btn" style="background:#5d4037;">Buscar</button>
+              </form>
+
+              <div class="bnd-reg">{$tarjetas}</div>
+
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+  {$footer}
+
+  <script>
+  function bandaAccion(params, msgOk, destino) {
+    var data = new FormData();
+    data.append('post_code', '{$post_code}');
+    for (var k in params) { if (params.hasOwnProperty(k)) data.append(k, params[k]); }
+    fetch('/op/banda_miembros.php', { method: 'POST', body: data, credentials: 'same-origin' })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        if (res.ok) {
+          if (msgOk) alert(msgOk);
+          if (res.banda_id) { location.href = '/op/banda.php?id=' + res.banda_id; }
+          else if (destino) { location.href = destino; }
+          else { location.reload(); }
+        } else {
+          alert(res.error || 'Error desconocido.');
+        }
+      })
+      .catch(function() { alert('Error de conexión.'); });
+  }
+  </script>
+</body>
+</html>
