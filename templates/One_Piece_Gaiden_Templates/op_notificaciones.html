@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/fontawesome.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/solid.min.css">
 <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"defaultSwapStyle":"innerHTML","responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"403|404|5..","swap":true,"target":"#nt-avisos","error":true}]}'>
-<link rel="stylesheet" href="{$asset_url}/jscripts/notificaciones.css?v=4">
+<link rel="stylesheet" href="{$asset_url}/jscripts/notificaciones.css?v=5">
 </head>
 <body class="nt-pagina-notificaciones" hx-headers='{"X-Post-Key":"{$post_key}"}'>
 {$header}
@@ -17,10 +17,38 @@
 
     <header class="nt-encabezado">
         <span class="nt-encabezado-icono" aria-hidden="true"><i class="fa-solid fa-bell"></i></span>
-        <h1>Notificaciones</h1>
+        <div class="nt-encabezado-texto">
+            <span class="nt-encabezado-rotulo">Centro de avisos</span>
+            <h1>Notificaciones</h1>
+            <p>Aquí se reúnen los avisos importantes y la actividad relacionada con tu personaje. Abrir una notificación no la marca automáticamente como vista.</p>
+        </div>
     </header>
 
     <div class="nt-avisos" id="nt-avisos" aria-live="polite"></div>
+
+    <details class="nt-guia">
+        <summary>
+            <span><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Cómo funcionan las notificaciones</span>
+            <i class="fa-solid fa-chevron-down nt-guia-flecha" aria-hidden="true"></i>
+        </summary>
+        <div class="nt-guia-contenido">
+            <p class="nt-guia-intro"><strong>Tú decides cuándo un aviso deja de estar pendiente.</strong> Puedes consultar su enlace sin perderlo de vista y marcarlo después cuando hayas atendido lo que indica.</p>
+            <div class="nt-guia-secciones">
+                <section>
+                    <h2><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Orden y prioridad</h2>
+                    <p>Los avisos importantes aparecen primero, seguidos de los pendientes normales. Los que ya marcaste se conservan en el historial reciente.</p>
+                </section>
+                <section>
+                    <h2><i class="fa-solid fa-check-double" aria-hidden="true"></i> Marcar como vistas</h2>
+                    <p>Usa <strong>Visto</strong> en un aviso concreto o <strong>Marcar todas como vistas</strong>. Si hay filtros activos, esta última acción solo afecta a esos resultados.</p>
+                </section>
+                <section>
+                    <h2><i class="fa-solid fa-filter" aria-hidden="true"></i> Encontrar un aviso</h2>
+                    <p>Filtra por categoría para separar temas, aventuras o ficha, y por origen para distinguir avisos de gestión y actividad de otros usuarios.</p>
+                </section>
+            </div>
+        </div>
+    </details>
 
     <div class="nt-cargando htmx-indicator" id="nt-cargando" role="status" aria-label="Cargando notificaciones"></div>
 

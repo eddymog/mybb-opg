@@ -25,9 +25,30 @@
 .nt-pagina * { box-sizing: border-box; letter-spacing: 0; }
 
 /* ── Encabezado ─────────────────────────────────────────────────────────── */
-.nt-encabezado { display: flex; align-items: center; gap: 12px; padding: 2px 2px 12px; border-bottom: 4px solid var(--nt-acento); }
-.nt-encabezado-icono { display: inline-grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border: 2px solid var(--opg-tinta, #000); border-radius: var(--opg-radio-sm, 6px); background: var(--opg-naranja, #ff8900); color: #fff; font-size: 18px; }
-.nt-encabezado h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-family: var(--opg-fuente-titular); font-size: 28px; line-height: 1.1; color: var(--opg-ciruela, #1a1423); }
+.nt-encabezado { display: flex; align-items: center; gap: 14px; padding: 4px 2px 14px; border-bottom: 4px solid var(--nt-acento); }
+.nt-encabezado-icono { display: inline-grid; flex: 0 0 52px; width: 52px; height: 52px; place-items: center; border: 2px solid var(--opg-tinta, #000); border-radius: var(--opg-radio-sm, 6px); background: var(--opg-naranja, #ff8900); color: #fff; font-size: 22px; box-shadow: 3px 3px 0 var(--opg-tinta, #000); }
+.nt-encabezado-texto { display: grid; flex: 1 1 auto; min-width: 0; gap: 2px; }
+.nt-encabezado-rotulo { color: var(--opg-morado-texto, #6c10ab); font: 10px/1.2 InterMedium, var(--opg-fuente-cuerpo); text-transform: uppercase; }
+.nt-encabezado h1 { min-width: 0; margin: 0; font-family: var(--opg-fuente-titular); font-size: 28px; line-height: 1.1; color: var(--opg-ciruela, #1a1423); }
+.nt-encabezado p { max-width: 720px; margin: 2px 0 0; color: var(--nt-texto-suave); font: 12px/1.45 var(--opg-fuente-cuerpo); }
+
+/* ── Guia de uso ───────────────────────────────────────────────────────── */
+.nt-guia { overflow: hidden; border: 2px solid var(--nt-borde); border-radius: 7px; background: var(--nt-fondo); box-shadow: 3px 3px 0 var(--nt-borde); }
+.nt-guia > summary { display: flex; min-height: 40px; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 11px; background: var(--nt-chip-activo); color: #fff; cursor: pointer; list-style: none; font: 13px/1.3 var(--opg-fuente-titular); text-shadow: var(--opg-sombra-titular); }
+.nt-guia > summary::-webkit-details-marker { display: none; }
+.nt-guia > summary > span { display: inline-flex; align-items: center; gap: 8px; }
+.nt-guia > summary:focus-visible { outline: 3px solid var(--opg-morado, #7316be); outline-offset: 3px; }
+.nt-guia-flecha { flex: 0 0 auto; transition: transform var(--opg-rapido, 160ms ease); }
+.nt-guia[open] .nt-guia-flecha { transform: rotate(180deg); }
+.nt-guia-contenido { padding: 11px 12px 12px; color: var(--nt-texto); font: 11px/1.5 var(--opg-fuente-cuerpo); }
+.nt-guia-intro { margin: 0 0 10px; padding: 8px 10px; border-left: 4px solid var(--nt-acento); background: var(--nt-fondo-cabecera); }
+.nt-guia-secciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.nt-guia-secciones section { min-width: 0; padding: 2px 0; }
+.nt-guia-secciones section + section { padding-left: 16px; border-left: 1px solid var(--nt-separador); }
+.nt-guia-secciones h2 { display: flex; align-items: center; gap: 7px; margin: 0 0 5px; color: var(--nt-enlace); font: 11px/1.3 InterMedium, var(--opg-fuente-cuerpo); }
+.nt-guia-secciones h2 i { width: 16px; color: var(--nt-acento); text-align: center; }
+.nt-guia-secciones p { margin: 0; color: var(--nt-texto-suave); }
+.nt-guia-secciones strong { color: var(--nt-texto); }
 
 /* ── Avisos y carga ─────────────────────────────────────────────────────── */
 .nt-avisos:empty { display: none; }
@@ -97,7 +118,13 @@
 
 /* ── Movil: una columna, sin desbordamiento horizontal ─────────────────── */
 @media (max-width: 700px) {
+  .nt-encabezado { align-items: flex-start; gap: 11px; padding-bottom: 12px; }
+  .nt-encabezado-icono { flex-basis: 40px; width: 40px; height: 40px; font-size: 17px; }
   .nt-encabezado h1 { font-size: 22px; }
+  .nt-encabezado p { font-size: 11px; }
+  .nt-guia-secciones { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .nt-guia-secciones section { padding: 8px 0; }
+  .nt-guia-secciones section + section { padding-left: 0; border-top: 1px solid var(--nt-separador); border-left: 0; }
   .nt-filtro-grupo { flex-direction: column; align-items: stretch; gap: 5px; }
   .nt-filtro-opciones { gap: 8px; }
   .nt-filtro-rotulo { flex: 0 0 auto; }

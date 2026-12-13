@@ -169,9 +169,11 @@ np('filtros: etiquetas De gestion y De usuarios', tiene($h, '>De gestión<') && 
 // ── Plantilla y hoja de estilos ──────────────────────────────────────────────
 $tpl = file_get_contents(MYBB_ROOT . 'templates/One_Piece_Gaiden_Templates/op_notificaciones.html');
 np('plantilla: contenedor, avisos y post key', array(tiene($tpl, 'id="nt-contenido"'), tiene($tpl, 'id="nt-avisos"'), tiene($tpl, '{"X-Post-Key":"{$post_key}"}'), tiene($tpl, '{$contenido_html}')), array(true, true, true, true));
-np('plantilla: HTMX sin eval y con la hoja de estilos', array(tiene($tpl, '"allowEval":false'), tiene($tpl, '"allowScriptTags":false'), tiene($tpl, 'jscripts/notificaciones.css?v=4'), tiene($tpl, 'name="viewport"')), array(true, true, true, true));
+np('plantilla: HTMX sin eval y con la hoja de estilos', array(tiene($tpl, '"allowEval":false'), tiene($tpl, '"allowScriptTags":false'), tiene($tpl, 'jscripts/notificaciones.css?v=5'), tiene($tpl, 'name="viewport"')), array(true, true, true, true));
+np('plantilla: encabezado y guia explican el flujo de lectura', array(tiene($tpl, 'Centro de avisos'), tiene($tpl, 'Cómo funcionan las notificaciones'), tiene($tpl, 'Abrir una notificación no la marca automáticamente como vista'), tiene($tpl, 'solo afecta a esos resultados')), array(true, true, true, true));
 $css = file_get_contents(MYBB_ROOT . 'jscripts/notificaciones.css');
 np('estilos: botones Visto y Marcar todas', array(tiene($css, '.nt-visto'), tiene($css, '.nt-todas')), array(true, true));
+np('estilos: encabezado y guia adaptables', array(tiene($css, '.nt-encabezado-texto'), tiene($css, '.nt-guia-secciones'), tiene($css, 'grid-template-columns: repeat(3, minmax(0, 1fr))')), array(true, true, true));
 np('estilos: sin modo oscuro, movil y textos largos', array(tiene($css, 'prefers-color-scheme: dark') === false, tiene($css, '@media (max-width: 700px)'), tiene($css, 'overflow-wrap: anywhere')), array(true, true, true));
 np('estilos: sin color-scheme ni reglas del chip para Marcar todas', array(tiene($css, 'color-scheme'), tiene($css, 'opg-chip.nt-todas')), array(false, false));
 np('estilos: movil con objetivos de 44px', tiene($css, 'min-height: 44px'), true);
