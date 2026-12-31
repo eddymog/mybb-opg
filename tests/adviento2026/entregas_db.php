@@ -348,6 +348,31 @@ ad_prueba('auditoria incluye dia tipo id y cantidad', array(
     $auditoriasAdviento[0][3],
 ), array(7, '[Adviento 2026]', 'Dia 1: Cofre Dial T2 (CFD002), tipo objeto, cantidad +1.'));
 
+// Dia 31: dos objetos en la misma transaccion (THR001 y la Papeleta del Deseo, PPLT2027).
+$antesAuditorias = count($auditoriasAdviento);
+$parcial = opg_adviento2026_entregar(107, 31, 'Calendario', 3001);
+$filaParcial = $db->fetch_array($db->write_query("SELECT cantidad FROM mybb_op_inventario WHERE uid=107 AND objeto_id='THR001'"));
+ad_prueba('si falta el objeto extra se revierte el principal', array(
+    $parcial['success'], $parcial['code'], $filaParcial,
+    opg_adviento2026_entrega_por_uid_dia(107, 31)['estado'], count($auditoriasAdviento),
+), array(false, 'delivery_failed', null, 'error', $antesAuditorias));
+
+$db->write_query("INSERT INTO mybb_op_objetos (objeto_id, nombre) VALUES ('PPLT2027', 'Papeleta del Deseo')");
+$dos = opg_adviento2026_entregar(108, 31, 'Calendario', 3002);
+$haki = $db->fetch_array($db->write_query("SELECT cantidad FROM mybb_op_inventario WHERE uid=108 AND objeto_id='THR001'"));
+$papeleta = $db->fetch_array($db->write_query("SELECT cantidad FROM mybb_op_inventario WHERE uid=108 AND objeto_id='PPLT2027'"));
+ad_prueba('el dia 31 entrega los dos objetos', array(
+    $dos['success'], $dos['code'], (int)$haki['cantidad'], (int)$papeleta['cantidad'],
+    opg_adviento2026_entrega_por_uid_dia(108, 31)['estado'],
+), array(true, 'claimed', 1, 1, 'completada'));
+ad_prueba('el mensaje y la auditoria del dia 31 nombran ambos', array(
+    $dos['message'], $dos['audit'],
+), array('Has recibido: Tirada de Haki del Rey y Papeleta del Deseo',
+    'Dia 31: Tirada de Haki del Rey y Papeleta del Deseo (THR001), tipo objeto, cantidad +1. Extra: Papeleta del Deseo (PPLT2027), tipo objeto, cantidad +1.'));
+$otraVez = opg_adviento2026_entregar(108, 31, 'Calendario', 3003);
+$papeletaDos = $db->fetch_array($db->write_query("SELECT cantidad FROM mybb_op_inventario WHERE uid=108 AND objeto_id='PPLT2027'"));
+ad_prueba('reclamar otra vez el dia 31 no duplica la papeleta', array($otraVez['code'], (int)$papeletaDos['cantidad']), array('already_claimed', 1));
+
 $db->write_query("DROP DATABASE IF EXISTS `{$base}`");
 echo ($fallos === 0 ? 'OK' : 'CON FALLOS') . " Adviento 2026 entregas: {$pruebas} pruebas, {$fallos} fallos\n";
 exit($fallos === 0 ? 0 : 1);

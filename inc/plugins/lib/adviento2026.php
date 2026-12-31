@@ -102,12 +102,32 @@ function opg_adviento2026_normalizar_recompensa($recompensa)
         return null;
     }
 
-    return array(
+    $normalizada = array(
         'tipo' => $tipo,
         'id' => $recompensaId,
         'cantidad' => $cantidad,
         'nombre' => $nombre,
     );
+
+    // Recompensas adicionales del mismo dia (se entregan juntas, en la misma transaccion).
+    if (!empty($recompensa['extras'])) {
+        if (!is_array($recompensa['extras'])) {
+            return null;
+        }
+        $normalizada['extras'] = array();
+        foreach ($recompensa['extras'] as $extra) {
+            if (is_array($extra)) {
+                unset($extra['extras']);
+            }
+            $extraNormalizado = opg_adviento2026_normalizar_recompensa($extra);
+            if ($extraNormalizado === null) {
+                return null;
+            }
+            $normalizada['extras'][] = $extraNormalizado;
+        }
+    }
+
+    return $normalizada;
 }
 
 function opg_adviento2026_entrega_por_uid_dia($uid, $dia)
@@ -265,7 +285,11 @@ function opg_adviento2026_catalogo()
         28 => array('dia' => 28, 'tipo' => 'objeto', 'id' => 'RTO101', 'cantidad' => 1, 'nombre' => 'Manual de Crafteo'),
         29 => array('dia' => 29, 'tipo' => 'nikas', 'id' => '', 'cantidad' => 30, 'nombre' => '30 Nikas'),
         30 => array('dia' => 30, 'tipo' => 'objeto', 'id' => 'CFR006', 'cantidad' => 1, 'nombre' => 'Cofre Aureo'),
-        31 => array('dia' => 31, 'tipo' => 'objeto', 'id' => 'THR001', 'cantidad' => 1, 'nombre' => 'Tirada de Haki del Rey'),
+        31 => array('dia' => 31, 'tipo' => 'objeto', 'id' => 'THR001', 'cantidad' => 1,
+            'nombre' => 'Tirada de Haki del Rey y Papeleta del Deseo',
+            'extras' => array(
+                array('tipo' => 'objeto', 'id' => 'PPLT2027', 'cantidad' => 1, 'nombre' => 'Papeleta del Deseo'),
+            )),
     );
 }
 
@@ -409,8 +433,11 @@ function opg_adviento2026_validar_objetos_catalogo($idsDisponibles)
     $disponibles = array_fill_keys(array_map('strval', $idsDisponibles), true);
     $faltantes = array();
     foreach (opg_adviento2026_catalogo() as $recompensa) {
-        if ($recompensa['tipo'] === 'objeto' && !isset($disponibles[$recompensa['id']])) {
-            $faltantes[$recompensa['id']] = true;
+        $todas = array_merge(array($recompensa), isset($recompensa['extras']) ? $recompensa['extras'] : array());
+        foreach ($todas as $una) {
+            if ($una['tipo'] === 'objeto' && !isset($disponibles[$una['id']])) {
+                $faltantes[$una['id']] = true;
+            }
         }
     }
     return array_keys($faltantes);
@@ -635,11 +662,37 @@ function opg_adviento2026_cargar_estadisticas($uidActual = 0, $contexto = null)
 function opg_adviento2026_texto_auditoria($dia, $recompensa)
 {
     $id = $recompensa['id'] !== '' ? ' (' . $recompensa['id'] . ')' : '';
-    return 'Dia ' . (int)$dia . ': ' . $recompensa['nombre'] . $id . ', tipo '
+    $texto = 'Dia ' . (int)$dia . ': ' . $recompensa['nombre'] . $id . ', tipo '
         . $recompensa['tipo'] . ', cantidad +' . (int)$recompensa['cantidad'] . '.';
+    if (!empty($recompensa['extras'])) {
+        foreach ($recompensa['extras'] as $extra) {
+            $texto .= ' Extra: ' . $extra['nombre'] . ($extra['id'] !== '' ? ' (' . $extra['id'] . ')' : '')
+                . ', tipo ' . $extra['tipo'] . ', cantidad +' . (int)$extra['cantidad'] . '.';
+        }
+    }
+    return $texto;
 }
 
 function opg_adviento2026_aplicar_recompensa($uid, $recompensa)
+{
+    $recompensa = opg_adviento2026_normalizar_recompensa($recompensa);
+    if ($recompensa === null) {
+        return false;
+    }
+    if (!opg_adviento2026_aplicar_una($uid, $recompensa)) {
+        return false;
+    }
+    if (!empty($recompensa['extras'])) {
+        foreach ($recompensa['extras'] as $extra) {
+            if (!opg_adviento2026_aplicar_una($uid, $extra)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+function opg_adviento2026_aplicar_una($uid, $recompensa)
 {
     global $db;
     $uid = opg_adviento2026_entero_positivo($uid);

@@ -45,10 +45,32 @@ ar_prueba('totales exactos', $totales, array(
 ));
 
 $ids = array('CFD002', 'CFR003', 'INV001', 'CFR001', 'INV002', 'NTC101', 'RTO101', 'TTUN101',
-    'CFR004', 'CFR002', 'TMJT101', 'CFR005', 'CFD003', 'CFR006', 'THR001');
+    'CFR004', 'CFR002', 'TMJT101', 'CFR005', 'CFD003', 'CFR006', 'THR001', 'PPLT2027');
 ar_prueba('todos los objetos existen en catalogo simulado', opg_adviento2026_validar_objetos_catalogo($ids), array());
 $sinHaki = array_values(array_diff($ids, array('THR001')));
 ar_prueba('informa objeto ausente una vez', opg_adviento2026_validar_objetos_catalogo($sinHaki), array('THR001'));
+$sinPapeleta = array_values(array_diff($ids, array('PPLT2027')));
+ar_prueba('informa el objeto extra ausente', opg_adviento2026_validar_objetos_catalogo($sinPapeleta), array('PPLT2027'));
+
+// Dia 31: Tirada de Haki del Rey y, ademas, la Papeleta del Deseo.
+$dia31 = opg_adviento2026_normalizar_recompensa($catalogo[31]);
+ar_prueba('dia 31 conserva el objeto principal', array($dia31['tipo'], $dia31['id'], $dia31['cantidad']), array('objeto', 'THR001', 1));
+ar_prueba('dia 31 incluye la Papeleta del Deseo como extra', $dia31['extras'], array(
+    array('tipo' => 'objeto', 'id' => 'PPLT2027', 'cantidad' => 1, 'nombre' => 'Papeleta del Deseo'),
+));
+ar_prueba('una recompensa sin extras no gana la clave extras', opg_adviento2026_normalizar_recompensa($catalogo[30]), array(
+    'tipo' => 'objeto', 'id' => 'CFR006', 'cantidad' => 1, 'nombre' => 'Cofre Aureo'));
+ar_prueba('un extra invalido invalida la recompensa', opg_adviento2026_normalizar_recompensa(array(
+    'tipo' => 'objeto', 'id' => 'THR001', 'cantidad' => 1, 'nombre' => 'X',
+    'extras' => array(array('tipo' => 'objeto', 'id' => '', 'cantidad' => 1, 'nombre' => 'Sin id')))), null);
+ar_prueba('extras que no son lista invalidan la recompensa', opg_adviento2026_normalizar_recompensa(array(
+    'tipo' => 'objeto', 'id' => 'THR001', 'cantidad' => 1, 'nombre' => 'X', 'extras' => 'PPLT2027')), null);
+ar_prueba('los extras no pueden anidar mas extras', isset(opg_adviento2026_normalizar_recompensa(array(
+    'tipo' => 'objeto', 'id' => 'THR001', 'cantidad' => 1, 'nombre' => 'X',
+    'extras' => array(array('tipo' => 'objeto', 'id' => 'A', 'cantidad' => 1, 'nombre' => 'A',
+        'extras' => array(array('tipo' => 'objeto', 'id' => 'B', 'cantidad' => 1, 'nombre' => 'B'))))))['extras'][0]['extras']), false);
+ar_prueba('la auditoria del dia 31 menciona el extra', opg_adviento2026_texto_auditoria(31, $dia31),
+    'Dia 31: Tirada de Haki del Rey y Papeleta del Deseo (THR001), tipo objeto, cantidad +1. Extra: Papeleta del Deseo (PPLT2027), tipo objeto, cantidad +1.');
 
 $utc = new DateTimeZone('UTC');
 $pendiente = opg_adviento2026_contexto_fecha(new DateTimeImmutable('2026-12-01 04:59:59', $utc));
