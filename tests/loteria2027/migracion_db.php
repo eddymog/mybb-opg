@@ -1,5 +1,5 @@
 <?php
-/** Lotería 2027 (LT-1): la migración crea las tablas, es idempotente y no toca tablas existentes. Usa bootstrap_db (MySQL 5.7 de pruebas). */
+/** Rifa 2027 (LT-1): la migración crea las tablas, es idempotente y no toca tablas existentes. Usa bootstrap_db (MySQL 5.7 de pruebas). */
 require_once __DIR__ . '/harness_db.php';
 
 $db = lt_preparar_base('opg_loteria2027_mig', false);
@@ -49,4 +49,4 @@ $n = 0; while ($db->fetch_array($antes)) { $n++; }
 lt_prueba('solo tablas previas + 5 nuevas', $n, 4 + 5);
 
 $db->write_query('DROP DATABASE opg_loteria2027_mig');
-lt_terminar('lotería 2027 migración');
+lt_terminar('rifa 2027 migración');

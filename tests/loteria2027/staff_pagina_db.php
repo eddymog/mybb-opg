@@ -1,5 +1,5 @@
 <?php
-/** Lotería 2027 (LT-3): la consola de staff con MyBB simulado. Usa bootstrap_db (MySQL 5.7 de pruebas). */
+/** Rifa 2027 (LT-3): la consola de staff con MyBB simulado. Usa bootstrap_db (MySQL 5.7 de pruebas). */
 require_once __DIR__ . '/harness_db.php';
 $db = lt_preparar_base('opg_loteria2027_staff');
 $db->write_query("INSERT INTO mybb_op_objetos (objeto_id,nombre,tier) VALUES ('CFR008','Cofre Legendario',5),('CFR001','Cofre Básico <b>',1)");
@@ -97,4 +97,4 @@ try { lt_correr($tmp, 'GET', array()); } catch (RuntimeException $e) { $denegado
 lt_prueba('sin staff no accede', $denegado, true);
 
 $db->write_query('DROP DATABASE opg_loteria2027_staff');
-lt_terminar('lotería 2027 consola de staff');
+lt_terminar('rifa 2027 consola de staff');

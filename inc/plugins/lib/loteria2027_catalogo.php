@@ -1,6 +1,6 @@
 <?php
 /**
- * Lotería de Año Nuevo 2027: acceso a datos del catálogo de premios (consola de staff).
+ * Rifa de Año Nuevo 2027: acceso a datos del catálogo de premios (consola de staff).
  *
  * Las reglas viven en loteria2027.php (puras). Aquí solo se lee y escribe en la base.
  */
@@ -295,7 +295,7 @@ function opg_lot_guardar_premio($entrada, $id = 0)
     global $db;
     $id = (int)$id;
     if (opg_lot_catalogo_bloqueado()) {
-        return array('ok' => false, 'id' => $id, 'errores' => array('El catálogo está bloqueado: la lotería ya se inició.'));
+        return array('ok' => false, 'id' => $id, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició.'));
     }
     list($premio, $errores) = opg_lot_premio_desde_formulario($entrada);
     if ($premio === null) {
@@ -369,7 +369,7 @@ function opg_lot_borrar_premio($id)
     global $db;
     $id = (int)$id;
     if (opg_lot_catalogo_bloqueado()) {
-        return array('ok' => false, 'errores' => array('El catálogo está bloqueado: la lotería ya se inició.'));
+        return array('ok' => false, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició.'));
     }
     if (opg_lot_premio_por_id($id) === null) {
         return array('ok' => false, 'errores' => array('El premio no existe.'));
@@ -385,7 +385,7 @@ function opg_lot_mover_premio($id, $direccion)
     global $db;
     $id = (int)$id;
     if (opg_lot_catalogo_bloqueado()) {
-        return array('ok' => false, 'errores' => array('El catálogo está bloqueado: la lotería ya se inició.'));
+        return array('ok' => false, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició.'));
     }
     if ($direccion !== 'arriba' && $direccion !== 'abajo') {
         return array('ok' => false, 'errores' => array('Dirección no válida.'));

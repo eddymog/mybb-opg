@@ -1,5 +1,5 @@
 <?php
-/** Consola de staff de la Lotería de Año Nuevo 2027: catálogo de premios. */
+/** Consola de staff de la Rifa de Año Nuevo 2027: catálogo de premios. */
 
 define('IN_MYBB', 1);
 define('THIS_SCRIPT', 'loteria2027.php');
@@ -39,7 +39,7 @@ function lt_staff_auditar($texto)
 {
     global $mybb;
     if (function_exists('log_audit')) {
-        log_audit((int)$mybb->user['uid'], (string)$mybb->user['username'], '[Lotería 2027]', $texto);
+        log_audit((int)$mybb->user['uid'], (string)$mybb->user['username'], '[Rifa 2027]', $texto);
     }
 }
 
@@ -82,7 +82,7 @@ function lt_staff_buscar_objetos($texto)
 }
 
 if (!opg_lot_tablas_listas()) {
-    $cuerpo = lt_staff_mensaje('error', 'Las tablas de la Lotería 2027 no están instaladas. Hay que ejecutar docs/loteria2027_migration.sql.');
+    $cuerpo = lt_staff_mensaje('error', 'Las tablas de la Rifa 2027 no están instaladas. Hay que ejecutar docs/loteria2027_migration.sql.');
     $estado = null;
 } else {
     $cuerpo = '';
@@ -151,12 +151,12 @@ if (opg_lot_tablas_listas()) {
     $postKey = lt_staff_e($mybb->post_code);
 
     $estadoTexto = array('sin_iniciar' => 'Sin iniciar', 'en_curso' => 'En curso', 'pausada' => 'Pausada', 'terminada' => 'Terminada');
-    $cuerpo .= '<section class="lt-panel"><h2>Estado</h2><p>Lotería: <strong>'
+    $cuerpo .= '<section class="lt-panel"><h2>Estado</h2><p>Rifa: <strong>'
         . lt_staff_e($config ? ($estadoTexto[$config['estado']] ?? $config['estado']) : 'sin configuración')
         . '</strong>. Catálogo: <strong>' . ($bloqueado ? 'bloqueado (solo lectura)' : 'editable') . '</strong>.</p></section>';
 
     $cuerpo .= $mensajes;
-    $cuerpo .= lt_staff_lista_errores('error', 'El catálogo todavía no se puede usar para iniciar la lotería:', $estado['errores']);
+    $cuerpo .= lt_staff_lista_errores('error', 'El catálogo todavía no se puede usar para iniciar la rifa:', $estado['errores']);
     if ($estado['faltantes']) {
         $cuerpo .= lt_staff_lista_errores('aviso', 'Objetos que faltan por crear o revisar:', $estado['faltantes']);
     }
@@ -258,7 +258,7 @@ if (opg_lot_tablas_listas()) {
             . '<div class="lt-botones"><button type="submit" class="lt-primario">' . ($editarId > 0 ? 'Guardar cambios' : 'Añadir premio') . '</button>'
             . ($editarId > 0 ? '<a class="lt-boton" href="loteria2027.php">Cancelar</a>' : '') . '</div></form></section>';
     } else {
-        $cuerpo .= '<section class="lt-panel"><p>El catálogo está bloqueado porque la lotería ya se inició. Solo se puede consultar.</p></section>';
+        $cuerpo .= '<section class="lt-panel"><p>El catálogo está bloqueado porque la rifa ya se inició. Solo se puede consultar.</p></section>';
     }
 
     /* Buscador de objetos */
@@ -302,6 +302,6 @@ $estilos = '<style>
 @media (max-width:640px){.lt-tabla{display:block;overflow-x:auto}}
 </style>';
 
-$pagina = '<html><head><title>Lotería de Año Nuevo 2027: catálogo de premios</title>' . $headerinclude . $estilos . '</head><body>' . $header
-    . '<div class="lt-pagina"><h1>Lotería de Año Nuevo 2027: catálogo de premios</h1>' . $cuerpo . '</div>' . $footer . '</body></html>';
+$pagina = '<html><head><title>Rifa de Año Nuevo 2027: catálogo de premios</title>' . $headerinclude . $estilos . '</head><body>' . $header
+    . '<div class="lt-pagina"><h1>Rifa de Año Nuevo 2027: catálogo de premios</h1>' . $cuerpo . '</div>' . $footer . '</body></html>';
 output_page($pagina);

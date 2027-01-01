@@ -1,5 +1,5 @@
 <?php
-/** Lotería de Año Nuevo 2027: reglas puras (sin base de datos). */
+/** Rifa de Año Nuevo 2027: reglas puras (sin base de datos). */
 define('IN_MYBB', 1);
 require_once __DIR__ . '/../../inc/plugins/lib/loteria2027.php';
 require_once __DIR__ . '/../../inc/plugins/lib/halloween2026.php';
@@ -195,4 +195,4 @@ if ($fallos > 0) {
     echo "{$fallos} de {$pruebas} pruebas fallaron.\n";
     exit(1);
 }
-echo "OK lotería 2027 reglas: {$pruebas} pruebas.\n";
+echo "OK rifa 2027 reglas: {$pruebas} pruebas.\n";

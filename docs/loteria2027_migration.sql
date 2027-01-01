@@ -1,4 +1,4 @@
--- Lotería de Año Nuevo 2027: tablas propias.
+-- Rifa de Año Nuevo 2027: tablas propias.
 -- Idempotente: se puede ejecutar varias veces. No toca ninguna tabla existente.
 -- Las papeletas son el objeto PPLT2027 del inventario, sin columnas nuevas en mybb_op_fichas.
 
@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS `mybb_op_loteria2027_concesiones` (
   PRIMARY KEY (`uid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- REVERSIÓN (solo antes de iniciar la lotería; ejecutar a mano y con cuidado):
+-- REVERSIÓN (solo antes de iniciar la rifa; ejecutar a mano y con cuidado):
 -- DROP TABLE IF EXISTS `mybb_op_loteria2027_concesiones`;
 -- DROP TABLE IF EXISTS `mybb_op_loteria2027_cambios`;
 -- DROP TABLE IF EXISTS `mybb_op_loteria2027_canjes`;

@@ -1,6 +1,6 @@
 <?php
 /**
- * Entorno de pruebas con MySQL real para la Lotería 2027.
+ * Entorno de pruebas con MySQL real para la Rifa 2027.
  * Requiere el MySQL 5.7 desechable descrito en tests/aventuras/bootstrap_db.php (puerto 33307).
  * Crea una base propia, las tablas mínimas del juego y carga docs/loteria2027_migration.sql.
  */

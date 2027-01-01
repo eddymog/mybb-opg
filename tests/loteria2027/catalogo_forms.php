@@ -1,5 +1,5 @@
 <?php
-/** Lotería 2027 (LT-3): lectura de formularios y extras (sin base de datos). */
+/** Rifa 2027 (LT-3): lectura de formularios y extras (sin base de datos). */
 define('IN_MYBB', 1);
 require_once __DIR__ . '/../../inc/plugins/lib/loteria2027_catalogo.php';
 $fallos = 0; $pruebas = 0;
@@ -31,4 +31,4 @@ list($p, $er) = opg_lot_premio_desde_formulario(array('tier' => 'raro', 'tipo' =
 lt_prueba('unidades con basura', $p, null);
 
 if ($fallos) { echo "$fallos de $pruebas pruebas fallaron.\n"; exit(1); }
-echo "OK lotería 2027 formularios: $pruebas pruebas.\n";
+echo "OK rifa 2027 formularios: $pruebas pruebas.\n";

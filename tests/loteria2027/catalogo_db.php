@@ -1,5 +1,5 @@
 <?php
-/** Lotería 2027 (LT-3): capa de datos del catálogo. Usa bootstrap_db (MySQL 5.7 de pruebas). */
+/** Rifa 2027 (LT-3): capa de datos del catálogo. Usa bootstrap_db (MySQL 5.7 de pruebas). */
 require_once __DIR__ . '/harness_db.php';
 $db = lt_preparar_base('opg_loteria2027_cat');
 require_once MYBB_ROOT . 'inc/plugins/lib/loteria2027_catalogo.php';
@@ -121,4 +121,4 @@ $db->write_query("UPDATE mybb_op_loteria2027_config SET catalogo_bloqueado = 0, 
 lt_prueba('en curso también bloquea', opg_lot_catalogo_bloqueado(), true);
 
 $db->write_query('DROP DATABASE opg_loteria2027_cat');
-lt_terminar('lotería 2027 catálogo');
+lt_terminar('rifa 2027 catálogo');

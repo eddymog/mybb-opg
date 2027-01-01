@@ -1,6 +1,6 @@
 <?php
 /**
- * Lotería de Año Nuevo 2027: reglas puras.
+ * Rifa de Año Nuevo 2027: reglas puras.
  *
  * Nada de este archivo consulta la base de datos ni lee el reloj por su cuenta:
  * el azar y la hora se reciben por parámetro para poder probarlo.
