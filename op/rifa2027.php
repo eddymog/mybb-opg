@@ -174,7 +174,7 @@ $resultado = '<div id="rf-resultado" class="rf-resultado" role="status"></div>';
 $cuerpo = '';
 if ($seccion === 'canjear') {
     $motivo = opg_rifa_motivo_sin_canje($panel);
-    $cuerpo = '<section class="rf-billete"><div class="rf-sorteo"><div class="rf-deseo">' . $rfBoleto . '<b>Deseo · 2027</b></div>'
+    $cuerpo = '<section class="rf-billete"><div class="rf-sorteo"><img class="rf-deseo" src="/images/op/eventos/newyear5.png" width="512" height="512" alt="Papeleta del Deseo 2027">'
         . '<h2>Canjear una papeleta</h2><p>Cada papeleta te da un premio al azar.</p>'
         . '<button type="button" class="btn-op btn-op--primario" id="rf-canjear" data-accion="canjear"' . ($motivo !== '' ? ' disabled' : '') . '>' . $rfIcono('ticket') . ' Canjear 1 papeleta</button>'
         . '<p id="rf-motivo"' . ($motivo === '' ? ' hidden' : '') . '>' . rf_e($motivo) . '</p>' . $resultado . '</div>'
