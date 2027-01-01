@@ -5,7 +5,7 @@
     --opg-naranja: #0ad8da; --opg-naranja-hover: #0fb3b6; --opg-naranja-borde: #0a9fa2;
     --opg-naranja-degradado-inicio: #28e4e6; --opg-naranja-degradado-fin: #0a9fa2;
     --opg-naranja-accion: #0f5fa6; --opg-naranja-accion-hover: #1b93ed;
-    --opg-morado: #7b5b8e; --opg-morado-borde: #0a5fa8; --opg-morado-apagado: #0a5fa8;
+    --opg-morado: #d6336c; --rf-accion: #d9480f; --rf-accion-hover: #f76707; --opg-morado-borde: #0a5fa8; --opg-morado-apagado: #0a5fa8;
     --opg-morado-claro: #d5f3f6; --opg-morado-seleccion: #c9eef2; --opg-morado-cta: #0b7fd6; --opg-morado-cta-hover: #2a9bf0;
     --opg-morado-texto: #0a6fc2;
     --opg-azul: #1b93ed; --opg-verde-exito: #1ca6a8; --opg-gris-bloqueado: #7f9a9c;
@@ -282,7 +282,7 @@
 .rf-felicitacion {
     display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px 20px; text-align: center;
     border: var(--rf-borde); border-radius: var(--rf-radio); box-shadow: var(--opg-sombra-offset);
-    background: var(--opg-textura-trama), var(--opg-morado-cta); color: #fff;
+    background: var(--opg-textura-trama), linear-gradient(135deg, #0a4f96, #0b7fd6 55%, #14b8d4); color: #fff;
 }
 .rf-felicitacion > div { display: flex; flex-direction: column; gap: 2px; }
 .rf-felicitacion strong { font: clamp(22px, 3.4vw, 34px)/1.3 var(--opg-fuente-titular); color: var(--opg-dorado); text-shadow: 2px 2px 0 var(--opg-tinta); }
@@ -297,3 +297,10 @@
 }
 #rf-video-saltar { position: absolute; right: 8px; bottom: 8px; }
 @media (max-width: 640px) { .rf-felicitacion { gap: 8px; padding: 12px; } .rf-felicitacion > span { font-size: 20px; } }
+
+/* Jerarquía de color: azul para la estructura, coral para la acción principal, dorado para el brillo */
+.rifa-publica .btn-op--primario { background: var(--rf-accion); color: #fff; text-shadow: 1px 1px 0 rgba(13, 42, 45, .55); }
+.rifa-publica .btn-op--primario:hover:not(:disabled) { background: var(--rf-accion-hover); }
+.rifa-publica .btn-op--primario:disabled { background: var(--opg-gris-bloqueado); text-shadow: none; }
+.rf-saldo { border-bottom: 5px solid var(--opg-dorado); }
+.rf-saldo strong { text-shadow: 1px 1px 0 color-mix(in srgb, var(--opg-dorado) 70%, transparent); }
