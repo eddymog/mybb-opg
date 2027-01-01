@@ -148,6 +148,13 @@ rf_prueba('sexto canje del día rechazado', $r['code'], 'quota_reached');
 $html = correr(1, 'GET', array());
 rf_cierto('página avisa del cupo agotado', strpos($html, 'ya usaste tus 5 canjes') !== false && preg_match('/id="rf-canjear"[^>]*disabled/', $html) === 1);
 
+/* Volcado opcional del HTML real para revisarlo en un navegador (RF_VOLCAR=/ruta) */
+if (getenv('RF_VOLCAR')) {
+    foreach (array('canjear', 'premios', 'tienda', 'estadisticas') as $sec) {
+        file_put_contents(getenv('RF_VOLCAR') . "/$sec.html", correr(1, 'GET', array('seccion' => $sec)));
+    }
+}
+
 /* Prueba de canje solo para staff */
 $antesInv = una("SELECT SUM(cantidad) FROM mybb_op_inventario");
 $antesCanjes = una("SELECT COUNT(*) FROM mybb_op_rifa2027_canjes");

@@ -17,6 +17,121 @@
         var n = document.querySelector('[data-rf="' + nombre + '"]');
         return n ? parseInt(n.textContent, 10) || 0 : 0;
     }
+
+    // Fuegos artificiales: decorativos, se apagan con "reducir movimiento" y solo animan mientras hay partículas.
+    var sinMovimiento = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var PALETA_FUEGOS = ['#ffd700', '#ffffff', '#1b93ed', '#7b5b8e', '#01eeee', '#ff9f1c'];
+    var COLORES_TIER = {
+        comun: ['#7f9a9c', '#ffffff'],
+        infrecuente: ['#1ca6a8', '#ffffff', '#01eeee'],
+        raro: ['#1b93ed', '#ffffff', '#01eeee'],
+        mitico: ['#7b5b8e', '#ffffff', '#ff9f1c', '#1b93ed'],
+        legendario: ['#ffd700', '#ffffff', '#ff9f1c', '#01eeee']
+    };
+    function Fuegos(canvas) {
+        var ctx = canvas.getContext('2d');
+        var particulas = [], cohetes = [], cuadro = 0, ancho = 0, alto = 0;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        function medir() {
+            var r = canvas.getBoundingClientRect();
+            ancho = r.width; alto = r.height;
+            canvas.width = Math.max(1, Math.round(ancho * dpr));
+            canvas.height = Math.max(1, Math.round(alto * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        function estallar(x, y, colores, n) {
+            if (particulas.length > 420) { return; }
+            for (var i = 0; i < n; i++) {
+                var ang = Math.random() * Math.PI * 2, vel = 1.2 + Math.random() * 4.2;
+                particulas.push({x: x, y: y, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, vida: 1,
+                    color: colores[i % colores.length], radio: 2 + Math.random() * 2.2});
+            }
+            arrancar();
+        }
+        function lanzar(colores, n, x, destino) {
+            if (!ancho) { medir(); }
+            cohetes.push({x: x === undefined ? ancho * (0.1 + Math.random() * 0.8) : x, y: alto,
+                destino: destino === undefined ? alto * (0.15 + Math.random() * 0.4) : destino,
+                colores: colores, n: n || 36});
+            arrancar();
+        }
+        function pintar() {
+            cuadro = 0;
+            // Estela: en vez de borrar del todo, se desvanece lo dibujado en el cuadro anterior.
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = 'rgba(0,0,0,0.24)';
+            ctx.fillRect(0, 0, ancho, alto);
+            ctx.globalCompositeOperation = 'source-over';
+            cohetes = cohetes.filter(function (c) {
+                c.y -= 5.5;
+                ctx.fillStyle = '#ffffff'; ctx.strokeStyle = 'rgba(13,42,45,.55)'; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.arc(c.x, c.y, 2, 0, 6.3); ctx.fill(); ctx.stroke();
+                if (c.y <= c.destino) { estallar(c.x, c.y, c.colores, c.n); return false; }
+                return true;
+            });
+            particulas = particulas.filter(function (p) {
+                p.x += p.vx; p.y += p.vy; p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.045; p.vida -= 0.014;
+                if (p.vida <= 0) { return false; }
+                ctx.globalAlpha = Math.max(0, p.vida);
+                ctx.fillStyle = p.color; ctx.strokeStyle = 'rgba(13,42,45,.5)'; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.radio, 0, 6.3); ctx.fill(); ctx.stroke();
+                return true;
+            });
+            ctx.globalAlpha = 1;
+            if (particulas.length || cohetes.length) { arrancar(); } else { ctx.clearRect(0, 0, ancho, alto); }
+        }
+        function arrancar() { if (!cuadro && !document.hidden) { cuadro = requestAnimationFrame(pintar); } }
+        window.addEventListener('resize', medir);
+        medir();
+        return {lanzar: lanzar, medir: medir};
+    }
+
+    // Cabecera: unos cohetes sueltos, solo mientras se ve y la pestaña está activa
+    var cabecera = document.querySelector('.rf-titulo');
+    if (cabecera && !sinMovimiento && window.requestAnimationFrame) {
+        var zona = cabecera.parentNode;
+        zona.classList.add('rf-cabecera');
+        var lienzo = document.createElement('canvas');
+        lienzo.id = 'rf-fuegos';
+        lienzo.setAttribute('aria-hidden', 'true');
+        zona.appendChild(lienzo);
+        var fuegosCabecera = Fuegos(lienzo);
+        var visible = true;
+        if (window.IntersectionObserver) {
+            new IntersectionObserver(function (e) { visible = e[0].isIntersecting; }).observe(zona);
+        }
+        setTimeout(function () { fuegosCabecera.lanzar(PALETA_FUEGOS, 48); }, 500);
+        setInterval(function () {
+            if (visible && !document.hidden) { fuegosCabecera.lanzar(PALETA_FUEGOS, 42 + Math.floor(Math.random() * 16)); }
+        }, 2300);
+    }
+
+    // Revelación de premio: más fuegos cuanto mejor es el tier
+    var fuegosPremio = null;
+    function celebrar(tier) {
+        var rafagas = {comun: 0, infrecuente: 1, raro: 2, mitico: 4, legendario: 8}[tier] || 0;
+        if (sinMovimiento || !rafagas || !window.requestAnimationFrame) { return; }
+        var dlg = document.getElementById('rf-dialogo');
+        var lienzoPremio = document.getElementById('rf-fuegos-premio');
+        if (!lienzoPremio) {
+            lienzoPremio = document.createElement('canvas');
+            lienzoPremio.id = 'rf-fuegos-premio';
+            lienzoPremio.setAttribute('aria-hidden', 'true');
+            dlg.appendChild(lienzoPremio);
+            fuegosPremio = Fuegos(lienzoPremio);
+        }
+        fuegosPremio.medir();
+        var colores = COLORES_TIER[tier] || PALETA_FUEGOS;
+        var w = window.innerWidth, h = window.innerHeight;
+        for (var i = 0; i < rafagas; i++) {
+            (function (k) {
+                setTimeout(function () {
+                    fuegosPremio.lanzar(colores, tier === 'legendario' ? 80 : 58, w * (0.15 + Math.random() * 0.7), h * (0.12 + Math.random() * 0.35));
+                }, k * 260);
+            })(i);
+        }
+    }
+
     // Cuenta atrás hasta el próximo reinicio de las 06:00 (hora de Madrid)
     var cuenta = document.getElementById('rf-cuenta');
     if (cuenta) {
@@ -107,6 +222,7 @@
         modal.querySelector('[value="cancelar"]').hidden = true;
         confirmar.textContent = 'Continuar';
         modal.showModal();
+        celebrar(d.tier);
         modal.addEventListener('close', function () {
             // Actualizar el historial y el stock también al cerrar con Esc.
             if (!modal.open) { location.reload(); }

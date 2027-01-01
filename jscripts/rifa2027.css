@@ -1,3 +1,20 @@
+/* Paleta de Año Nuevo 2027: cian y verde azulado de los banners newyear1-4, con azul (newyear5) y violeta apagado.
+   Se define solo aquí: el resto del foro conserva su paleta. El dorado se reserva para lo mejor (Legendario). */
+.rifa-publica {
+    --rf-cian: #01eeee; --rf-hielo: #e3f8fa; --rf-nieve: #f6fcfc;
+    --opg-naranja: #0ad8da; --opg-naranja-hover: #0fb3b6; --opg-naranja-borde: #0a9fa2;
+    --opg-naranja-degradado-inicio: #28e4e6; --opg-naranja-degradado-fin: #0a9fa2;
+    --opg-naranja-accion: #0f5fa6; --opg-naranja-accion-hover: #1b93ed;
+    --opg-morado: #7b5b8e; --opg-morado-borde: #634d6f; --opg-morado-apagado: #634d6f;
+    --opg-morado-claro: #d5f3f6; --opg-morado-seleccion: #c9eef2; --opg-morado-cta: #634d6f; --opg-morado-cta-hover: #7b5b8e;
+    --opg-morado-texto: #0f5fa6;
+    --opg-azul: #1b93ed; --opg-verde-exito: #1ca6a8; --opg-gris-bloqueado: #7f9a9c;
+    --opg-crema: #e3f8fa; --opg-crema-dorada: #c9eef2; --opg-crema-cuerpo: #9fe9ee; --opg-crema-boton: #e9fafb;
+    --opg-crema-clara: #f6fcfc; --opg-crema-degradado-inicio: #f6fcfc; --opg-crema-degradado-fin: #e3f8fa;
+    --opg-ciruela: #0f5357; --opg-marron: #0d2a2d;
+    --opg-foco: 0 0 0 3px rgba(1, 238, 238, .75);
+}
+
 /* Marco del foro */
 .rifa-publica {
     --rf-borde: 2px solid var(--opg-tinta);
@@ -103,7 +120,7 @@
     position: relative; display: flex; align-items: center; justify-content: space-evenly; gap: 10px;
     padding: 4px 16px 4px 8px; transform: rotate(-7deg); margin: 6px auto 14px;
     border: 3px solid var(--opg-tinta); border-radius: var(--rf-radio);
-    background: var(--opg-textura-trama), var(--opg-dorado); box-shadow: var(--opg-sombra-offset);
+    background: var(--opg-textura-trama), var(--rf-cian); box-shadow: var(--opg-sombra-offset);
 }
 .rf-deseo::before, .rf-deseo::after {
     content: "✦"; position: absolute; right: -38px; top: -16px; color: var(--opg-morado-cta); font-size: 36px;
@@ -111,7 +128,7 @@
 .rf-deseo::after { left: -32px; bottom: -8px; right: auto; top: auto; font-size: 26px; }
 .rf-deseo .rf-imagen { width: 76px; height: 72px; }
 .rf-deseo b { padding: 12px; border-left: 2px dashed; font: 16px var(--opg-fuente-titular); }
-.rf-sorteo { background: repeating-conic-gradient(from 10deg at 50% 20%, transparent 0 10deg, color-mix(in srgb,var(--opg-dorado) 11%,transparent) 10deg 17deg); }
+.rf-sorteo { background: repeating-conic-gradient(from 10deg at 50% 20%, transparent 0 10deg, color-mix(in srgb,var(--rf-cian) 22%,transparent) 10deg 17deg); }
 .rf-vacio { padding: 18px; text-align: center; background: var(--rf-papel); border: 2px dashed var(--opg-marron); border-radius: var(--rf-radio); }
 .rf-seccion-titulo { display: flex; align-items: center; gap: 12px; }
 .rf-seccion-titulo::after { content: ""; flex: 1; height: 5px; background: var(--rf-acento,var(--opg-naranja)); transform: skew(-20deg); }
@@ -255,3 +272,9 @@
     .rifa-publica *, .rifa-publica *::before { animation: none !important; transition: none !important; }
     .rifa-publica .btn-op:hover, .rifa-publica a.rf-tab:hover, .rf-carta:hover .rf-imagen { transform: none; }
 }
+
+/* Fuegos artificiales (decorativos, no interceptan clics) */
+#rf-fuegos, #rf-fuegos-premio { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+#rf-fuegos-premio { position: fixed; z-index: 10; }
+.rf-cabecera { position: relative; }
+@media (prefers-reduced-motion: reduce) { #rf-fuegos, #rf-fuegos-premio { display: none; } }
