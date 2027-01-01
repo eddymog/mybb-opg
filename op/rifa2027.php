@@ -174,7 +174,7 @@ $resultado = '<div id="rf-resultado" class="rf-resultado" role="status"></div>';
 $cuerpo = '';
 if ($seccion === 'canjear') {
     $motivo = opg_rifa_motivo_sin_canje($panel);
-    $cuerpo = '<section class="rf-billete"><div class="rf-sorteo"><img class="rf-deseo" src="/images/op/eventos/newyear5.png" width="512" height="512" alt="Papeleta del Deseo 2027">'
+    $cuerpo = '<section class="rf-billete"><div class="rf-sorteo"><img class="rf-deseo" src="/images/op/eventos/newyear5.png" width="104" height="104" alt="Papeleta del Deseo 2027">'
         . '<h2>Canjear una papeleta</h2><p>Cada papeleta te da un premio al azar.</p>'
         . '<button type="button" class="btn-op btn-op--primario" id="rf-canjear" data-accion="canjear"' . ($motivo !== '' ? ' disabled' : '') . '>' . $rfIcono('ticket') . ' Canjear 1 papeleta</button>'
         . '<p id="rf-motivo"' . ($motivo === '' ? ' hidden' : '') . '>' . rf_e($motivo) . '</p>' . $resultado . '</div>'
@@ -275,7 +275,7 @@ if ($seccion === 'canjear' || $seccion === 'tienda') {
 }
 
 $pagina = '<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rifa de Año Nuevo 2027</title>' . $headerinclude
-    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=4"></head><body>' . $header
+    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=5"></head><body>' . $header
     . '<div class="indice rifa-publica"><div class="mainBackground"><div class="secondBackground"><div class="thirdBackground">'
     . '<div><div class="barra-op rf-titulo"><h1 class="barra-texto-op">Rifa de Año Nuevo 2027</h1>'
     . '<span class="rf-estado">' . rf_e($estadoTexto[$panel['estado']]) . '</span></div>' . $resumen . '</div>'
