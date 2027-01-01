@@ -16,6 +16,7 @@ class MyBB {
 function error_no_permission() { throw new RuntimeException('sin permiso'); }
 function verify_post_check($c, $r = false) { return $c === 'clave-ok'; }
 function output_page($html) { $GLOBALS['salida'] = $html; }
+function is_staff($u) { return (int)$u === 2; }
 function does_ficha_exist($uid) { global $db; $r = $db->fetch_array($db->write_query("SELECT fid FROM mybb_op_fichas WHERE fid=" . (int)$uid . " AND aprobada_por <> 'sin_aprobar'")); return (bool)$r; }
 
 define('RIFA_PRUEBAS', 1);
@@ -146,6 +147,18 @@ $r = json_de(1, $post('canjear'));
 rf_prueba('sexto canje del día rechazado', $r['code'], 'quota_reached');
 $html = correr(1, 'GET', array());
 rf_cierto('página avisa del cupo agotado', strpos($html, 'ya usaste tus 5 canjes') !== false && preg_match('/id="rf-canjear"[^>]*disabled/', $html) === 1);
+
+/* Prueba de canje solo para staff */
+$antesInv = una("SELECT SUM(cantidad) FROM mybb_op_inventario");
+$antesCanjes = una("SELECT COUNT(*) FROM mybb_op_rifa2027_canjes");
+$r = json_de(1, array('my_post_key' => 'clave-ok', 'action' => 'probar_canje'));
+rf_prueba('probar_canje: una persona normal recibe 403', array($r['success'], $r['code']), array(false, 'not_eligible'));
+$r = json_de(2, array('my_post_key' => 'clave-ok', 'action' => 'probar_canje', 'tier' => 'raro'));
+rf_prueba('probar_canje: staff ok y con arte y rareza', array($r['success'], $r['data']['tier'], $r['data']['rareza'], $r['data']['prueba']), array(true, 'raro', 'Raro', true));
+rf_prueba('probar_canje: sin CSRF rechazado', json_de(2, array('my_post_key' => 'mala', 'action' => 'probar_canje'))['code'], 'invalid_csrf');
+rf_prueba('probar_canje: no cambia inventario ni canjes', array(una("SELECT SUM(cantidad) FROM mybb_op_inventario"), una("SELECT COUNT(*) FROM mybb_op_rifa2027_canjes")), array($antesInv, $antesCanjes));
+rf_cierto('staff ve las herramientas de prueba', strpos(correr(2, 'GET', array()), 'id="rf-probar"') !== false);
+rf_cierto('un jugador normal no las ve', strpos(correr(1, 'GET', array()), 'rf-probar') === false);
 
 /* Sin actividad en la zona de rol */
 q("INSERT INTO mybb_op_fichas (fid,nombre) VALUES (6,'Dormido')");

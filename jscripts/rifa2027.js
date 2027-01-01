@@ -84,7 +84,7 @@
     function revelar(d) {
         modal.dataset.tier = d.tier;
         titulo.textContent = d.premio;
-        detalle.textContent = d.rareza + ' · Premio recibido';
+        detalle.textContent = d.rareza + (d.prueba ? ' · Prueba: no se guardó nada' : ' · Premio recibido');
         var emblema = document.getElementById('rf-emblema');
         emblema.appendChild(document.querySelector('.rf-saldo > span:last-child svg').cloneNode(true));
         if (d.imagen) {
@@ -181,4 +181,33 @@
             if (campo) { calcular(); }
         });
     });
+
+    // Staff: probar el canje sin guardar nada (el servidor revierte la transacción)
+    var probar = document.getElementById('rf-probar');
+    if (probar) {
+        probar.addEventListener('click', function () {
+            if (ocupado) { return; }
+            ocupado = true;
+            probar.disabled = true;
+            aviso.className = 'rf-resultado';
+            aviso.textContent = 'Probando…';
+            var datos = new URLSearchParams({action: 'probar_canje', tier: document.getElementById('rf-prueba-tier').value, my_post_key: postKey});
+            fetch(location.pathname, {
+                method: 'POST', credentials: 'same-origin', body: datos,
+                headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}
+            }).then(function (r) { return r.json(); }).then(function (r) {
+                ocupado = false;
+                probar.disabled = false;
+                var d = r.data || {};
+                aviso.textContent = r.message || '';
+                if (!r.success) { aviso.classList.add('err'); return; }
+                revelar(d);
+            }).catch(function () {
+                ocupado = false;
+                probar.disabled = false;
+                aviso.classList.add('err');
+                aviso.textContent = 'No se pudo completar la prueba.';
+            });
+        });
+    }
 })();

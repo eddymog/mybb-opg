@@ -432,6 +432,57 @@ function opg_rifa_canjear($uid, $clave, $username = '', $ahora = null, $azar = n
     return opg_rifa_respuesta(true, 'claimed', 'Has recibido: ' . $premio['nombre'], opg_rifa_resultado_canje($canje, $uid, $tope, $dia));
 }
 
+/**
+ * Prueba de canje para staff: ejecuta el mismo sorteo y la misma entrega que un canje real, pero dentro de una
+ * transacción que SIEMPRE se revierte. No consume papeleta ni stock, no registra nada, no exige estado, cupo ni
+ * actividad, y puede forzar el tier. Sirve para comprobar que cada premio se puede entregar (objetos que existen).
+ */
+function opg_rifa_probar_canje($uid, $tierForzado = null, $azar = null)
+{
+    if (!opg_rifa_uid_valido($uid)) {
+        return opg_rifa_respuesta(false, 'invalid_request', 'Petición no válida.');
+    }
+    if ($tierForzado !== null && $tierForzado !== '' && !opg_rifa_tier_valido($tierForzado)) {
+        return opg_rifa_respuesta(false, 'invalid_request', 'Tier no válido.');
+    }
+    $uid = (int)$uid;
+    $azar = $azar === null ? 'random_int' : $azar;
+    if (!opg_rifa_comenzar()) {
+        return opg_rifa_respuesta(false, 'busy', 'Inténtalo de nuevo en unos segundos.');
+    }
+    $resultado = opg_rifa_respuesta(false, 'busy', 'No se pudo probar el canje.');
+    if (opg_rifa_ficha_bloquear($uid) === null) {
+        $resultado = opg_rifa_respuesta(false, 'not_eligible', 'Necesitas una ficha activa y aprobada para probar.');
+    } elseif (($config = opg_rifa_config_bloquear()) === null) {
+        $resultado = opg_rifa_respuesta(false, 'not_started', 'La rifa no está disponible.');
+    } else {
+        if ($config['estado'] === 'sin_iniciar') {
+            // Antes de iniciar las unidades restantes aún están a 0: se rellenan solo dentro de esta transacción.
+            opg_rifa_q('UPDATE `' . opg_rifa_tabla('premios') . '` SET unidades_restantes = unidades_iniciales WHERE ilimitado = 0');
+        }
+        $disponibles = opg_rifa_premios_disponibles();
+        if ($tierForzado) {
+            $disponibles = array_values(array_filter($disponibles, function ($p) use ($tierForzado) {
+                return $p['tier'] === $tierForzado;
+            }));
+        }
+        $elegido = opg_rifa_sortear($disponibles, $azar);
+        $entrega = $elegido ? opg_rifa_normalizar_premio($elegido) : null;
+        if ($elegido === null) {
+            $resultado = opg_rifa_respuesta(false, 'finished', 'No hay premios disponibles' . ($tierForzado ? ' en ese tier.' : '.'));
+        } elseif ($entrega === null || !opg_rifa_entregar($uid, $entrega)) {
+            $resultado = opg_rifa_respuesta(false, 'delivery_failed', 'El premio "' . $elegido['nombre'] . '" NO se podría entregar (¿falta algún objeto?).');
+        } else {
+            $resultado = opg_rifa_respuesta(true, 'test', 'Prueba: saldría "' . $elegido['nombre'] . '". No se guardó nada.', array(
+                'premio' => $elegido['nombre'], 'premio_id' => (int)$elegido['id'], 'tier' => $elegido['tier'],
+                'papeletas' => opg_rifa_papeletas($uid), 'prueba' => true,
+            ));
+        }
+    }
+    opg_rifa_deshacer();
+    return $resultado;
+}
+
 /* ------------------------------------------------------------------ */
 /* Nikas y papeletas                                                   */
 /* ------------------------------------------------------------------ */

@@ -69,6 +69,12 @@ if ($pideJson) {
     $usuario = (string)$mybb->user['username'];
     if ($accion === 'canjear') {
         $r = opg_rifa_canjear($uid, $clave, $usuario);
+    } elseif ($accion === 'probar_canje') {
+        if (!function_exists('is_staff') || !is_staff($uid)) {
+            rf_respuesta_json(opg_rifa_respuesta(false, 'not_eligible', 'Solo el staff puede probar el canje.'), 403);
+            return;
+        }
+        $r = opg_rifa_probar_canje($uid, $mybb->get_input('tier'));
     } elseif ($accion === 'comprar') {
         $cantidad = $mybb->get_input('cantidad');
         // Las páginas anteriores enviaban la compra individual sin cantidad.
@@ -81,7 +87,7 @@ if ($pideJson) {
     }
     if ($r['success'] && is_array($r['data'])) {
         $p = opg_rifa_panel_jugador($uid);
-        if ($accion === 'canjear') {
+        if ($accion === 'canjear' || $accion === 'probar_canje') {
             $premios = opg_rifa_premios_listar();
             $arte = opg_rifa_ilustraciones($premios);
             $r['data']['imagen'] = $arte[$r['data']['premio_id']]['url'] ?? '';
@@ -174,10 +180,21 @@ $resultado = '<div id="rf-resultado" class="rf-resultado" role="status"></div>';
 $cuerpo = '';
 if ($seccion === 'canjear') {
     $motivo = opg_rifa_motivo_sin_canje($panel);
+    $rfHerramientasStaff = '';
+    if (function_exists('is_staff') && is_staff($uid)) {
+        $opcionesTier = '<option value="">Al azar</option>';
+        foreach ($rfTiers as $claveTier => $infoTier) {
+            $opcionesTier .= '<option value="' . rf_e($claveTier) . '">' . rf_e($infoTier['nombre']) . '</option>';
+        }
+        $rfHerramientasStaff = '<details class="rf-staff"><summary>Herramientas de staff: probar el canje</summary>'
+            . '<p>Hace un canje de verdad (sorteo y entrega) y lo revierte al instante. No gasta papeletas ni stock y funciona aunque la rifa no haya empezado.</p>'
+            . '<label for="rf-prueba-tier">Tier</label> <select id="rf-prueba-tier">' . $opcionesTier . '</select> '
+            . '<button type="button" class="opg-chip" id="rf-probar">Probar (no guarda nada)</button></details>';
+    }
     $cuerpo = '<section class="rf-billete"><div class="rf-sorteo"><img class="rf-deseo" src="/images/op/eventos/newyear5.png" width="104" height="104" alt="Papeleta del Deseo 2027">'
         . '<h2>Canjear una papeleta</h2><p>Cada papeleta te da un premio al azar.</p>'
         . '<button type="button" class="btn-op btn-op--primario" id="rf-canjear" data-accion="canjear"' . ($motivo !== '' ? ' disabled' : '') . '>' . $rfIcono('ticket') . ' Canjear 1 papeleta</button>'
-        . '<p id="rf-motivo"' . ($motivo === '' ? ' hidden' : '') . '>' . rf_e($motivo) . '</p>' . $resultado . '</div>'
+        . '<p id="rf-motivo"' . ($motivo === '' ? ' hidden' : '') . '>' . rf_e($motivo) . '</p>' . $resultado . $rfHerramientasStaff . '</div>'
         . '<div class="rf-talon"><span>Canjes disponibles hoy</span><strong><span data-rf="cupo">' . (int)$panel['cupo_restante'] . '</span> de ' . (int)$panel['tope'] . '</strong>'
         . '<div class="rf-marcas" aria-hidden="true">';
     for ($i = 0; $i < $panel['tope']; $i++) {
@@ -275,11 +292,11 @@ if ($seccion === 'canjear' || $seccion === 'tienda') {
 }
 
 $pagina = '<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rifa de Año Nuevo 2027</title>' . $headerinclude
-    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=5"></head><body>' . $header
+    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=6"></head><body>' . $header
     . '<div class="indice rifa-publica"><div class="mainBackground"><div class="secondBackground"><div class="thirdBackground">'
     . '<div><div class="barra-op rf-titulo"><h1 class="barra-texto-op">Rifa de Año Nuevo 2027</h1>'
     . '<span class="rf-estado">' . rf_e($estadoTexto[$panel['estado']]) . '</span></div>' . $resumen . '</div>'
     . '<nav id="rf-menu" class="rf-tabs" aria-label="Secciones de la rifa">' . $rfTabs . '</nav>'
     . $banner . '<div id="rf-app" data-estado="' . rf_e($panel['estado']) . '" data-postkey="' . $postKey . '">' . $cuerpo . '</div>'
-    . '</div></div></div></div><script src="/jscripts/rifa2027.js?v=4"></script>' . $footer . '</body></html>';
+    . '</div></div></div></div><script src="/jscripts/rifa2027.js?v=5"></script>' . $footer . '</body></html>';
 output_page($pagina);

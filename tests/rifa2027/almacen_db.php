@@ -45,6 +45,26 @@ $pCfr = premio('comun', 'objeto', 'CFR001', 1, 3);
 $pIlim = premio('comun', 'objeto', 'EXTRA01', 1, 0, 1);
 $pRaro = premio('raro', 'objeto', 'RARO01', 1, 1);
 $pPack = premio('infrecuente', 'objeto', 'PACK01', 1, 2, 0, array(array('tipo' => 'nikas', 'cantidad' => 7), array('tipo' => 'berries', 'cantidad' => 1000)));
+/* Prueba de canje de staff: no deja rastro */
+q("UPDATE mybb_op_rifa2027_premios SET unidades_restantes = 0 WHERE ilimitado = 0");
+$foto = function () { $t = array(); foreach (array('mybb_op_rifa2027_premios', 'mybb_op_rifa2027_canjes', 'mybb_op_rifa2027_config', 'mybb_op_inventario', 'mybb_op_fichas', 'mybb_users') as $tab) { $t[$tab] = $GLOBALS['db']->fetch_array($GLOBALS['db']->write_query("CHECKSUM TABLE $tab"))['Checksum']; } return $t; };
+$antes = $foto();
+$r = opg_rifa_probar_canje(1);
+rf_prueba('probar sin iniciar funciona', array($r['success'], $r['code'], $r['data']['prueba']), array(true, 'test', true));
+$r = opg_rifa_probar_canje(1, 'raro');
+rf_prueba('probar forzando el tier raro', array($r['success'], $r['data']['tier']), array(true, 'raro'));
+$r = opg_rifa_probar_canje(1, 'legendario');
+rf_prueba('tier sin premios', $r['code'], 'finished');
+rf_prueba('tier inválido', opg_rifa_probar_canje(1, 'epico')['code'], 'invalid_request');
+rf_prueba('uid sin ficha', opg_rifa_probar_canje(99)['code'], 'not_eligible');
+for ($i = 0; $i < 30; $i++) { opg_rifa_probar_canje(1, ($i % 2) ? 'infrecuente' : null); }
+rf_prueba('probar no cambia nada en la base (premios, canjes, config, inventario, fichas)', $foto(), $antes);
+rf_prueba('probar no deja el stock relleno', (int)una("SELECT SUM(unidades_restantes) FROM mybb_op_rifa2027_premios WHERE ilimitado=0"), 0);
+q("DELETE FROM mybb_op_objetos WHERE objeto_id='PACK01'");
+$r = opg_rifa_probar_canje(1, 'infrecuente');
+rf_prueba('probar detecta un objeto que falta en un pack', array($r['success'], $r['code']), array(false, 'delivery_failed'));
+q("INSERT INTO mybb_op_objetos (objeto_id,nombre) VALUES ('PACK01','PACK01')");
+
 $r = opg_rifa_iniciar($T0);
 rf_prueba('iniciar ok', $r['code'], 'started');
 rf_prueba('iniciar dos veces falla', opg_rifa_iniciar($T0)['code'], 'invalid_state');
