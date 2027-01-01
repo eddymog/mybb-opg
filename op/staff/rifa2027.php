@@ -20,7 +20,8 @@ function rf_staff_e($valor)
 
 function rf_staff_mensaje($tipo, $texto)
 {
-    return '<div class="rf-aviso rf-aviso--' . rf_staff_e($tipo) . '">' . rf_staff_e($texto) . '</div>';
+    $clase = $tipo === 'ok' ? 'ok' : ($tipo === 'aviso' ? 'alerta' : 'err');
+    return '<p class="aviso ' . $clase . '">' . rf_staff_e($texto) . '</p>';
 }
 
 function rf_staff_lista_errores($tipo, $titulo, $errores)
@@ -28,11 +29,12 @@ function rf_staff_lista_errores($tipo, $titulo, $errores)
     if (!$errores) {
         return '';
     }
+    $clase = $tipo === 'ok' ? 'ok' : ($tipo === 'aviso' ? 'alerta' : 'err');
     $items = '';
     foreach ($errores as $e) {
         $items .= '<li>' . rf_staff_e($e) . '</li>';
     }
-    return '<div class="rf-aviso rf-aviso--' . rf_staff_e($tipo) . '"><strong>' . rf_staff_e($titulo) . '</strong><ul>' . $items . '</ul></div>';
+    return '<div class="aviso ' . $clase . '"><strong>' . rf_staff_e($titulo) . '</strong><ul class="rf-lista">' . $items . '</ul></div>';
 }
 
 function rf_staff_auditar($texto)
@@ -149,11 +151,15 @@ if (opg_rifa_tablas_listas()) {
     $estado = opg_rifa_estado_catalogo();
     $tiers = opg_rifa_tiers();
     $postKey = rf_staff_e($mybb->post_code);
+    $acentos = array(
+        'comun' => 'var(--opg-gris-bloqueado)', 'infrecuente' => 'var(--opg-verde-exito)', 'raro' => 'var(--opg-azul)',
+        'mitico' => 'var(--opg-morado)', 'legendario' => 'var(--opg-dorado)',
+    );
 
     $estadoTexto = array('sin_iniciar' => 'Sin iniciar', 'en_curso' => 'En curso', 'pausada' => 'Pausada', 'terminada' => 'Terminada');
-    $cuerpo .= '<section class="rf-panel"><h2>Estado</h2><p>Rifa: <strong>'
-        . rf_staff_e($config ? ($estadoTexto[$config['estado']] ?? $config['estado']) : 'sin configuración')
-        . '</strong>. Catálogo: <strong>' . ($bloqueado ? 'bloqueado (solo lectura)' : 'editable') . '</strong>.</p></section>';
+    $cuerpo .= '<div class="rf-chips"><span class="opg-chip">Rifa: <strong>'
+        . rf_staff_e($config ? ($estadoTexto[$config['estado']] ?? $config['estado']) : 'sin configuración') . '</strong></span>'
+        . '<span class="opg-chip">Catálogo: <strong>' . ($bloqueado ? 'bloqueado (solo lectura)' : 'editable') . '</strong></span></div>';
 
     $cuerpo .= $mensajes;
     $cuerpo .= rf_staff_lista_errores('error', 'El catálogo todavía no se puede usar para iniciar la rifa:', $estado['errores']);
@@ -165,13 +171,13 @@ if (opg_rifa_tablas_listas()) {
     }
 
     /* Resumen por tier */
-    $filasResumen = '';
+    $teselas = '';
     foreach ($estado['resumen'] as $tier => $r) {
-        $filasResumen .= '<tr><td>' . rf_staff_e($r['nombre']) . '</td><td>' . (int)$r['peso'] . ' %</td><td>' . (int)$r['premios']
-            . '</td><td>' . ($r['ilimitados'] ? 'ilimitadas' : (int)$r['unidades']) . '</td></tr>';
+        $teselas .= '<div class="rf-tier" style="--rf-acento: ' . $acentos[$tier] . ';"><span class="rf-tier-nombre">' . rf_staff_e($r['nombre'])
+            . '</span><span class="rf-tier-pct">' . (int)$r['peso'] . ' %</span><span class="rf-tier-dato">' . (int)$r['premios'] . ((int)$r['premios'] === 1 ? ' premio, ' : ' premios, ')
+            . ($r['ilimitados'] ? 'ilimitados' : (int)$r['unidades'] . ((int)$r['unidades'] === 1 ? ' unidad' : ' unidades')) . '</span></div>';
     }
-    $cuerpo .= '<section class="rf-panel"><h2>Resumen por tier</h2><table class="rf-tabla"><thead><tr><th>Tier</th><th>Probabilidad del tier</th><th>Premios</th><th>Unidades</th></tr></thead><tbody>'
-        . $filasResumen . '</tbody></table></section>';
+    $cuerpo .= '<section><h2 class="rf-seccion-titulo">Resumen por tier</h2><div class="rf-tiers">' . $teselas . '</div></section>';
 
     /* Premios */
     $porTier = array();
@@ -183,10 +189,10 @@ if (opg_rifa_tablas_listas()) {
         if (empty($porTier[$tier])) {
             continue;
         }
-        $tablaPremios .= '<h3>' . rf_staff_e($info['nombre']) . ' (' . (int)$info['peso'] . ' %)</h3><table class="rf-tabla"><thead><tr><th>Premio</th><th>Entrega</th><th>Unidades</th><th>Probabilidad por canje</th><th>Objeto</th>'
+        $tablaPremios .= '<div class="rf-grupo" style="--rf-acento: ' . $acentos[$tier] . ';"><div class="barra-op bbox rf-grupo-barra"><span class="barra-texto-op">'
+            . rf_staff_e($info['nombre']) . ' (' . (int)$info['peso'] . ' %)</span></div><div class="barra-espacio-op bbox rf-grupo-cuerpo"><div class="rf-scroll"><table class="rf-tabla"><thead><tr><th>Premio</th><th>Entrega</th><th>Unidades</th><th>Probabilidad</th><th>Objeto</th>'
             . ($bloqueado ? '' : '<th>Acciones</th>') . '</tr></thead><tbody>';
         foreach ($porTier[$tier] as $p) {
-            $objetoTxt = '';
             if ($p['tipo'] === 'objeto') {
                 $o = isset($estado['objetos'][strtolower($p['objeto_id'])]) ? $estado['objetos'][strtolower($p['objeto_id'])] : null;
                 $objetoTxt = $o ? rf_staff_e($o['nombre']) . ' (tier ' . (int)$o['tier'] . ')' : '<span class="rf-mal">NO EXISTE</span>';
@@ -201,36 +207,36 @@ if (opg_rifa_tablas_listas()) {
             }
             $acciones = '';
             if (!$bloqueado) {
-                $f = '<form method="post" class="rf-en-linea"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="id" value="' . (int)$p['id'] . '">';
+                $f = '<form method="post" class="rf-inline"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="id" value="' . (int)$p['id'] . '">';
                 $acciones = '<td class="rf-acciones">'
-                    . $f . '<input type="hidden" name="action" value="mover_premio"><input type="hidden" name="direccion" value="arriba"><button type="submit" title="Subir">&#9650;</button></form>'
-                    . $f . '<input type="hidden" name="action" value="mover_premio"><input type="hidden" name="direccion" value="abajo"><button type="submit" title="Bajar">&#9660;</button></form>'
-                    . '<a class="rf-boton" href="?editar=' . (int)$p['id'] . '#formulario">Editar</a>'
-                    . $f . '<input type="hidden" name="action" value="borrar_premio"><button type="submit" class="rf-peligro" onclick="return confirm(\'¿Borrar este premio?\');">Borrar</button></form></td>';
+                    . $f . '<input type="hidden" name="action" value="mover_premio"><input type="hidden" name="direccion" value="arriba"><button type="submit" class="opg-chip" title="Subir">&#9650;</button></form>'
+                    . $f . '<input type="hidden" name="action" value="mover_premio"><input type="hidden" name="direccion" value="abajo"><button type="submit" class="opg-chip" title="Bajar">&#9660;</button></form>'
+                    . '<a class="opg-chip" href="?editar=' . (int)$p['id'] . '#formulario">Editar</a>'
+                    . $f . '<input type="hidden" name="action" value="borrar_premio"><button type="submit" class="opg-chip chip-peligro" onclick="return confirm(\'¿Borrar este premio?\');">Borrar</button></form></td>';
             }
-            $tablaPremios .= '<tr><td>' . rf_staff_e($p['nombre']) . '</td><td>' . rf_staff_e(rf_staff_entrega_texto($p)) . '</td><td>'
+            $tablaPremios .= '<tr><td><strong>' . rf_staff_e($p['nombre']) . '</strong></td><td>' . rf_staff_e(rf_staff_entrega_texto($p)) . '</td><td>'
                 . ($p['ilimitado'] ? 'ilimitado' : (int)$p['unidades_iniciales']) . '</td><td>'
                 . rf_staff_e(rf_staff_pct(isset($estado['probabilidades'][$p['id']]) ? $estado['probabilidades'][$p['id']] : 0)) . '</td><td>' . $objetoTxt . '</td>' . $acciones . '</tr>';
         }
-        $tablaPremios .= '</tbody></table>';
+        $tablaPremios .= '</tbody></table></div></div></div>';
     }
     if ($tablaPremios === '') {
-        $tablaPremios = '<p>Todavía no hay premios. Añade el primero con el formulario de abajo.</p>';
+        $tablaPremios = '<p class="opg-vacio">Todavía no hay premios. Añade el primero con el formulario de abajo.</p>';
     }
-    $cuerpo .= '<section class="rf-panel"><h2>Premios y probabilidades</h2><p class="rf-nota">La probabilidad de cada premio es la del tier repartida por unidades. Cambia al agotarse premios. La tabla muestra la probabilidad al inicio.</p>'
+    $cuerpo .= '<section><h2 class="rf-seccion-titulo">Premios y probabilidades</h2><p class="rf-nota">La probabilidad de cada premio es la del tier repartida por unidades. Cambia al agotarse premios. La tabla muestra la probabilidad al inicio.</p>'
         . $tablaPremios . '</section>';
 
     /* Formulario */
     if (!$bloqueado) {
-        $editar = null;
         if ($editarId > 0 && !$formulario) {
             $fila = opg_rifa_premio_por_id($editarId);
             if ($fila) {
+                $fila['extras'] = opg_rifa_extras($fila);
                 $formulario = array(
                     'tier' => $fila['tier'], 'tipo' => $fila['tipo'], 'objeto_id' => $fila['objeto_id'],
                     'cantidad_entrega' => $fila['cantidad_entrega'], 'unidades' => $fila['unidades_iniciales'],
                     'ilimitado' => $fila['ilimitado'], 'nombre' => $fila['nombre'],
-                    'extras' => opg_rifa_extras_a_texto(opg_rifa_extras($fila)),
+                    'extras' => opg_rifa_extras_a_texto($fila['extras']),
                 );
             } else {
                 $editarId = 0;
@@ -245,20 +251,24 @@ if (opg_rifa_tablas_listas()) {
         foreach (opg_rifa_tipos_recurso() as $k => $etq) {
             $opcionesTipo .= '<option value="' . rf_staff_e($k) . '"' . ($v('tipo') === $k ? ' selected' : '') . '>' . rf_staff_e($etq) . ' (recurso directo)</option>';
         }
-        $cuerpo .= '<section class="rf-panel" id="formulario"><h2>' . ($editarId > 0 ? 'Editar premio #' . (int)$editarId : 'Añadir premio') . '</h2>'
-            . '<form method="post" class="rf-form"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="action" value="guardar_premio"><input type="hidden" name="id" value="' . (int)$editarId . '">'
-            . '<label>Tier<select name="tier">' . $opcionesTier . '</select></label>'
-            . '<label>Tipo de premio<select name="tipo">' . $opcionesTipo . '</select></label>'
-            . '<label>ID de objeto (solo si el tipo es Objeto)<input type="text" name="objeto_id" maxlength="255" value="' . rf_staff_e($v('objeto_id')) . '" placeholder="Ej.: CFR008"></label>'
-            . '<label>Cantidad por canje<input type="number" name="cantidad_entrega" min="1" value="' . rf_staff_e($v('cantidad_entrega', '1')) . '"></label>'
-            . '<label>Unidades en juego<input type="number" name="unidades" min="1" value="' . rf_staff_e($v('unidades')) . '"></label>'
-            . '<label class="rf-check"><input type="checkbox" name="ilimitado" value="1"' . ($v('ilimitado') === '1' ? ' checked' : '') . '> Ilimitado (solo tier Común)</label>'
-            . '<label>Nombre mostrado (opcional: se completa solo)<input type="text" name="nombre" maxlength="120" value="' . rf_staff_e($v('nombre')) . '"></label>'
-            . '<label>Pack: recursos extra entregados juntos (una línea cada uno)<textarea name="extras" rows="3" placeholder="nikas 70&#10;berries 70000000&#10;puntos_oficio 2027&#10;experiencia 227&#10;objeto CFR001 2">' . rf_staff_e($v('extras')) . '</textarea></label>'
-            . '<div class="rf-botones"><button type="submit" class="rf-primario">' . ($editarId > 0 ? 'Guardar cambios' : 'Añadir premio') . '</button>'
-            . ($editarId > 0 ? '<a class="rf-boton" href="rifa2027.php">Cancelar</a>' : '') . '</div></form></section>';
+        $cuerpo .= '<section id="formulario"><div class="barra-op bbox rf-barra"><span class="barra-texto-op" style="font-size: 15px;">'
+            . ($editarId > 0 ? 'Editar premio #' . (int)$editarId : 'Añadir premio') . '</span><br><span class="barra-texto-op" style="font-size: 9px;">(Objeto por ID o recurso directo; un pack suma recursos extra)</span></div>'
+            . '<form method="post" class="barra-espacio-op bbox rf-form"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="action" value="guardar_premio"><input type="hidden" name="id" value="' . (int)$editarId . '">'
+            . '<div class="rf-fila-campos">'
+            . '<div class="af-field"><label for="rf-tier">Tier</label><select id="rf-tier" name="tier">' . $opcionesTier . '</select></div>'
+            . '<div class="af-field"><label for="rf-tipo">Tipo de premio</label><select id="rf-tipo" name="tipo">' . $opcionesTipo . '</select></div>'
+            . '<div class="af-field"><label for="rf-objeto">ID de objeto</label><input id="rf-objeto" type="text" name="objeto_id" maxlength="255" value="' . rf_staff_e($v('objeto_id')) . '" placeholder="Ej.: CFR008"><small>Solo si el tipo es Objeto.</small></div>'
+            . '</div><div class="rf-fila-campos">'
+            . '<div class="af-field"><label for="rf-cantidad">Cantidad por canje</label><input id="rf-cantidad" type="number" name="cantidad_entrega" min="1" value="' . rf_staff_e($v('cantidad_entrega', '1')) . '"></div>'
+            . '<div class="af-field"><label for="rf-unidades">Unidades en juego</label><input id="rf-unidades" type="number" name="unidades" min="1" value="' . rf_staff_e($v('unidades')) . '"></div>'
+            . '<div class="af-field rf-check"><label><input type="checkbox" name="ilimitado" value="1"' . ($v('ilimitado') === '1' ? ' checked' : '') . '> Ilimitado (solo tier Común)</label></div>'
+            . '</div><div class="rf-fila-campos">'
+            . '<div class="af-field"><label for="rf-nombre">Nombre mostrado</label><input id="rf-nombre" type="text" name="nombre" maxlength="120" value="' . rf_staff_e($v('nombre')) . '"><small>Opcional: se completa solo.</small></div>'
+            . '<div class="af-field rf-extras"><label for="rf-extras">Pack: recursos extra entregados juntos</label><textarea id="rf-extras" name="extras" rows="3" placeholder="nikas 70&#10;berries 70000000&#10;puntos_oficio 2027&#10;experiencia 227&#10;objeto CFR001 2">' . rf_staff_e($v('extras')) . '</textarea><small>Una línea por recurso.</small></div>'
+            . '</div><div class="rf-botones"><button type="submit" class="btn-op btn-op--primario">' . ($editarId > 0 ? 'Guardar cambios' : 'Añadir premio') . '</button>'
+            . ($editarId > 0 ? '<a class="opg-chip" href="rifa2027.php">Cancelar</a>' : '') . '</div></form></section>';
     } else {
-        $cuerpo .= '<section class="rf-panel"><p>El catálogo está bloqueado porque la rifa ya se inició. Solo se puede consultar.</p></section>';
+        $cuerpo .= '<p class="aviso alerta">El catálogo está bloqueado porque la rifa ya se inició. Solo se puede consultar.</p>';
     }
 
     /* Buscador de objetos */
@@ -268,40 +278,86 @@ if (opg_rifa_tablas_listas()) {
     foreach ($resultados as $o) {
         $filasBusqueda .= '<tr><td>' . rf_staff_e($o['objeto_id']) . '</td><td>' . rf_staff_e($o['nombre']) . '</td><td>' . (int)$o['tier'] . '</td></tr>';
     }
-    $cuerpo .= '<section class="rf-panel"><h2>Buscar un objeto</h2><p class="rf-nota">Busca por ID o por nombre para copiar el ID exacto.</p>'
-        . '<form method="get" class="rf-en-linea"><input type="search" name="q" value="' . rf_staff_e($consultaTexto) . '" maxlength="60" placeholder="Nombre o ID"> <button type="submit">Buscar</button></form>'
+    $cuerpo .= '<section><h2 class="rf-seccion-titulo">Buscar un objeto</h2><p class="rf-nota">Busca por ID o por nombre para copiar el ID exacto.</p>'
+        . '<form method="get" class="rf-buscar"><div class="af-field"><label for="rf-q">Nombre o ID</label><input id="rf-q" type="search" name="q" value="' . rf_staff_e($consultaTexto) . '" maxlength="60"></div>'
+        . '<button type="submit" class="btn-op btn-op--secundario">Buscar</button></form>'
         . ($consultaTexto !== '' ? ($filasBusqueda !== ''
-            ? '<table class="rf-tabla"><thead><tr><th>ID</th><th>Nombre</th><th>Tier</th></tr></thead><tbody>' . $filasBusqueda . '</tbody></table>'
-            : '<p>Sin resultados.</p>') : '') . '</section>';
+            ? '<div class="rf-scroll"><table class="rf-tabla"><thead><tr><th>ID</th><th>Nombre</th><th>Tier</th></tr></thead><tbody>' . $filasBusqueda . '</tbody></table></div>'
+            : '<p class="opg-vacio">Sin resultados.</p>') : '') . '</section>';
 }
 
 $estilos = '<style>
-.rf-pagina{max-width:1100px;margin:16px auto;padding:0 12px;color:#e8e4d8}
-.rf-pagina h1{font-size:1.6rem;margin:0 0 12px}
-.rf-panel{background:rgba(20,16,10,.78);border:1px solid #6b5a3a;border-radius:8px;padding:14px 16px;margin:0 0 14px}
-.rf-panel h2{margin:0 0 8px;font-size:1.2rem}.rf-panel h3{margin:14px 0 6px}
-.rf-nota{color:#b9b19c;font-size:.9rem}
-.rf-tabla{width:100%;border-collapse:collapse;font-size:.9rem}
-.rf-tabla th,.rf-tabla td{border-bottom:1px solid #4a3f2b;padding:6px 8px;text-align:left;vertical-align:top}
-.rf-aviso{border-radius:6px;padding:10px 12px;margin:0 0 12px}
-.rf-aviso ul{margin:6px 0 0 18px;padding:0}
-.rf-aviso--error{background:#4a1d1d;border:1px solid #a33}
-.rf-aviso--aviso{background:#4a3a14;border:1px solid #b8892e}
-.rf-aviso--ok{background:#1d3a22;border:1px solid #3a8a48}
-.rf-mal{color:#ff8a8a;font-weight:bold}
-.rf-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
-.rf-form label{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
-.rf-form input[type=text],.rf-form input[type=number],.rf-form select,.rf-form textarea,.rf-panel input[type=search]{padding:6px;border-radius:4px;border:1px solid #6b5a3a;background:#120e08;color:#e8e4d8}
-.rf-form .rf-check{flex-direction:row;align-items:center}
-.rf-botones{grid-column:1/-1;display:flex;gap:8px}
-.rf-en-linea{display:inline-block;margin:0}
-.rf-acciones{white-space:nowrap}
-.rf-boton,.rf-panel button{display:inline-block;padding:4px 10px;border:1px solid #8a7444;border-radius:4px;background:#2a2114;color:#e8e4d8;cursor:pointer;text-decoration:none;font-size:.85rem}
-.rf-primario{background:#7a5a1c!important;border-color:#c79a3a!important}
-.rf-peligro{background:#5a1c1c!important;border-color:#a33!important}
-@media (max-width:640px){.rf-tabla{display:block;overflow-x:auto}}
+/* text-align: el body del tema centra todo el texto (style.md §7) */
+.rifa-staff .thirdBackground { width: 100%; max-width: 1030px; gap: var(--opg-espacio-5); text-align: left; }
+.rifa-staff .barra-espacio-op { height: auto; }
+.rifa-staff .thirdBackground { min-width: 0; }
+.rifa-staff .thirdBackground > * { min-width: 0; max-width: 100%; }
+.rifa-staff .secondBackground, .rifa-staff .mainBackground { max-width: 100%; box-sizing: border-box; }
+
+/* Marco de la página */
+.rf-titulo { padding: var(--opg-espacio-2); }
+.rf-titulo .barra-texto-op { font-size: 26px; letter-spacing: 2px; text-shadow: 2px 2px 0 black; }
+.rf-descripcion { font-family: var(--opg-fuente-cuerpo); font-size: 13px; color: var(--opg-marron); padding: 10px 14px; line-height: 1.5; }
+.rf-barra { padding: 3px 8px 4px; line-height: 1.25; }
+.rf-chips { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-2); }
+
+/* Componentes compartidos, ajustados para esta página */
+.aviso.alerta { background: var(--opg-naranja-accion); }
+.rf-lista { margin: 6px 0 0 18px; padding: 0; }
+.rifa-staff .opg-chip { font-size: 12px; }
+.rifa-staff button.opg-chip { background: #fff; border: 2px solid var(--opg-tinta); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.rifa-staff button.opg-chip:hover { background: var(--opg-naranja); color: #fff; }
+.rifa-staff .af-field label, .rifa-staff .af-field small { text-align: left; }
+.rifa-staff button.opg-chip.chip-peligro:hover { background: var(--opg-rojo-error); color: #fff; }
+
+/* Específico de la rifa */
+.rf-seccion-titulo {
+    display: flex; align-items: center; gap: var(--opg-espacio-2); margin: 0 0 var(--opg-espacio-3);
+    font-family: var(--opg-fuente-titular); font-weight: normal; font-size: 18px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--opg-ciruela); padding-bottom: 4px; border-bottom: 5px solid var(--opg-naranja);
+}
+.rf-nota { font-family: var(--opg-fuente-cuerpo); font-size: 12px; color: var(--opg-gris-texto); margin: 0 0 var(--opg-espacio-3); }
+.opg-vacio { font-family: var(--opg-fuente-cuerpo); font-size: 13px; color: var(--opg-gris-texto); margin: 0; }
+.rf-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: var(--opg-espacio-3); }
+.rf-tier {
+    display: flex; flex-direction: column; gap: 2px; padding: var(--opg-espacio-3); padding-top: calc(var(--opg-espacio-3) + 5px);
+    background: linear-gradient(var(--rf-acento), var(--rf-acento)) top / 100% 5px no-repeat, var(--opg-crema-clara);
+    border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); box-shadow: var(--opg-sombra-offset);
+}
+.rf-tier-nombre { font-family: var(--opg-fuente-titular); font-size: 14px; letter-spacing: .5px; color: var(--opg-ciruela); }
+.rf-tier-pct { font-family: var(--opg-fuente-titular); font-size: 26px; color: var(--opg-ciruela); line-height: 1.1; }
+.rf-tier-dato { font-family: var(--opg-fuente-cuerpo); font-size: 12px; color: var(--opg-marron); }
+.rf-grupo { margin-bottom: var(--opg-espacio-4); }
+.rf-grupo-barra { padding: 4px 10px; border-left: 8px solid var(--rf-acento); }
+.rf-grupo-cuerpo { padding: 0; }
+.rf-scroll { overflow-x: auto; }
+.rf-tabla { width: 100%; border-collapse: collapse; font-family: var(--opg-fuente-cuerpo); font-size: 13px; color: var(--opg-marron); }
+.rf-tabla th { font-family: var(--opg-fuente-titular); font-weight: normal; font-size: 12px; letter-spacing: .5px; text-align: left; padding: 6px 8px; color: var(--opg-ciruela); border-bottom: 2px solid var(--opg-tinta); }
+.rf-tabla td { padding: 6px 8px; vertical-align: top; }
+.rf-tabla tbody tr:nth-child(odd) { background: var(--opg-crema-dorada); }
+.rf-tabla tbody tr:nth-child(even) { background: var(--opg-crema); }
+.rf-mal { color: var(--opg-rojo-error); font-weight: bold; }
+.rf-acciones { white-space: nowrap; }
+.rf-inline { display: inline; margin: 0; }
+.rf-form { padding: var(--opg-espacio-3) var(--opg-espacio-4); display: flex; flex-direction: column; gap: var(--opg-espacio-3); }
+.rf-fila-campos { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-3); }
+.rf-extras { flex-basis: 260px; }
+.rf-check { justify-content: flex-end; }
+.rf-check label { display: flex; align-items: center; gap: 6px; text-transform: none; }
+.rf-botones { display: flex; gap: var(--opg-espacio-3); align-items: center; }
+.rf-buscar { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-3); align-items: flex-end; margin: 0 0 var(--opg-espacio-3); }
+
+@media (max-width: 700px) {
+    .rifa-staff .secondBackground, .rifa-staff .thirdBackground { padding: 10px; }
+    .rf-titulo .barra-texto-op { font-size: 20px; }
+}
 </style>';
 
 $pagina = '<html><head><title>Rifa de Año Nuevo 2027: catálogo de premios</title>' . $headerinclude . $estilos . '</head><body>' . $header
-    . '<div class="rf-pagina"><h1>Rifa de Año Nuevo 2027: catálogo de premios</h1>' . $cuerpo . '</div>' . $footer . '</body></html>';
+    . '<div class="indice rifa-staff"><div class="mainBackground"><div class="secondBackground"><div class="thirdBackground">'
+    . '<div><a class="opg-volver" href="/op/staff/consola_mod.php">&larr; Consola</a></div>'
+    . '<div><div class="barra-op bbox rf-titulo"><span class="barra-texto-op">Rifa de Año Nuevo 2027</span></div>'
+    . '<div class="barra-espacio-op bbox rf-descripcion">Catálogo de premios de la rifa de papeletas. Los porcentajes por tier son fijos; cada tier los reparte entre sus premios según las unidades que le quedan.</div></div>'
+    . $cuerpo
+    . '</div></div></div></div>' . $footer . '</body></html>';
 output_page($pagina);
