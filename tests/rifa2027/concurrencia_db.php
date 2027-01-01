@@ -18,6 +18,7 @@ rf_prueba('inicio: ' . json_encode($ini['data']), $ini['code'], 'started');
 $personas = 8;
 for ($u = 1; $u <= $personas; $u++) {
     q("INSERT INTO mybb_op_fichas (fid,nombre) VALUES ($u,'P$u')");
+    rf_dar_actividad($db->link, $u, time() - 86400);
     q("INSERT INTO mybb_users (uid,username) VALUES ($u,'u$u')");
     q("INSERT INTO mybb_op_inventario (objeto_id,uid,cantidad) VALUES ('PPLT2027',$u,20)");
 }

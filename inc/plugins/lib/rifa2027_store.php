@@ -13,6 +13,8 @@ if (!defined('IN_MYBB')) {
 require_once dirname(__FILE__) . '/rifa2027_catalogo.php';
 
 define('OPG_RIFA_INTENTOS_SORTEO', 3);
+define('OPG_RIFA_DIAS_ACTIVIDAD', 30);
+define('OPG_RIFA_FORO_ROL', 10);
 
 /* ------------------------------------------------------------------ */
 /* Utilidades                                                          */
@@ -104,6 +106,27 @@ function opg_rifa_config_compartida()
     $consulta = opg_rifa_q("SELECT * FROM `{$tabla}` WHERE id = 1 LIMIT 1 LOCK IN SHARE MODE");
     $fila = $consulta ? $db->fetch_array($consulta) : null;
     return $fila ?: null;
+}
+
+/**
+ * Actividad en la zona de rol: al menos un post visible, en un tema visible del foro de rol o sus subforos,
+ * en los últimos OPG_RIFA_DIAS_ACTIVIDAD días. Misma definición de "zona de rol" que op/estadisticas.php.
+ */
+function opg_rifa_activo_en_rol($uid, $ahora = null)
+{
+    global $db;
+    $uid = (int)$uid;
+    if ($uid <= 0) {
+        return false;
+    }
+    $ahora = $ahora === null ? time() : (int)$ahora;
+    $desde = $ahora - OPG_RIFA_DIAS_ACTIVIDAD * 86400;
+    $p = $db->table_prefix;
+    $foro = (int)OPG_RIFA_FORO_ROL;
+    $consulta = opg_rifa_q("SELECT p.pid FROM `{$p}posts` p INNER JOIN `{$p}threads` t ON t.tid = p.tid INNER JOIN `{$p}forums` fo ON fo.fid = t.fid"
+        . " WHERE p.uid = '{$uid}' AND p.dateline >= '{$desde}' AND p.dateline <= '{$ahora}' AND p.visible = '1' AND t.visible = '1'"
+        . " AND (fo.fid = '{$foro}' OR FIND_IN_SET({$foro}, fo.parentlist)) LIMIT 1");
+    return $consulta && $db->fetch_array($consulta) ? true : false;
 }
 
 function opg_rifa_papeletas($uid)
@@ -278,6 +301,7 @@ function opg_rifa_resultado_canje($canje, $uid, $tope, $dia)
 {
     return array(
         'premio' => $canje['nombre'],
+        'premio_id' => (int)$canje['premio_id'],
         'tier' => $canje['tier'],
         'canje_id' => (int)$canje['id'],
         'papeletas' => opg_rifa_papeletas($uid),
@@ -323,6 +347,11 @@ function opg_rifa_canjear($uid, $clave, $username = '', $ahora = null, $azar = n
             'pausada' => array('paused', 'La rifa está en pausa.'), 'terminada' => array('finished', 'La rifa ya terminó.'));
         $c = isset($codigos[$config['estado']]) ? $codigos[$config['estado']] : array('not_started', 'La rifa no está disponible.');
         return opg_rifa_respuesta(false, $c[0], $c[1]);
+    }
+
+    if (!opg_rifa_activo_en_rol($uid, $ahora)) {
+        opg_rifa_deshacer();
+        return opg_rifa_respuesta(false, 'inactive', 'Para canjear necesitas haber publicado en la zona de rol en los últimos ' . OPG_RIFA_DIAS_ACTIVIDAD . ' días.');
     }
 
     $tope = (int)$config['tope_diario'];
@@ -399,7 +428,7 @@ function opg_rifa_canjear($uid, $clave, $username = '', $ahora = null, $azar = n
     }
 
     opg_rifa_auditar($uid, $username, 'Canje #' . $canjeId . ': ' . $premio['nombre'] . ' (' . $premio['tier'] . ').');
-    $canje = array('id' => $canjeId, 'nombre' => $premio['nombre'], 'tier' => $premio['tier']);
+    $canje = array('id' => $canjeId, 'premio_id' => $premio['id'], 'nombre' => $premio['nombre'], 'tier' => $premio['tier']);
     return opg_rifa_respuesta(true, 'claimed', 'Has recibido: ' . $premio['nombre'], opg_rifa_resultado_canje($canje, $uid, $tope, $dia));
 }
 
@@ -428,21 +457,25 @@ function opg_rifa_nikas($uid)
     return $fila ? (int)$fila['nika'] : 0;
 }
 
-function opg_rifa_insertar_compra($uid, $nikas, $clave, $ahora)
+function opg_rifa_insertar_compra($uid, $cantidad, $nikas, $clave, $ahora)
 {
     global $db;
     $tabla = opg_rifa_tabla('cambios');
     $claveSql = $db->escape_string($clave);
-    return opg_rifa_q("INSERT INTO `{$tabla}` (uid,sentido,papeletas,nikas,clave,fecha) VALUES ('" . (int)$uid . "','compra',1,'" . (int)$nikas . "','{$claveSql}','" . (int)$ahora . "')") !== false;
+    return opg_rifa_q("INSERT INTO `{$tabla}` (uid,sentido,papeletas,nikas,clave,fecha) VALUES ('" . (int)$uid . "','compra'," . (int)$cantidad . ",'" . (int)$nikas . "','{$claveSql}','" . (int)$ahora . "')") !== false;
 }
 
-/** Compra 1 papeleta por el precio en Nikas. Solo con la rifa en curso. */
-function opg_rifa_comprar_papeleta($uid, $clave, $username = '', $ahora = null)
+/** Compra todas las papeletas en una sola transacción. Solo con la rifa en curso. */
+function opg_rifa_comprar_papeleta($uid, $clave, $username = '', $ahora = null, $cantidad = 1)
 {
     global $db;
     if (!opg_rifa_uid_valido($uid) || !opg_rifa_clave_valida($clave)) {
         return opg_rifa_respuesta(false, 'invalid_request', 'Petición no válida.');
     }
+    if ((!is_int($cantidad) && !is_string($cantidad)) || !preg_match('/^[1-9][0-9]{0,9}$/D', (string)$cantidad) || $cantidad > 4294967295) {
+        return opg_rifa_respuesta(false, 'invalid_request', 'Indica una cantidad entera positiva.');
+    }
+    $cantidad = (int)$cantidad;
     $uid = (int)$uid;
     $ahora = $ahora === null ? time() : (int)$ahora;
     $previo = opg_rifa_cambio_por_clave($uid, $clave);
@@ -461,14 +494,18 @@ function opg_rifa_comprar_papeleta($uid, $clave, $username = '', $ahora = null)
         opg_rifa_deshacer();
         return opg_rifa_respuesta(false, 'not_active', 'Las papeletas solo se pueden comprar mientras la rifa está en curso.');
     }
-    $precio = (int)$config['precio_nikas'];
+    $precio = (int)$config['precio_nikas'] * $cantidad;
+    if ($precio <= 0 || $precio > 4294967295) {
+        opg_rifa_deshacer();
+        return opg_rifa_respuesta(false, 'invalid_request', 'Importe fuera de rango.');
+    }
     $tablaFichas = $db->table_prefix . 'op_fichas';
     $r = opg_rifa_q("UPDATE `{$tablaFichas}` SET nika = nika - {$precio} WHERE fid = '{$uid}' AND nika >= {$precio}");
     if ($r === false || (int)$db->affected_rows() !== 1) {
         opg_rifa_deshacer();
         return opg_rifa_respuesta(false, 'no_nikas', 'No tienes Nikas suficientes.');
     }
-    if (!opg_rifa_dar_papeletas($uid, 1) || !opg_rifa_insertar_compra($uid, $precio, $clave, $ahora)) {
+    if (!opg_rifa_dar_papeletas($uid, $cantidad) || !opg_rifa_insertar_compra($uid, $cantidad, $precio, $clave, $ahora)) {
         opg_rifa_deshacer();
         $repetido = opg_rifa_cambio_por_clave($uid, $clave);
         if ($repetido) {
@@ -480,8 +517,9 @@ function opg_rifa_comprar_papeleta($uid, $clave, $username = '', $ahora = null)
         opg_rifa_deshacer();
         return opg_rifa_respuesta(false, 'busy', 'Inténtalo de nuevo en unos segundos.');
     }
-    opg_rifa_auditar($uid, $username, 'Compra 1 papeleta por ' . $precio . ' Nikas.');
-    return opg_rifa_respuesta(true, 'bought', 'Has comprado 1 papeleta.', array('papeletas' => opg_rifa_papeletas($uid), 'nikas' => opg_rifa_nikas($uid)));
+    $texto = $cantidad === 1 ? '1 papeleta' : $cantidad . ' papeletas';
+    opg_rifa_auditar($uid, $username, 'Compra ' . $texto . ' por ' . $precio . ' Nikas.');
+    return opg_rifa_respuesta(true, 'bought', 'Has comprado ' . $texto . '.', array('papeletas' => opg_rifa_papeletas($uid), 'nikas' => opg_rifa_nikas($uid)));
 }
 
 /* ------------------------------------------------------------------ */

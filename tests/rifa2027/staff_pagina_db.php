@@ -140,6 +140,7 @@ accion($tmp, 'reanudar');
 rf_prueba('reanudada', estado_rifa(), 'en_curso');
 
 $db->write_query("INSERT INTO mybb_op_fichas (fid,nombre,aprobada_por) VALUES (31,'Luffy','staff'),(32,'Zoro','staff')");
+rf_dar_actividad($db->link, 31, time() - 86400);
 $db->write_query("INSERT INTO mybb_op_tirada_cofre (uid,objeto_id) VALUES (31,'+CALPOD'),(31,'+CALPOD'),(32,'+CALPOD'),(33,'+CALPOD')");
 $html = accion($tmp, 'conceder_iniciales');
 rf_cierto('concesión informa', strpos($html, '2 con papeletas nuevas') !== false && strpos($html, '3 papeletas') !== false);

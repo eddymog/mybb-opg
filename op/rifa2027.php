@@ -29,7 +29,7 @@ function rf_http($codigo)
 {
     $mapa = array(
         'invalid_csrf' => 403, 'not_eligible' => 403, 'invalid_request' => 422,
-        'not_started' => 409, 'paused' => 409, 'finished' => 409, 'quota_reached' => 409, 'no_tickets' => 409,
+        'not_started' => 409, 'inactive' => 403, 'paused' => 409, 'finished' => 409, 'quota_reached' => 409, 'no_tickets' => 409,
         'not_active' => 409, 'no_nikas' => 409,
         'delivery_failed' => 500, 'busy' => 503,
     );
@@ -37,6 +37,7 @@ function rf_http($codigo)
 }
 
 $uid = (int)$mybb->user['uid'];
+header('Cache-Control: no-store');
 $pideJson = $_SERVER['REQUEST_METHOD'] === 'POST';
 
 if ($uid <= 0) {
@@ -69,12 +70,24 @@ if ($pideJson) {
     if ($accion === 'canjear') {
         $r = opg_rifa_canjear($uid, $clave, $usuario);
     } elseif ($accion === 'comprar') {
-        $r = opg_rifa_comprar_papeleta($uid, $clave, $usuario);
+        $cantidad = $mybb->get_input('cantidad');
+        // Las páginas anteriores enviaban la compra individual sin cantidad.
+        if ($cantidad === '' && !isset($mybb->input['cantidad'])) {
+            $cantidad = 1;
+        }
+        $r = opg_rifa_comprar_papeleta($uid, $clave, $usuario, null, $cantidad);
     } else {
         $r = opg_rifa_respuesta(false, 'invalid_request', 'Acción no reconocida.');
     }
     if ($r['success'] && is_array($r['data'])) {
         $p = opg_rifa_panel_jugador($uid);
+        if ($accion === 'canjear') {
+            $premios = opg_rifa_premios_listar();
+            $arte = opg_rifa_ilustraciones($premios);
+            $r['data']['imagen'] = $arte[$r['data']['premio_id']]['url'] ?? '';
+            unset($r['data']['premio_id']);
+            $r['data']['rareza'] = opg_rifa_tiers()[$r['data']['tier']]['nombre'];
+        }
         $r['data']['cupo_restante'] = $p['cupo_restante'];
         $r['data']['nikas'] = $p['nikas'];
         $r['data']['estado'] = $p['estado'];
@@ -108,7 +121,8 @@ if (!isset($secciones[$seccion])) {
 $panel = opg_rifa_panel_jugador($uid);
 $postKey = rf_e($mybb->post_code);
 $estadoTexto = array('sin_iniciar' => 'Sin iniciar', 'en_curso' => 'En curso', 'pausada' => 'En pausa', 'terminada' => 'Terminada');
-$unidades = opg_rifa_resumen_unidades();
+$catalogo = opg_rifa_premios_listar();
+$unidades = opg_rifa_resumen_unidades($catalogo);
 $acentos = array(
     'comun' => 'var(--opg-gris-bloqueado)', 'infrecuente' => 'var(--opg-verde-exito)', 'raro' => 'var(--opg-azul)',
     'mitico' => 'var(--opg-morado)', 'legendario' => 'var(--opg-dorado)',
@@ -125,11 +139,42 @@ $banner = '<img class="rf-banner" src="/images/op/eventos/' . rf_e($secciones[$s
 $resumen = '<div class="barra-espacio-op rf-saldo"><span>' . $rfIcono('ticket') . ' Papeletas <strong data-rf="papeletas">' . (int)$panel['papeletas'] . '</strong></span>'
     . '<span>' . $rfIcono('moneda') . ' Nikas <strong data-rf="nikas">' . (int)$panel['nikas'] . '</strong></span>'
     . '<span>' . $rfIcono('regalo') . ' Cupo diario <strong><span data-rf="cupo">' . (int)$panel['cupo_restante'] . '</span> / ' . (int)$panel['tope'] . '</strong></span></div>';
+$rfArte = opg_rifa_ilustraciones($catalogo);
+$rfImagen = function ($url, $alternativa) {
+    return '<span class="rf-imagen">' . $alternativa . ($url === '' ? '' : '<img src="' . rf_e($url) . '" alt="" loading="lazy" referrerpolicy="no-referrer">') . '</span>';
+};
+$rfObjeto = function ($id) use ($rfArte, $rfImagen, $rfIcono) {
+    $obj = $rfArte[$id] ?? array();
+    $simbolo = array('nikas' => 'N', 'berries' => 'B', 'experiencia' => 'EXP', 'puntos_oficio' => 'PO');
+    return $rfImagen($obj['url'] ?? '', $simbolo[$obj['tipo'] ?? ''] ?? $rfIcono('regalo'));
+};
+$rfAvatar = function ($fila) use ($rfImagen) {
+    return $rfImagen(opg_rifa_url_imagen($fila['avatar1']), '★');
+};
+$rfBoleto = $rfImagen($rfArte[0]['url'], $rfIcono('ticket'));
+$rfTiers = opg_rifa_tiers();
+$rfLista = function ($filas, $vacio, $personal = false) use ($rfObjeto, $rfAvatar, $acentos, $rfTiers) {
+    if (!$filas) {
+        return '<p class="rf-vacio">' . rf_e($vacio) . '</p>';
+    }
+    $html = '<ul class="rf-lista">';
+    foreach ($filas as $f) {
+        $tier = $f['tier'];
+        $autor = $personal ? '' : $rfAvatar($f) . '<strong>' . rf_e($f['personaje'] ?: 'Personaje') . '</strong>';
+        $html .= '<li style="--rf-acento:' . $acentos[$tier] . '">' . $autor . $rfObjeto($f['premio_id'])
+            . '<span><b>' . rf_e($f['nombre']) . '</b><small>' . rf_e($rfTiers[$tier]['nombre']) . '</small></span>'
+            . '<time>' . date('d/m · H:i', (int)$f['fecha']) . '</time></li>';
+    }
+    return $html . '</ul>';
+};
+$resumen .= '<div class="rf-progreso"><b>Premios limitados disponibles</b>'
+    . '<progress aria-label="Premios limitados disponibles" max="' . max(1, $unidades['iniciales']) . '" value="' . $unidades['restantes'] . '"></progress>'
+    . '<strong>' . $unidades['restantes'] . ' de ' . $unidades['iniciales'] . '</strong></div>';
 $resultado = '<div id="rf-resultado" class="rf-resultado" role="status"></div>';
 $cuerpo = '';
 if ($seccion === 'canjear') {
     $motivo = opg_rifa_motivo_sin_canje($panel);
-    $cuerpo = '<section class="rf-billete"><div class="rf-sorteo">'
+    $cuerpo = '<section class="rf-billete"><div class="rf-sorteo"><div class="rf-deseo">' . $rfBoleto . '<b>Deseo · 2027</b></div>'
         . '<h2>Canjear una papeleta</h2><p>Cada papeleta te da un premio al azar.</p>'
         . '<button type="button" class="btn-op btn-op--primario" id="rf-canjear" data-accion="canjear"' . ($motivo !== '' ? ' disabled' : '') . '>' . $rfIcono('ticket') . ' Canjear 1 papeleta</button>'
         . '<p id="rf-motivo"' . ($motivo === '' ? ' hidden' : '') . '>' . rf_e($motivo) . '</p>' . $resultado . '</div>'
@@ -141,74 +186,100 @@ if ($seccion === 'canjear') {
     $cuerpo .= '</div><span>El cupo se renueva en</span><b id="rf-cuenta" data-reinicio="' . (int)$panel['reinicio'] . '" data-ahora="' . (int)$panel['ahora'] . '">--:--:--</b>'
         . '<small>06:00, hora de Madrid</small></div></section>'
         . '<p class="rf-nota">Los canjes diarios no se acumulan. Tus papeletas se conservan hasta que las uses. La rifa termina cuando se entrega el último premio limitado.</p>';
+    $historial = opg_rifa_historial($uid);
+    $cuerpo .= '<section class="rf-caja"><h2 class="rf-seccion-titulo">Mis premios</h2>'
+        . $rfLista(array_slice($historial, 0, 5), 'Todavía no has canjeado ninguna papeleta.', true);
+    if (count($historial) > 5) {
+        $cuerpo .= '<details><summary>Ver premios anteriores</summary>' . $rfLista(array_slice($historial, 5), '', true) . '</details>';
+    }
+    $cuerpo .= '</section>';
 } elseif ($seccion === 'premios') {
-    $cuerpo .= '<section class="rf-caja"><h2 class="rf-seccion-titulo">Premios y probabilidades</h2>'
-        . '<p class="rf-nota">Primero se sortea el tier y luego el premio. Los tiers agotados salen del sorteo.'
-        . ' Quedan <strong>' . (int)$unidades['restantes'] . '</strong> de <strong>' . (int)$unidades['iniciales'] . '</strong> premios limitados.</p>';
-    foreach (opg_rifa_premios_publicos() as $tier => $g) {
+    $cuerpo = '<p>Primero se sortea la rareza y luego el premio. Cada porcentaje indica tu probabilidad por canje. Las rarezas agotadas salen del sorteo.</p>';
+    if (!$catalogo) {
+        $cuerpo .= '<p class="rf-vacio">Todavía no hay premios en el catálogo.</p>';
+    }
+    foreach (array_reverse(opg_rifa_premios_publicos($catalogo)) as $tier => $g) {
         if (!$g['premios']) {
             continue;
         }
-        $pesoActual = array_sum(array_column($g['premios'], 'probabilidad'));
-        $filas = '';
+        $peso = array_sum(array_column($g['premios'], 'probabilidad'));
+        $cuerpo .= '<section class="rf-caja" style="--rf-acento:' . $acentos[$tier] . '"><h2 class="rf-seccion-titulo">'
+            . rf_e($g['nombre']) . ' (' . $pct($peso) . ')</h2><div class="rf-coleccion">';
         foreach ($g['premios'] as $p) {
-            $disp = $p['ilimitado'] ? 'Ilimitado' : ($p['agotado'] ? '<span class="rf-mal">Agotado</span>' : 'Quedan ' . (int)$p['restantes'] . ' de ' . (int)$p['iniciales']);
-            $filas .= '<tr' . ($p['agotado'] ? ' class="rf-agotado"' : '') . '><td><strong>' . rf_e($p['nombre']) . '</strong><br><small>' . rf_e($p['entrega']) . '</small></td><td>' . $disp . '</td><td>' . rf_e($pct($p['probabilidad'])) . '</td></tr>';
+            $detalle = $rfArte[$p['id']]['texto'];
+            $stock = $p['ilimitado'] ? 'Ilimitado' : 'Quedan ' . $p['restantes'] . ' de ' . $p['iniciales'];
+            $cuerpo .= '<article class="rf-carta' . ($p['agotado'] ? ' rf-agotado' : '') . '"><div class="rf-arte">' . $rfObjeto($p['id'])
+                . ($p['agotado'] ? '<b>Agotado</b>' : '') . '</div><h3>' . rf_e($p['nombre']) . '</h3>'
+                . '<span>' . rf_e($p['entrega']) . '</span>'
+                . ($detalle === '' ? '' : '<details><summary>Descripción</summary><p>' . rf_e($detalle) . '</p></details>')
+                . '<div class="rf-stock"><span>' . $stock . '</span><b>' . $pct($p['probabilidad']) . '</b></div>'
+                . ($p['ilimitado'] ? '' : '<progress aria-label="' . rf_e($stock) . '" max="' . max(1, $p['iniciales']) . '" value="' . $p['restantes'] . '"></progress>') . '</article>';
         }
-        $cuerpo .= '<div class="rf-grupo" style="--rf-acento: ' . $acentos[$tier] . ';"><div class="barra-op bbox rf-grupo-barra"><span class="barra-texto-op">' . rf_e($g['nombre']) . ' (' . $pct($pesoActual) . ')</span></div>'
-            . '<div class="barra-espacio-op bbox rf-grupo-cuerpo"><div class="rf-scroll"><table class="rf-tabla"><thead><tr><th>Premio</th><th>Disponibilidad</th><th>Probabilidad</th></tr></thead><tbody>' . $filas . '</tbody></table></div></div></div>';
+        $cuerpo .= '</div></section>';
     }
-    if (empty($filas)) {
-        $cuerpo .= '<p class="opg-vacio">Todavía no hay premios en el catálogo.</p>';
-    }
-    $cuerpo .= '</section>';
 } elseif ($seccion === 'tienda') {
-    $puedeComprar = opg_rifa_estado_permite($panel['estado'], 'comprar') && $panel['nikas'] >= $panel['precio'];
-    $motivoCompra = !opg_rifa_estado_permite($panel['estado'], 'comprar') ? 'Las papeletas solo se pueden comprar mientras la rifa está en curso.'
-        : ($panel['nikas'] < $panel['precio'] ? 'No tienes Nikas suficientes.' : '');
     $precio = (int)$panel['precio'];
+    $abierta = $panel['estado'] === 'en_curso' && $precio > 0;
+    $maximo = $abierta ? intdiv(max(0, $panel['nikas']), $precio) : 0;
+    $bloqueado = $maximo ? '' : ' disabled';
     $cuerpo = '<section class="rf-tienda opg-card"><h2>Comprar papeletas</h2>'
-        . '<p>Por ' . $precio . ' Nikas recibes una papeleta. Puedes comprar tantas como quieras mientras dure la rifa.</p>'
-        . '<p id="rf-motivo-compra"' . ($motivoCompra === '' ? ' hidden' : '') . '>' . rf_e($motivoCompra) . '</p>'
-        . '<button type="button" class="btn-op btn-op--primario" id="rf-comprar" data-accion="comprar" data-precio="' . $precio . '"' . ($puedeComprar ? '' : ' disabled') . '>Comprar 1 por ' . $precio . ' Nikas</button></section>' . $resultado;
+        . '<div class="rf-cambio"><div><b class="rf-moneda">N</b>' . $precio . ' Nikas</div><span aria-hidden="true">→</span><div>' . $rfBoleto . '1 papeleta</div></div>'
+        . '<label for="rf-cantidad">Cantidad de papeletas</label><div class="rf-pasos">'
+        . '<button type="button" data-paso="-1" aria-label="Restar una" disabled>−</button>'
+        . '<input id="rf-cantidad" type="number" inputmode="numeric" min="1" max="' . max(1, $maximo) . '" value="1"' . $bloqueado . '>'
+        . '<button type="button" data-paso="1" aria-label="Sumar una"' . ($maximo > 1 ? '' : ' disabled') . '>+</button></div>'
+        . '<p id="rf-saldo-final" aria-live="polite"></p><p id="rf-motivo-compra"' . ($maximo ? ' hidden' : '') . '>'
+        . ($abierta ? 'No tienes Nikas suficientes.' : 'Solo puedes comprar durante la rifa.') . '</p>'
+        . '<button type="button" class="btn-op btn-op--primario" id="rf-comprar" data-accion="comprar" data-precio="' . $precio . '"' . $bloqueado . '>Comprar por ' . $precio . ' Nikas</button>'
+        . '<small>La compra es definitiva. El cupo diario solo se aplica a los canjes.</small>' . $resultado . '</section>';
 } else {
-    $s = opg_rifa_estadisticas($uid);
-    $teselas = '';
-    foreach (opg_rifa_tiers() as $tier => $info) {
-        $teselas .= '<div class="rf-tier" style="--rf-acento: ' . $acentos[$tier] . ';"><span class="rf-tier-nombre">' . rf_e($info['nombre']) . '</span><span class="rf-tier-pct">' . (int)$s['por_tier'][$tier]
-            . '</span><span class="rf-tier-dato">canjes (tuyos: ' . (int)$s['mios'][$tier] . ')</span></div>';
-    }
-    $lista = function ($filas, $vacio) use ($secciones) {
-        if (!$filas) {
-            return '<p class="opg-vacio">' . rf_e($vacio) . '</p>';
+    $s = opg_rifa_estadisticas($uid, $mybb->get_input('pagina'));
+    $cuerpo = '<div class="rf-chips"><span>Canjes totales: <strong>' . $s['canjes'] . '</strong></span>'
+        . '<span>Participantes: <strong>' . $s['personas'] . '</strong></span><span>Tus canjes: <strong>' . $s['mis_canjes'] . '</strong></span>'
+        . '<span>Tu puesto por canjes <strong>' . ($s['posicion'] ? '#' . $s['posicion'] : 'Sin puesto') . '</strong></span></div>'
+        . '<h2 class="rf-seccion-titulo">Podio de premios legendarios</h2>';
+    if (!$s['podio']) {
+        $cuerpo .= '<p class="rf-vacio">El primer premio legendario abrirá el podio.</p>';
+    } else {
+        $cuerpo .= '<ol class="rf-podio">';
+        foreach ($s['podio'] as $i => $jugador) {
+            $cuerpo .= '<li><b>#' . ($i + 1) . '</b>' . $rfAvatar($jugador) . '<strong>' . rf_e($jugador['personaje'] ?: 'Personaje')
+                . '</strong>' . (int)$jugador['legendarios'] . ((int)$jugador['legendarios'] === 1 ? ' legendario' : ' legendarios') . '</li>';
         }
-        $html = '<ul class="rf-lista-plana">';
-        foreach ($filas as $f) {
-            $html .= '<li><strong>' . rf_e($f['personaje'] !== null && $f['personaje'] !== '' ? $f['personaje'] : 'Un personaje') . '</strong> obtuvo <strong>' . rf_e($f['nombre']) . '</strong> <small>(' . rf_e(date('d/m H:i', (int)$f['fecha'])) . ')</small></li>';
-        }
-        return $html . '</ul>';
-    };
-    $ranking = '';
-    foreach ($s['ranking'] as $i => $f) {
-        $ranking .= '<tr><td>' . ($i + 1) . '</td><td>' . rf_e($f['personaje'] !== null && $f['personaje'] !== '' ? $f['personaje'] : 'Un personaje') . '</td><td>' . (int)$f['n'] . '</td></tr>';
+        $cuerpo .= '</ol>';
     }
-    $cuerpo .= '<section class="rf-caja"><h2 class="rf-seccion-titulo">Resumen</h2><div class="rf-chips"><span class="rf-total">Canjes totales: <strong>' . (int)$s['canjes'] . '</strong></span>'
-        . '<span class="rf-total">Participantes: <strong>' . (int)$s['personas'] . '</strong></span>'
-        . '<span class="rf-total">Premios restantes: <strong>' . (int)$unidades['restantes'] . ' de ' . (int)$unidades['iniciales'] . '</strong></span>'
-        . '<span class="rf-total">Tus canjes: <strong>' . (int)$s['mis_canjes'] . '</strong></span></div></section>'
-        . '<section class="rf-caja"><h2 class="rf-seccion-titulo">Canjes por tier</h2><div class="rf-tiers">' . $teselas . '</div></section>'
-        . '<section class="rf-caja"><h2 class="rf-seccion-titulo">Premios míticos y legendarios</h2>' . $lista($s['raros'], 'Todavía no ha salido ningún premio Mítico ni Legendario.') . '</section>'
-        . '<section class="rf-caja"><h2 class="rf-seccion-titulo">Últimos premios</h2>' . $lista($s['ultimos'], 'Todavía no hay canjes.') . '</section>'
-        . '<section class="rf-caja"><h2 class="rf-seccion-titulo">Clasificación por canjes</h2>' . ($ranking === '' ? '<p class="opg-vacio">Todavía no hay canjes.</p>'
-            : '<div class="rf-scroll"><table class="rf-tabla"><thead><tr><th>#</th><th>Personaje</th><th>Canjes</th></tr></thead><tbody>' . $ranking . '</tbody></table></div>') . '</section>';
+    $cuerpo .= '<section class="rf-caja"><h2 class="rf-seccion-titulo">Premios por rareza</h2><div class="rf-grafico">';
+    foreach (array_reverse($rfTiers) as $tier => $info) {
+        $cuerpo .= '<div style="--rf-acento:' . $acentos[$tier] . '"><b>' . rf_e($info['nombre']) . '</b>'
+            . '<progress aria-label="' . rf_e($info['nombre']) . '" max="' . max(1, $s['canjes']) . '" value="' . $s['por_tier'][$tier] . '"></progress>'
+            . '<span>' . $s['por_tier'][$tier] . ' en total · ' . $s['mios'][$tier] . ' tuyos</span></div>';
+    }
+    $cuerpo .= '</div></section><h2 class="rf-seccion-titulo">Clasificación por canjes</h2>';
+    $cuerpo .= !$s['ranking'] ? '<p class="rf-vacio">Todavía no hay canjes.</p>' : '<ol class="rf-ranking">';
+    foreach ($s['ranking'] as $i => $jugador) {
+        $cuerpo .= '<li><b>#' . ($i + 1) . '</b>' . $rfAvatar($jugador) . '<strong>' . rf_e($jugador['personaje'] ?: 'Personaje') . '</strong><span>' . (int)$jugador['n'] . ' canjes</span></li>';
+    }
+    $cuerpo .= ($s['ranking'] ? '</ol>' : '') . '<h2 class="rf-seccion-titulo">Míticos y legendarios</h2>' . $rfLista($s['raros'], 'Aún no hay premios de estas rarezas.')
+        . '<h2 class="rf-seccion-titulo" id="rf-ultimos">Últimos premios</h2>' . $rfLista($s['ultimos'], 'Todavía no hay canjes.');
+    foreach (array(-1 => 'Anteriores', 1 => 'Siguientes') as $paso => $texto) {
+        $paginaDestino = $s['pagina'] + $paso;
+        if ($paginaDestino >= 1 && $paginaDestino <= ceil($s['canjes'] / 25)) {
+            $cuerpo .= '<a class="opg-chip" href="?seccion=estadisticas&amp;pagina=' . $paginaDestino . '#rf-ultimos">' . $texto . '</a>';
+        }
+    }
+}
+if ($seccion === 'canjear' || $seccion === 'tienda') {
+    $cuerpo .= '<dialog id="rf-dialogo" aria-labelledby="rf-pregunta"><form method="dialog"><div id="rf-emblema"></div>'
+        . '<h2 id="rf-pregunta"></h2><p id="rf-detalle"></p><div class="rf-decision"><button value="cancelar" class="opg-chip">Cancelar</button>'
+        . '<button value="aceptar" class="btn-op btn-op--primario">Confirmar</button></div></form></dialog>';
 }
 
 $pagina = '<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rifa de Año Nuevo 2027</title>' . $headerinclude
-    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=3"></head><body>' . $header
+    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=4"></head><body>' . $header
     . '<div class="indice rifa-publica"><div class="mainBackground"><div class="secondBackground"><div class="thirdBackground">'
     . '<div><div class="barra-op rf-titulo"><h1 class="barra-texto-op">Rifa de Año Nuevo 2027</h1>'
     . '<span class="rf-estado">' . rf_e($estadoTexto[$panel['estado']]) . '</span></div>' . $resumen . '</div>'
     . '<nav id="rf-menu" class="rf-tabs" aria-label="Secciones de la rifa">' . $rfTabs . '</nav>'
     . $banner . '<div id="rf-app" data-estado="' . rf_e($panel['estado']) . '" data-postkey="' . $postKey . '">' . $cuerpo . '</div>'
-    . '</div></div></div></div><script src="/jscripts/rifa2027.js?v=3"></script>' . $footer . '</body></html>';
+    . '</div></div></div></div><script src="/jscripts/rifa2027.js?v=4"></script>' . $footer . '</body></html>';
 output_page($pagina);

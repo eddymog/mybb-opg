@@ -94,6 +94,7 @@ CREATE TABLE mybb_op_objetos (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     objeto_id VARCHAR(255) NOT NULL,
     nombre TEXT,
+    imagen TEXT, descripcion TEXT,
     tier INT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE mybb_op_inventario (
@@ -106,6 +107,7 @@ CREATE TABLE mybb_op_inventario (
 CREATE TABLE mybb_op_fichas (
     fid INT UNSIGNED NOT NULL PRIMARY KEY,
     nombre VARCHAR(120) NOT NULL DEFAULT '',
+    avatar1 TEXT,
     berries BIGINT NOT NULL DEFAULT 0,
     nika INT NOT NULL DEFAULT 0,
     puntos_oficio INT NOT NULL DEFAULT 0,
@@ -117,6 +119,24 @@ CREATE TABLE mybb_op_tirada_cofre (
     uid INT UNSIGNED NOT NULL,
     objeto_id VARCHAR(255) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE mybb_forums (
+    fid INT UNSIGNED NOT NULL PRIMARY KEY,
+    parentlist VARCHAR(255) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE mybb_threads (
+    tid INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    fid INT UNSIGNED NOT NULL,
+    visible TINYINT NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE mybb_posts (
+    pid INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    tid INT UNSIGNED NOT NULL,
+    uid INT UNSIGNED NOT NULL,
+    dateline INT UNSIGNED NOT NULL,
+    visible TINYINT NOT NULL DEFAULT 1,
+    KEY idx_uid (uid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO mybb_forums (fid,parentlist) VALUES (10,'10'),(11,'10,11'),(20,'20');
 CREATE TABLE mybb_users (
     uid INT UNSIGNED NOT NULL PRIMARY KEY,
     username VARCHAR(120) NOT NULL DEFAULT '',
@@ -136,6 +156,14 @@ CREATE TABLE mybb_users (
         }
     }
     return $servidor;
+}
+
+/** Da actividad a una persona: un post en el foro $fid (10 = zona de rol, 11 = subforo de rol, 20 = fuera de rol). */
+function rf_dar_actividad($link, $uid, $fecha, $fid = 10, $postVisible = 1, $temaVisible = 1)
+{
+    mysqli_query($link, "INSERT INTO mybb_threads (fid,visible) VALUES ({$fid},{$temaVisible})");
+    $tid = mysqli_insert_id($link);
+    mysqli_query($link, "INSERT INTO mybb_posts (tid,uid,dateline,visible) VALUES ({$tid},{$uid}," . (int)$fecha . ",{$postVisible})");
 }
 
 function rf_terminar($etiqueta)

@@ -4,10 +4,13 @@ require_once __DIR__ . '/harness_db.php';
 $db = rf_preparar_base('opg_rifa2027_alm');
 require_once MYBB_ROOT . 'inc/plugins/lib/rifa2027_store.php';
 
+$T0 = strtotime('2027-01-05 12:00:00 Europe/Madrid');
 function q($sql) { global $db; return $db->write_query($sql); }
 function una($sql) { global $db; $r = $db->fetch_array($db->write_query($sql)); return $r ? array_values($r)[0] : null; }
 function inv($uid, $id) { return (int)una("SELECT COALESCE(SUM(cantidad),0) FROM mybb_op_inventario WHERE uid=$uid AND objeto_id='$id'"); }
 function ficha($uid, $nikas = 0, $aprob = 'staff', $muerto = 'NULL') {
+    global $db, $T0;
+    rf_dar_actividad($db->link, $uid, $T0 - 86400);
     q("REPLACE INTO mybb_op_fichas (fid,nombre,nika,aprobada_por,muerto) VALUES ($uid,'P$uid',$nikas,'$aprob',$muerto)");
     q("REPLACE INTO mybb_users (uid,username) VALUES ($uid,'u$uid')");
 }
@@ -18,7 +21,6 @@ function premio($tier, $tipo, $obj, $cant, $uni, $ilim = 0, $extras = null) {
        VALUES ('$tier',10,'Premio $obj','$tipo','$obj',$cant,$e,$ilim,$uni,$uni)");
     return (int)$db->insert_id();
 }
-$T0 = strtotime('2027-01-05 12:00:00 Europe/Madrid');
 $k = 0;
 function clave() { global $k; return sprintf('clave-%08d', ++$k); }
 $siempre1 = function ($min, $max) { return $min; };
@@ -115,6 +117,34 @@ rf_prueba('ficha sin aprobar no participa', opg_rifa_canjear(6, clave(), 'u6', $
 ficha(7, 0, 'staff', "'1'");
 rf_prueba('personaje muerto no participa', opg_rifa_canjear(7, clave(), 'u7', $T0)['code'], 'not_eligible');
 rf_prueba('uid sin ficha', opg_rifa_canjear(99, clave(), 'x', $T0)['code'], 'not_eligible');
+
+/* Actividad en la zona de rol (últimos 30 días) */
+$ini = function ($uid) { ficha($uid); q("INSERT INTO mybb_op_inventario (objeto_id,uid,cantidad) VALUES ('PPLT2027',$uid,3)"); q("DELETE FROM mybb_posts WHERE uid=$uid"); };
+$ini(60);
+rf_prueba('sin ningún post no canjea', opg_rifa_canjear(60, clave(), 'u60', $T0, $siempre1)['code'], 'inactive');
+rf_prueba('inactivo: no gasta papeleta', inv(60, 'PPLT2027'), 3);
+rf_prueba('inactivo: sin canje registrado', (int)una('SELECT COUNT(*) FROM mybb_op_rifa2027_canjes WHERE uid=60'), 0);
+rf_dar_actividad($db->link, 60, $T0 - 31 * 86400);
+rf_prueba('post de hace 31 días no vale', opg_rifa_canjear(60, clave(), 'u60', $T0, $siempre1)['code'], 'inactive');
+rf_dar_actividad($db->link, 60, $T0 - 5 * 86400, 20);
+rf_prueba('post fuera de la zona de rol no vale', opg_rifa_canjear(60, clave(), 'u60', $T0, $siempre1)['code'], 'inactive');
+rf_dar_actividad($db->link, 60, $T0 - 5 * 86400, 10, 0);
+rf_prueba('post no visible no vale', opg_rifa_canjear(60, clave(), 'u60', $T0, $siempre1)['code'], 'inactive');
+rf_dar_actividad($db->link, 60, $T0 - 5 * 86400, 10, 1, 0);
+rf_prueba('tema no visible no vale', opg_rifa_canjear(60, clave(), 'u60', $T0, $siempre1)['code'], 'inactive');
+rf_dar_actividad($db->link, 60, $T0 + 3600, 10);
+rf_prueba('post posterior al momento del canje no vale', opg_rifa_canjear(60, clave(), 'u60', $T0, $siempre1)['code'], 'inactive');
+rf_dar_actividad($db->link, 60, $T0 - 29 * 86400, 11);
+rf_prueba('post hace 29 días en un subforo de rol sí vale', opg_rifa_canjear(60, clave(), 'u60', $T0, $siempre1)['code'], 'claimed');
+$ini(61);
+rf_dar_actividad($db->link, 61, $T0 - 30 * 86400 + 60, 10);
+rf_prueba('justo dentro de los 30 días vale', opg_rifa_canjear(61, clave(), 'u61', $T0, $siempre1)['code'], 'claimed');
+$ini(62);
+rf_dar_actividad($db->link, 62, $T0 - 30 * 86400 - 60, 10);
+rf_prueba('justo fuera de los 30 días no vale', opg_rifa_canjear(62, clave(), 'u62', $T0, $siempre1)['code'], 'inactive');
+q("UPDATE mybb_op_fichas SET nika=10 WHERE fid=62");
+rf_prueba('inactivo sí puede comprar papeletas', opg_rifa_comprar_papeleta(62, clave(), 'u62', $T0)['code'], 'bought');
+rf_cierto('activo_en_rol es consultable', opg_rifa_activo_en_rol(61, $T0) === true && opg_rifa_activo_en_rol(62, $T0) === false && opg_rifa_activo_en_rol(0, $T0) === false);
 
 /* Cupo diario y reinicio 06:00 Madrid */
 ficha(8, 0);

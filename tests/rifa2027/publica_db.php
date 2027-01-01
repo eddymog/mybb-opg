@@ -10,8 +10,8 @@ class MyBB {
     const INPUT_INT = 1;
     public $user = array('uid' => 0, 'username' => '');
     public $post_code = 'clave-ok';
-    public $entrada = array();
-    public function get_input($k, $t = 0) { $v = isset($this->entrada[$k]) ? $this->entrada[$k] : ''; return $t === self::INPUT_INT ? (int)$v : (string)$v; }
+    public $input = array();
+    public function get_input($k, $t = 0) { $v = isset($this->input[$k]) ? $this->input[$k] : ''; return $t === self::INPUT_INT ? (int)$v : (string)$v; }
 }
 function error_no_permission() { throw new RuntimeException('sin permiso'); }
 function verify_post_check($c, $r = false) { return $c === 'clave-ok'; }
@@ -33,7 +33,7 @@ function correr($uid, $metodo, $entrada)
     file_put_contents($tmp, preg_replace('/\brf_(e|respuesta_json|http)\b/', 'rfp' . $n . '_$1', $GLOBALS['fuente']));
     $mybb = new MyBB();
     $mybb->user = array('uid' => $uid, 'username' => 'Jugador' . $uid);
-    $mybb->entrada = $entrada;
+    $mybb->input = $entrada;
     $_SERVER['REQUEST_METHOD'] = $metodo;
     $header = '<!--H-->'; $headerinclude = '<!--HI-->'; $footer = '<!--F-->';
     $GLOBALS['salida'] = null;
@@ -50,6 +50,8 @@ $post = function ($a, $extra = array()) { return array_merge(array('my_post_key'
 
 q("INSERT INTO mybb_op_fichas (fid,nombre,nika) VALUES (1,'Luffy <i>',20),(2,'Zoro',0)");
 q("INSERT INTO mybb_op_fichas (fid,nombre,aprobada_por) VALUES (3,'Pendiente','sin_aprobar')");
+rf_dar_actividad($db->link, 1, time() - 86400);
+rf_dar_actividad($db->link, 2, time() - 86400);
 q("INSERT INTO mybb_op_inventario (objeto_id,uid,cantidad) VALUES ('PPLT2027',1,3)");
 
 /* Acceso */
@@ -113,6 +115,18 @@ rf_prueba('mantiene las papeletas', opg_rifa_papeletas(1), 3);
 rf_prueba('solo se registra la compra', (int)una('SELECT COUNT(*) FROM mybb_op_rifa2027_cambios WHERE uid=1'), 1);
 rf_prueba('comprar sin Nikas', json_de(2, $post('comprar'))['code'], 'no_nikas');
 
+$lote = $post('comprar', array('cantidad' => '3'));
+foreach (array('', '0', '-2', '1.5', '1e1', '90000000000000000000') as $cantidad) {
+    rf_prueba('cantidad inválida ' . $cantidad, json_de(1, $post('comprar', array('cantidad' => $cantidad)))['code'], 'invalid_request');
+}
+rf_prueba('sin saldo para el lote', json_de(1, $post('comprar', array('cantidad' => '4')))['code'], 'no_nikas');
+rf_prueba('compra en lote', json_de(1, $lote)['code'], 'bought');
+rf_prueba('repetir compra en lote', json_de(1, $lote)['code'], 'duplicate');
+rf_prueba('saldo tras el lote', array(opg_rifa_nikas(1), opg_rifa_papeletas(1)), array(0, 6));
+rf_prueba('registro del lote', una("SELECT CONCAT(papeletas, '/', nikas) FROM mybb_op_rifa2027_cambios ORDER BY id DESC LIMIT 1"), '3/15');
+rf_cierto('historial personal', strpos(correr(1, 'GET', array()), 'Mis premios') !== false);
+rf_cierto('historial privado', strpos(correr(2, 'GET', array()), 'Todavía no has canjeado') !== false);
+
 /* Estadísticas */
 $html = correr(1, 'GET', array('seccion' => 'estadisticas'));
 rf_cierto('estadísticas: ranking con el personaje escapado', strpos($html, 'Luffy &lt;i&gt;') !== false && strpos($html, 'Luffy <i>') === false);
@@ -133,11 +147,51 @@ rf_prueba('sexto canje del día rechazado', $r['code'], 'quota_reached');
 $html = correr(1, 'GET', array());
 rf_cierto('página avisa del cupo agotado', strpos($html, 'ya usaste tus 5 canjes') !== false && preg_match('/id="rf-canjear"[^>]*disabled/', $html) === 1);
 
+/* Sin actividad en la zona de rol */
+q("INSERT INTO mybb_op_fichas (fid,nombre) VALUES (6,'Dormido')");
+q("INSERT INTO mybb_op_inventario (objeto_id,uid,cantidad) VALUES ('PPLT2027',6,4)");
+$r = json_de(6, $post('canjear'));
+rf_prueba('sin actividad: canje rechazado', array($r['success'], $r['code']), array(false, 'inactive'));
+rf_prueba('sin actividad: no se gasta la papeleta', (int)una("SELECT cantidad FROM mybb_op_inventario WHERE uid=6 AND objeto_id='PPLT2027'"), 4);
+$html = correr(6, 'GET', array());
+rf_cierto('sin actividad: la página lo explica y bloquea el botón', strpos($html, 'zona de rol en los últimos 30 días') !== false && preg_match('/id="rf-canjear"[^>]*disabled|disabled[^>]*id="rf-canjear"/', $html) === 1);
+rf_dar_actividad($db->link, 6, time() - 3600);
+rf_prueba('al publicar en rol ya puede canjear', json_de(6, $post('canjear'))['success'], true);
+
 /* Pausa y fin */
 opg_rifa_pausar();
 rf_prueba('pausada: no canjea', json_de(1, $post('canjear'))['code'], 'paused');
 $html = correr(1, 'GET', array());
 rf_cierto('pausada: aviso', strpos($html, 'en pausa') !== false);
+
+/* Clasificación, paginación y arte del catálogo. Aislar los canjes del caso de cupo. */
+q("UPDATE mybb_op_rifa2027_canjes SET revertido=1");
+q("INSERT INTO mybb_op_fichas (fid,nombre,muerto) VALUES (4,'Inactivo','1'),(5,'Marina','0')");
+foreach (array(1 => 2, 2 => 1, 3 => 6, 4 => 5, 5 => 3) as $persona => $total) {
+    for ($i = 0; $i < $total; $i++) {
+        q("INSERT INTO mybb_op_rifa2027_canjes(uid,premio_id,tier,nombre,dia_evento,clave,fecha)
+            VALUES ($persona,1,'legendario','Premio','2027-01-01','podio-$persona-$i',100)");
+    }
+}
+q("UPDATE mybb_op_rifa2027_canjes SET revertido=1 WHERE clave='podio-1-0'");
+$stats = opg_rifa_estadisticas(1);
+rf_prueba('podio sin inactivos ni revertidos', array_map('intval', array_column($stats['podio'], 'uid')), array(5, 1, 2));
+rf_prueba('posición personal', $stats['posicion'], 2);
+rf_prueba('premios legendarios activos', $stats['por_tier']['legendario'], 5);
+for ($i = 0; $i < 21; $i++) {
+    q("INSERT INTO mybb_op_rifa2027_canjes(uid,premio_id,tier,nombre,dia_evento,clave,fecha)
+        VALUES (5,1,'comun','Premio','2027-01-01','pagina-$i',101)");
+}
+rf_prueba('primera página de premios', count(opg_rifa_estadisticas(1)['ultimos']), 25);
+rf_prueba('segunda página de premios', count(opg_rifa_estadisticas(1, 2)['ultimos']), 1);
+q("UPDATE mybb_op_objetos SET imagen='images/cofre.png', descripcion='<b>Especial</b> & raro' WHERE objeto_id='CFR001'");
+q("UPDATE mybb_op_rifa2027_premios SET unidades_restantes=0 WHERE tier='raro'");
+$html = correr(1, 'GET', array('seccion' => 'premios'));
+rf_cierto('imagen y descripción segura', strpos($html, '/images/cofre.png') !== false && strpos($html, 'Especial &amp; raro') !== false);
+rf_cierto('sello agotado', strpos($html, '<b>Agotado</b>') !== false);
+rf_prueba('rechaza esquema inválido', opg_rifa_url_imagen('javascript:alert(1)'), '');
+rf_prueba('rechaza URL sin protocolo', opg_rifa_url_imagen('//otro.test/x'), '');
+rf_prueba('normaliza ruta del foro', opg_rifa_url_imagen('../images/op/a.png'), '/images/op/a.png');
 
 /* JavaScript */
 $js = MYBB_ROOT . 'jscripts/rifa2027.js';
