@@ -296,7 +296,7 @@ if ($seccion === 'canjear') {
 }
 
 $pagina = '<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rifa de Año Nuevo 2027</title>' . $headerinclude
-    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=11"></head><body>' . $header
+    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=12"></head><body>' . $header
     . '<div class="indice rifa-publica"><div class="mainBackground"><div class="secondBackground"><div class="thirdBackground">'
     . '<div class="rf-felicitacion" role="note"><span aria-hidden="true">✦</span><div><strong>¡Feliz año nuevo!</strong><span>Muchas gracias por ser parte de One Piece Gaiden.</span></div><span aria-hidden="true">✦</span></div>'
     . '<div><div class="barra-op rf-titulo"><h1 class="barra-texto-op">Rifa de Año Nuevo 2027</h1>'
