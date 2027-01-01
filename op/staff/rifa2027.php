@@ -6,6 +6,7 @@ define('THIS_SCRIPT', 'rifa2027.php');
 require_once './../../global.php';
 require_once './../functions/op_functions.php';
 require_once MYBB_ROOT . 'inc/plugins/lib/rifa2027_catalogo.php';
+require_once MYBB_ROOT . 'inc/plugins/lib/rifa2027_store.php';
 
 global $mybb, $db, $header, $headerinclude, $footer;
 $staffUid = (int)$mybb->user['uid'];
@@ -161,6 +162,42 @@ if (opg_rifa_tablas_listas() && $_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $mensajes .= rf_staff_lista_errores('error', 'No se movió el premio:', $resultado['errores']);
             }
+        } elseif ($accion === 'iniciar' || $accion === 'pausar' || $accion === 'reanudar') {
+            $r = $accion === 'iniciar' ? opg_rifa_iniciar() : ($accion === 'pausar' ? opg_rifa_pausar() : opg_rifa_reanudar());
+            if ($r['success']) {
+                rf_staff_auditar('Acción de control: ' . $accion . '.');
+                $mensajes .= rf_staff_mensaje('ok', $accion === 'iniciar' ? 'La rifa está en curso. El catálogo quedó bloqueado.' : ($accion === 'pausar' ? 'La rifa está en pausa.' : 'La rifa se reanudó.'));
+            } else {
+                $mensajes .= is_array($r['data']) && $r['data'] ? rf_staff_lista_errores('error', $r['message'], $r['data']) : rf_staff_mensaje('error', $r['message']);
+            }
+        } elseif ($accion === 'conceder_iniciales') {
+            $desde = max(0, $mybb->get_input('desde', MyBB::INPUT_INT));
+            $r = opg_rifa_conceder_iniciales($desde, 200);
+            rf_staff_auditar('Concesión inicial desde uid ' . $desde . ': ' . $r['concedidos'] . ' personas, ' . $r['papeletas'] . ' papeletas, ' . count($r['omitidos']) . ' omitidas.');
+            $texto = 'Lote procesado: ' . $r['procesados'] . ' personas con Calabazas Podridas, ' . $r['concedidos'] . ' con papeletas nuevas ('
+                . $r['calabazas'] . ' calabazas, ' . $r['papeletas'] . ' papeletas), ' . $r['ya_concedidos'] . ' ya concedidas antes.';
+            $mensajes .= rf_staff_mensaje('ok', $texto);
+            if ($r['omitidos']) {
+                $lista = array();
+                foreach ($r['omitidos'] as $uidOm => $nOm) {
+                    $lista[] = 'Usuario ' . (int)$uidOm . ': ' . (int)$nOm . ' calabazas (sin ficha activa y aprobada)';
+                }
+                $mensajes .= rf_staff_lista_errores('aviso', 'Personas omitidas en este lote:', $lista);
+            }
+            if ($r['siguiente'] !== null) {
+                $siguienteDesde = (int)$r['siguiente'];
+                $mensajes .= '<form method="post" class="rf-inline"><input type="hidden" name="my_post_key" value="' . rf_staff_e($mybb->post_code) . '"><input type="hidden" name="action" value="conceder_iniciales"><input type="hidden" name="desde" value="' . $siguienteDesde . '"><button type="submit" class="btn-op">Procesar el siguiente lote</button></form>';
+            } else {
+                $mensajes .= rf_staff_mensaje('ok', 'Concesión inicial completa: no quedan más lotes.');
+            }
+        } elseif ($accion === 'revertir_canje') {
+            $r = opg_rifa_revertir_canje($id);
+            if ($r['success']) {
+                rf_staff_auditar('Revierte canje #' . $id . ' (' . $r['data']['premio'] . ', usuario ' . (int)$r['data']['uid'] . ').');
+                $mensajes .= rf_staff_mensaje('ok', $r['message']);
+            } else {
+                $mensajes .= rf_staff_mensaje('error', $r['message']);
+            }
         } else {
             $mensajes .= rf_staff_mensaje('error', 'Acción no reconocida.');
         }
@@ -191,6 +228,47 @@ if (opg_rifa_tablas_listas()) {
     if (!$estado['errores']) {
         $cuerpo .= rf_staff_mensaje('ok', 'El catálogo pasa todas las validaciones.');
     }
+
+    /* Control de la rifa */
+    $est = $config ? $config['estado'] : 'sin_iniciar';
+    $formAccion = function ($accionNombre, $etiqueta, $confirmar = '', $clase = 'btn-op') use ($postKey) {
+        return '<form method="post" class="rf-inline"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="action" value="' . $accionNombre . '">'
+            . '<button type="submit" class="' . $clase . '"' . ($confirmar !== '' ? ' onclick="return confirm(\'' . $confirmar . '\');"' : '') . '>' . $etiqueta . '</button></form>';
+    };
+    $botones = '';
+    if ($est === 'sin_iniciar') {
+        $botones .= $formAccion('iniciar', 'Iniciar la rifa', '¿Iniciar la rifa? El catálogo se bloqueará y no se podrá editar.');
+    } elseif ($est === 'en_curso') {
+        $botones .= $formAccion('pausar', 'Pausar', '¿Pausar la rifa? Nadie podrá canjear ni comprar hasta reanudarla.');
+    } elseif ($est === 'pausada') {
+        $botones .= $formAccion('reanudar', 'Reanudar');
+    }
+    $botones .= $formAccion('conceder_iniciales', 'Conceder papeletas iniciales (Calabazas Podridas)', '¿Conceder una papeleta por cada Calabaza Podrida? Es seguro repetirlo: nadie recibe dos veces.');
+    $tCanjes = opg_rifa_tabla('canjes');
+    $tCon = opg_rifa_tabla('concesiones');
+    $nCanjes = (int)$db->fetch_field($db->write_query("SELECT COUNT(*) AS n FROM `{$tCanjes}` WHERE revertido = 0", 1), 'n');
+    $nConcesiones = (int)$db->fetch_field($db->write_query("SELECT COALESCE(SUM(papeletas),0) AS n FROM `{$tCon}`", 1), 'n');
+    $cuerpo .= '<section><h2 class="rf-seccion-titulo">Control de la rifa</h2><div class="rf-chips"><span class="opg-chip">Canjes hechos: <strong>' . $nCanjes
+        . '</strong></span><span class="opg-chip">Papeletas iniciales concedidas: <strong>' . $nConcesiones . '</strong></span></div>'
+        . '<p class="rf-nota">La rifa termina sola cuando se agota el último premio limitado. No hay cierre manual.</p><div class="rf-acciones-control">' . $botones . '</div></section>';
+
+    $formRevertir = function ($canjeId) use ($postKey) {
+        return '<form method="post" class="rf-inline"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="action" value="revertir_canje"><input type="hidden" name="id" value="' . (int)$canjeId . '">'
+            . '<button type="submit" class="opg-chip chip-peligro" onclick="return confirm(\'¿Revertir este canje? Se devuelve la papeleta y se retira el premio.\');">Revertir</button></form>';
+    };
+
+    /* Últimos canjes */
+    $filasCanjes = '';
+    foreach (opg_rifa_ultimos_canjes(30) as $c) {
+        $rev = (int)$c['revertido'] === 1;
+        $filasCanjes .= '<tr><td>#' . (int)$c['id'] . '</td><td>' . rf_staff_e(date('d/m H:i', (int)$c['fecha'])) . '</td><td>' . rf_staff_e($c['personaje'] !== null && $c['personaje'] !== '' ? $c['personaje'] : 'Usuario ' . (int)$c['uid'])
+            . '</td><td>' . rf_staff_e($c['nombre']) . '</td><td>' . rf_staff_e($c['tier']) . '</td><td>'
+            . ($rev ? '<span class="rf-mal">revertido</span>' : $formRevertir($c['id'])) . '</td></tr>';
+    }
+    $cuerpo .= '<section><h2 class="rf-seccion-titulo">Últimos canjes</h2>' . ($filasCanjes === ''
+        ? '<p class="opg-vacio">Todavía no hay canjes.</p>'
+        : '<div class="rf-scroll"><table class="rf-tabla"><thead><tr><th>Canje</th><th>Fecha</th><th>Personaje</th><th>Premio</th><th>Tier</th><th>Acción</th></tr></thead><tbody>' . $filasCanjes . '</tbody></table></div>')
+        . '</section>';
 
     /* Resumen por tier */
     $teselas = '';
@@ -385,6 +463,7 @@ $estilos = '<style>
 .rf-tabla tbody tr:nth-child(even) { background: var(--opg-crema); }
 .rf-mal { color: var(--opg-rojo-error); font-weight: bold; }
 .rf-acciones { white-space: nowrap; }
+.rf-acciones-control { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .rf-inline { display: inline; margin: 0; }
 .rf-form { padding: var(--opg-espacio-3) var(--opg-espacio-4); display: flex; flex-direction: column; gap: var(--opg-espacio-3); }
 .rf-fila-campos { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-3); }

@@ -46,6 +46,7 @@ class RfTestDb
     public function fetch_array($query) { return $query instanceof mysqli_result ? mysqli_fetch_assoc($query) : null; }
     public function escape_string($value) { return mysqli_real_escape_string($this->link, (string)$value); }
     public function escape_string_like($value) { return $this->escape_string(addcslashes((string)$value, '%_')); }
+    public function fetch_field($query, $field, $row = false) { $f = $query instanceof mysqli_result ? mysqli_fetch_assoc($query) : null; return $f && isset($f[$field]) ? $f[$field] : null; }
     public function affected_rows() { return mysqli_affected_rows($this->link); }
     public function insert_id() { return mysqli_insert_id($this->link); }
     public function error_number() { return mysqli_errno($this->link); }

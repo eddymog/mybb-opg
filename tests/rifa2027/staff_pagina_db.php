@@ -113,6 +113,55 @@ rf_prueba('buscar objeto inexistente', json_decode($GLOBALS['buffer'], true), ar
 rf_correr($tmp, 'GET', array('buscar_objeto' => "x' OR 1=1 --"));
 rf_prueba('buscar con comillas no existe', json_decode($GLOBALS['buffer'], true), array('existe' => false));
 
+
+/* control de la rifa */
+function accion($tmp, $a, $extra = array()) { return rf_correr($tmp, 'POST', array_merge(array('my_post_key' => 'clave-ok', 'action' => $a), $extra)); }
+function estado_rifa() { global $db; return $db->fetch_array($db->write_query('SELECT estado FROM mybb_op_rifa2027_config'))['estado']; }
+$html = rf_correr($tmp, 'GET', array());
+rf_cierto('muestra el botón de iniciar', strpos($html, 'Iniciar la rifa') !== false && strpos($html, 'Pausar') === false);
+rf_cierto('no hay cierre manual', stripos($html, 'cerrar la rifa') === false && stripos($html, 'Terminar la rifa') === false);
+$html = accion($tmp, 'pausar');
+rf_cierto('pausar sin iniciar se rechaza', strpos($html, 'no está en el estado esperado') !== false);
+$db->write_query("DELETE FROM mybb_op_rifa2027_premios");
+$html = accion($tmp, 'iniciar');
+rf_cierto('iniciar con catálogo inválido muestra errores', strpos($html, 'no se puede iniciar') !== false);
+rf_prueba('sigue sin iniciar', estado_rifa(), 'sin_iniciar');
+accion($tmp, 'guardar_premio', array('tier' => 'comun', 'tipo' => 'objeto', 'objeto_id' => 'CFR001', 'cantidad_entrega' => '1', 'ilimitado' => '1'));
+$html = accion($tmp, 'iniciar');
+rf_cierto('iniciar ok', strpos($html, 'La rifa está en curso') !== false);
+rf_prueba('estado en curso', estado_rifa(), 'en_curso');
+rf_cierto('en curso muestra Pausar', strpos($html, 'Pausar') !== false);
+rf_cierto('CSRF inválido no inicia nada', strpos(accion($tmp, 'pausar', array('my_post_key' => 'mala')), 'sesión del formulario venció') !== false && estado_rifa() === 'en_curso');
+accion($tmp, 'pausar');
+rf_prueba('pausada', estado_rifa(), 'pausada');
+$html = rf_correr($tmp, 'GET', array());
+rf_cierto('pausada muestra Reanudar', strpos($html, 'Reanudar') !== false);
+accion($tmp, 'reanudar');
+rf_prueba('reanudada', estado_rifa(), 'en_curso');
+
+$db->write_query("INSERT INTO mybb_op_fichas (fid,nombre,aprobada_por) VALUES (31,'Luffy','staff'),(32,'Zoro','staff')");
+$db->write_query("INSERT INTO mybb_op_tirada_cofre (uid,objeto_id) VALUES (31,'+CALPOD'),(31,'+CALPOD'),(32,'+CALPOD'),(33,'+CALPOD')");
+$html = accion($tmp, 'conceder_iniciales');
+rf_cierto('concesión informa', strpos($html, '2 con papeletas nuevas') !== false && strpos($html, '3 papeletas') !== false);
+rf_cierto('concesión lista omitidos', strpos($html, 'Usuario 33: 1 calabazas') !== false);
+rf_cierto('concesión completa', strpos($html, 'no quedan más lotes') !== false);
+$html = accion($tmp, 'conceder_iniciales');
+rf_cierto('concesión repetida no duplica', strpos($html, '0 con papeletas nuevas') !== false && strpos($html, '2 ya concedidas') !== false);
+rf_prueba('papeletas de 31', (int)$db->fetch_array($db->write_query("SELECT cantidad FROM mybb_op_inventario WHERE uid=31 AND objeto_id='PPLT2027'"))['cantidad'], 2);
+
+require_once MYBB_ROOT . 'inc/plugins/lib/rifa2027_store.php';
+$r = opg_rifa_canjear(31, 'clave-canje-1', 'Luffy');
+rf_prueba('canje de prueba', $r['code'], 'claimed');
+$html = rf_correr($tmp, 'GET', array());
+rf_cierto('últimos canjes muestra al personaje', strpos($html, 'Luffy') !== false && strpos($html, 'Revertir') !== false);
+$html = accion($tmp, 'revertir_canje', array('id' => (string)$r['data']['canje_id']));
+rf_cierto('revertir ok', strpos($html, 'Canje revertido') !== false);
+rf_prueba('papeleta devuelta al revertir', (int)$db->fetch_array($db->write_query("SELECT cantidad FROM mybb_op_inventario WHERE uid=31 AND objeto_id='PPLT2027'"))['cantidad'], 2);
+rf_cierto('revertido queda marcado', strpos(rf_correr($tmp, 'GET', array()), 'revertido') !== false);
+$html = accion($tmp, 'revertir_canje', array('id' => (string)$r['data']['canje_id']));
+rf_cierto('revertir dos veces se rechaza', strpos($html, 'ya se revirtió') !== false);
+rf_cierto('acciones auditadas', count($GLOBALS['auditorias']) >= 6);
+
 $db->write_query("UPDATE mybb_op_rifa2027_config SET catalogo_bloqueado = 1");
 $html = rf_correr($tmp, 'GET', array());
 rf_cierto('bloqueado oculta el formulario', strpos($html, 'Añadir premio') === false && strpos($html, 'bloqueado') !== false);
