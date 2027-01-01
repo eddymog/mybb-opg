@@ -41,7 +41,15 @@
         if (!b || b.disabled || ocupado) { return; }
         var accion = b.getAttribute('data-accion');
         var caja = document.getElementById('rf-resultado');
+        var pregunta = '¿Quieres usar una papeleta para recibir un premio al azar?';
+        if (accion !== 'canjear') {
+            var precio = Number(document.getElementById('rf-comprar').dataset.precio);
+            var saldo = numero('nikas') + (accion === 'comprar' ? -precio : precio);
+            pregunta = '¿Quieres ' + b.textContent.trim().toLowerCase().replace('nikas', 'Nikas') + '? Tendrás ' + saldo + ' Nikas.';
+        }
+        if (!window.confirm(pregunta)) { return; }
         ocupado = true;
+        escribir(caja, '', 'Procesando…');
         b.disabled = true;
         var datos = new URLSearchParams();
         datos.set('action', accion);
@@ -55,7 +63,13 @@
             var d = r.data || {};
             if (d.papeletas !== undefined) { poner('papeletas', d.papeletas); }
             if (d.nikas !== undefined) { poner('nikas', d.nikas); }
-            if (d.cupo_restante !== undefined) { poner('cupo', d.cupo_restante); }
+            if (d.estado) { app.dataset.estado = d.estado; }
+            if (d.cupo_restante !== undefined) {
+                poner('cupo', d.cupo_restante);
+                app.querySelectorAll('[data-disponible]').forEach(function (marca, i) {
+                    marca.dataset.disponible = i < d.cupo_restante ? '1' : '0';
+                });
+            }
             if (d.devolvible !== undefined) { poner('devolvible', d.devolvible); }
             if (r.success && accion === 'canjear') {
                 escribir(caja, 'ok', 'Has recibido:<span class="rf-premio">' + esc(d.premio || '') + '</span>' + (d.tier ? '<small>Tier: ' + esc(d.tier) + '</small>' : ''));
@@ -67,11 +81,21 @@
                 var sinCupo = d.cupo_restante !== undefined ? d.cupo_restante <= 0 : numero('cupo') <= 0;
                 var cerrada = d.estado !== undefined && d.estado !== 'en_curso';
                 c.disabled = !!(sinCupo || numero('papeletas') <= 0 || cerrada || ['not_started', 'paused', 'finished'].indexOf(r.code) >= 0);
-                if (d.estado === 'terminada') { setTimeout(function () { location.reload(); }, 2500); }
+                if (r.success && c.disabled) {
+                    var aviso = document.getElementById('rf-motivo');
+                    aviso.hidden = false;
+                    aviso.textContent = cerrada ? 'La rifa terminó.' : sinCupo ? 'Ya usaste tus canjes de hoy.' : 'No tienes papeletas. Puedes comprarlas en la tienda.';
+                    if (cerrada) { document.querySelector('.rf-estado').textContent = 'Terminada'; }
+                }
             }
             var compra = document.getElementById('rf-comprar');
             if (compra) {
-                compra.disabled = numero('nikas') < parseInt(compra.getAttribute('data-precio'), 10) || ['not_active'].indexOf(r.code) >= 0;
+                var faltaSaldo = numero('nikas') < Number(compra.dataset.precio);
+                var abierta = app.dataset.estado === 'en_curso' && r.code !== 'not_active';
+                compra.disabled = faltaSaldo || !abierta;
+                var motivo = document.getElementById('rf-motivo-compra');
+                motivo.hidden = !compra.disabled;
+                motivo.textContent = abierta ? 'No tienes Nikas suficientes.' : 'Solo puedes comprar durante la rifa.';
             }
             var dev = document.getElementById('rf-devolver');
             if (dev) { dev.disabled = numero('devolvible') <= 0; }

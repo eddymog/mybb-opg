@@ -26,7 +26,8 @@ $GLOBALS['corrida'] = 0;
 
 function correr($uid, $metodo, $entrada)
 {
-    global $mybb, $db, $header, $headerinclude, $footer;
+    global $mybb, $db, $header, $headerinclude, $footer, $nav;
+    $nav = "ruta del foro";
     $n = ++$GLOBALS['corrida'];
     $tmp = sys_get_temp_dir() . '/rf_publica_' . getmypid() . '_' . $n . '.php';
     file_put_contents($tmp, preg_replace('/\brf_(e|respuesta_json|http)\b/', 'rfp' . $n . '_$1', $GLOBALS['fuente']));
@@ -61,6 +62,9 @@ rf_prueba('POST de invitado rechazado como JSON', $r['code'], 'not_eligible');
 
 /* Lectura antes de iniciar */
 $html = correr(1, 'GET', array());
+rf_prueba('las pestañas no sobrescriben la ruta de MyBB', $GLOBALS['nav'], 'ruta del foro');
+rf_prueba('una sola sección activa', substr_count($html, 'aria-current="page"'), 1);
+rf_prueba('cuatro enlaces de sección', substr_count($html, 'class="rf-tab"'), 4);
 rf_cierto('canjear: sin iniciar avisa', strpos($html, 'todavía no ha empezado') !== false);
 rf_cierto('canjear: botón desactivado', preg_match('/id="rf-canjear"[^>]*disabled/', $html) === 1);
 rf_cierto('muestra papeletas y Nikas', strpos($html, '<strong data-rf="papeletas">3</strong>') !== false && strpos($html, '<strong data-rf="nikas">20</strong>') !== false);
@@ -76,7 +80,7 @@ q("INSERT INTO mybb_op_rifa2027_premios (tier,orden,nombre,tipo,objeto_id,cantid
 $html = correr(1, 'GET', array('seccion' => 'premios'));
 rf_cierto('premios: muestra el tier y la disponibilidad', strpos($html, 'Quedan 400 de 400') !== false && strpos($html, 'Ilimitado') !== false);
 rf_cierto('premios: escapa nombres', strpos($html, 'Cofre <b>') === false && strpos($html, 'Cofre &lt;b&gt;') !== false);
-rf_cierto('premios: probabilidad visible', strpos($html, '%') !== false);
+rf_cierto('premios: porcentaje del tier con solo dos tiers activos', strpos($html, 'Común (68,97 %)') !== false);
 opg_rifa_iniciar();
 
 $html = correr(1, 'GET', array());
