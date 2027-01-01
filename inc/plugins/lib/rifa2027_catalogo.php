@@ -2,54 +2,54 @@
 /**
  * Rifa de Año Nuevo 2027: acceso a datos del catálogo de premios (consola de staff).
  *
- * Las reglas viven en loteria2027.php (puras). Aquí solo se lee y escribe en la base.
+ * Las reglas viven en rifa2027.php (puras). Aquí solo se lee y escribe en la base.
  */
 
 if (!defined('IN_MYBB')) {
     die('Direct access not allowed.');
 }
 
-require_once dirname(__FILE__) . '/loteria2027.php';
+require_once dirname(__FILE__) . '/rifa2027.php';
 
-function opg_lot_tabla($nombre)
+function opg_rifa_tabla($nombre)
 {
     global $db;
-    return $db->table_prefix . 'op_loteria2027_' . $nombre;
+    return $db->table_prefix . 'op_rifa2027_' . $nombre;
 }
 
-function opg_lot_tabla_existe($nombre)
+function opg_rifa_tabla_existe($nombre)
 {
     global $db;
-    $tabla = $db->escape_string(opg_lot_tabla($nombre));
+    $tabla = $db->escape_string(opg_rifa_tabla($nombre));
     $consulta = $db->write_query("SHOW TABLES LIKE '{$tabla}'", 1);
     return $consulta && $db->fetch_array($consulta) ? true : false;
 }
 
-function opg_lot_tablas_listas()
+function opg_rifa_tablas_listas()
 {
-    return opg_lot_tabla_existe('config') && opg_lot_tabla_existe('premios');
+    return opg_rifa_tabla_existe('config') && opg_rifa_tabla_existe('premios');
 }
 
-function opg_lot_config()
+function opg_rifa_config()
 {
     global $db;
-    $tabla = opg_lot_tabla('config');
+    $tabla = opg_rifa_tabla('config');
     $consulta = $db->write_query("SELECT * FROM `{$tabla}` WHERE id = 1 LIMIT 1", 1);
     $fila = $consulta ? $db->fetch_array($consulta) : null;
     return $fila ?: null;
 }
 
-function opg_lot_catalogo_bloqueado($config = null)
+function opg_rifa_catalogo_bloqueado($config = null)
 {
-    $config = $config === null ? opg_lot_config() : $config;
+    $config = $config === null ? opg_rifa_config() : $config;
     return !$config || (int)$config['catalogo_bloqueado'] === 1 || $config['estado'] !== 'sin_iniciar';
 }
 
 /** Premios ordenados por tier (orden de presentación), orden y id, con los extras ya decodificados. */
-function opg_lot_premios_listar()
+function opg_rifa_premios_listar()
 {
     global $db;
-    $tabla = opg_lot_tabla('premios');
+    $tabla = opg_rifa_tabla('premios');
     $consulta = $db->write_query("SELECT * FROM `{$tabla}`", 1);
     $premios = array();
     while ($consulta && ($fila = $db->fetch_array($consulta))) {
@@ -59,10 +59,10 @@ function opg_lot_premios_listar()
         $fila['unidades_iniciales'] = (int)$fila['unidades_iniciales'];
         $fila['unidades_restantes'] = (int)$fila['unidades_restantes'];
         $fila['cantidad_entrega'] = (int)$fila['cantidad_entrega'];
-        $fila['extras'] = opg_lot_extras($fila);
+        $fila['extras'] = opg_rifa_extras($fila);
         $premios[] = $fila;
     }
-    $orden = array_flip(array_keys(opg_lot_tiers()));
+    $orden = array_flip(array_keys(opg_rifa_tiers()));
     usort($premios, function ($a, $b) use ($orden) {
         $ta = isset($orden[$a['tier']]) ? $orden[$a['tier']] : 99;
         $tb = isset($orden[$b['tier']]) ? $orden[$b['tier']] : 99;
@@ -78,14 +78,14 @@ function opg_lot_premios_listar()
 }
 
 /** IDs de objeto (principal y extras) citados por una lista de premios. */
-function opg_lot_ids_objetos_citados($premios)
+function opg_rifa_ids_objetos_citados($premios)
 {
     $ids = array();
     foreach ($premios as $premio) {
         if (isset($premio['tipo']) && $premio['tipo'] === 'objeto' && trim((string)($premio['objeto_id'] ?? '')) !== '') {
             $ids[strtolower(trim($premio['objeto_id']))] = trim($premio['objeto_id']);
         }
-        foreach (opg_lot_extras($premio) as $extra) {
+        foreach (opg_rifa_extras($premio) as $extra) {
             if (isset($extra['tipo']) && $extra['tipo'] === 'objeto' && trim((string)($extra['id'] ?? '')) !== '') {
                 $ids[strtolower(trim($extra['id']))] = trim($extra['id']);
             }
@@ -95,7 +95,7 @@ function opg_lot_ids_objetos_citados($premios)
 }
 
 /** Datos de los objetos que existen entre los IDs dados: mapa en minúsculas a (objeto_id, nombre, tier). */
-function opg_lot_objetos_info($ids)
+function opg_rifa_objetos_info($ids)
 {
     global $db;
     $ids = array_values(array_unique(array_filter(array_map('strval', (array)$ids), function ($id) {
@@ -118,10 +118,10 @@ function opg_lot_objetos_info($ids)
 }
 
 /** Estado completo del catálogo para la consola: premios, errores, probabilidades y resumen. */
-function opg_lot_estado_catalogo()
+function opg_rifa_estado_catalogo()
 {
-    $premios = opg_lot_premios_listar();
-    $info = opg_lot_objetos_info(opg_lot_ids_objetos_citados($premios));
+    $premios = opg_rifa_premios_listar();
+    $info = opg_rifa_objetos_info(opg_rifa_ids_objetos_citados($premios));
     $existentes = array();
     foreach ($info as $fila) {
         $existentes[] = $fila['objeto_id'];
@@ -129,10 +129,10 @@ function opg_lot_estado_catalogo()
     return array(
         'premios' => $premios,
         'objetos' => $info,
-        'errores' => $premios ? opg_lot_validar_catalogo($premios, $existentes) : array('El catálogo está vacío: no hay ningún premio.'),
-        'probabilidades' => opg_lot_probabilidades($premios),
-        'resumen' => opg_lot_resumen_catalogo($premios),
-        'faltantes' => opg_lot_objetos_faltantes($premios, $existentes),
+        'errores' => $premios ? opg_rifa_validar_catalogo($premios, $existentes) : array('El catálogo está vacío: no hay ningún premio.'),
+        'probabilidades' => opg_rifa_probabilidades($premios),
+        'resumen' => opg_rifa_resumen_catalogo($premios),
+        'faltantes' => opg_rifa_objetos_faltantes($premios, $existentes),
     );
 }
 
@@ -146,11 +146,11 @@ function opg_lot_estado_catalogo()
  *
  * @return array array(extras, errores)
  */
-function opg_lot_parsear_extras($texto)
+function opg_rifa_parsear_extras($texto)
 {
     $extras = array();
     $errores = array();
-    $etiquetas = opg_lot_tipos_recurso();
+    $etiquetas = opg_rifa_tipos_recurso();
     foreach (preg_split('/\r\n|\r|\n/', (string)$texto) as $n => $linea) {
         $linea = trim($linea);
         if ($linea === '') {
@@ -163,7 +163,7 @@ function opg_lot_parsear_extras($texto)
                 $errores[] = 'Extra línea ' . ($n + 1) . ': use "objeto ID cantidad".';
                 continue;
             }
-            $cantidad = opg_lot_entero_positivo($partes[2]);
+            $cantidad = opg_rifa_entero_positivo($partes[2]);
             if ($cantidad === null || !preg_match('/^[A-Za-z0-9_\-+]{1,64}$/D', $partes[1])) {
                 $errores[] = 'Extra línea ' . ($n + 1) . ': ID o cantidad no válidos.';
                 continue;
@@ -175,7 +175,7 @@ function opg_lot_parsear_extras($texto)
             $errores[] = 'Extra línea ' . ($n + 1) . ': use "nikas|berries|experiencia|puntos_oficio cantidad" u "objeto ID cantidad".';
             continue;
         }
-        $cantidad = opg_lot_entero_positivo($partes[1]);
+        $cantidad = opg_rifa_entero_positivo($partes[1]);
         if ($cantidad === null) {
             $errores[] = 'Extra línea ' . ($n + 1) . ': la cantidad debe ser un entero mayor que 0.';
             continue;
@@ -185,7 +185,7 @@ function opg_lot_parsear_extras($texto)
     return array($extras, $errores);
 }
 
-function opg_lot_extras_a_texto($extras)
+function opg_rifa_extras_a_texto($extras)
 {
     $lineas = array();
     foreach ((array)$extras as $extra) {
@@ -206,15 +206,15 @@ function opg_lot_extras_a_texto($extras)
  * @param array $entrada Valores del formulario (cadenas).
  * @return array array(premio|null, errores)
  */
-function opg_lot_premio_desde_formulario($entrada)
+function opg_rifa_premio_desde_formulario($entrada)
 {
     $errores = array();
     $tier = isset($entrada['tier']) ? trim((string)$entrada['tier']) : '';
     $tipo = isset($entrada['tipo']) ? trim((string)$entrada['tipo']) : '';
-    if (!opg_lot_tier_valido($tier)) {
+    if (!opg_rifa_tier_valido($tier)) {
         $errores[] = 'Elige un tier válido.';
     }
-    if (!opg_lot_tipo_valido($tipo)) {
+    if (!opg_rifa_tipo_valido($tipo)) {
         $errores[] = 'Elige un tipo de premio válido.';
     }
     $objeto = '';
@@ -224,28 +224,28 @@ function opg_lot_premio_desde_formulario($entrada)
             $errores[] = 'El ID de objeto no es válido.';
         }
     }
-    $cantidad = opg_lot_entero_positivo(isset($entrada['cantidad_entrega']) ? trim((string)$entrada['cantidad_entrega']) : '');
+    $cantidad = opg_rifa_entero_positivo(isset($entrada['cantidad_entrega']) ? trim((string)$entrada['cantidad_entrega']) : '');
     if ($cantidad === null) {
         $errores[] = 'La cantidad por canje debe ser un entero mayor que 0.';
     }
     $ilimitado = !empty($entrada['ilimitado']) ? 1 : 0;
     $unidades = 0;
     if (!$ilimitado) {
-        $unidades = opg_lot_entero_positivo(isset($entrada['unidades']) ? trim((string)$entrada['unidades']) : '');
+        $unidades = opg_rifa_entero_positivo(isset($entrada['unidades']) ? trim((string)$entrada['unidades']) : '');
         if ($unidades === null) {
             $errores[] = 'Las unidades deben ser un entero mayor que 0, o marca Ilimitado (solo en Común).';
             $unidades = 0;
         }
     }
-    list($extras, $erroresExtras) = opg_lot_parsear_extras(isset($entrada['extras']) ? $entrada['extras'] : '');
+    list($extras, $erroresExtras) = opg_rifa_parsear_extras(isset($entrada['extras']) ? $entrada['extras'] : '');
     $errores = array_merge($errores, $erroresExtras);
     if ($tipo === 'objeto' && $extras && false) {
         $errores[] = '';
     }
 
     $nombre = trim(isset($entrada['nombre']) ? (string)$entrada['nombre'] : '');
-    if ($nombre === '' && opg_lot_tipo_valido($tipo) && $tipo !== 'objeto' && $cantidad !== null) {
-        $etiquetas = opg_lot_tipos_recurso();
+    if ($nombre === '' && opg_rifa_tipo_valido($tipo) && $tipo !== 'objeto' && $cantidad !== null) {
+        $etiquetas = opg_rifa_tipos_recurso();
         $partes = array(number_format($cantidad, 0, ',', '.') . ' ' . $etiquetas[$tipo]);
         foreach ($extras as $extra) {
             $partes[] = $extra['nombre'];
@@ -272,14 +272,14 @@ function opg_lot_premio_desde_formulario($entrada)
 /* Escritura                                                           */
 /* ------------------------------------------------------------------ */
 
-function opg_lot_premio_por_id($id)
+function opg_rifa_premio_por_id($id)
 {
     global $db;
     $id = (int)$id;
     if ($id <= 0) {
         return null;
     }
-    $tabla = opg_lot_tabla('premios');
+    $tabla = opg_rifa_tabla('premios');
     $consulta = $db->write_query("SELECT * FROM `{$tabla}` WHERE id = '{$id}' LIMIT 1", 1);
     $fila = $consulta ? $db->fetch_array($consulta) : null;
     return $fila ?: null;
@@ -290,23 +290,23 @@ function opg_lot_premio_por_id($id)
  *
  * @return array array('ok' => bool, 'id' => int, 'errores' => array)
  */
-function opg_lot_guardar_premio($entrada, $id = 0)
+function opg_rifa_guardar_premio($entrada, $id = 0)
 {
     global $db;
     $id = (int)$id;
-    if (opg_lot_catalogo_bloqueado()) {
+    if (opg_rifa_catalogo_bloqueado()) {
         return array('ok' => false, 'id' => $id, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició.'));
     }
-    list($premio, $errores) = opg_lot_premio_desde_formulario($entrada);
+    list($premio, $errores) = opg_rifa_premio_desde_formulario($entrada);
     if ($premio === null) {
         return array('ok' => false, 'id' => $id, 'errores' => $errores);
     }
-    if ($id > 0 && opg_lot_premio_por_id($id) === null) {
+    if ($id > 0 && opg_rifa_premio_por_id($id) === null) {
         return array('ok' => false, 'id' => $id, 'errores' => array('El premio no existe.'));
     }
 
-    $citados = opg_lot_ids_objetos_citados(array($premio));
-    $info = opg_lot_objetos_info($citados);
+    $citados = opg_rifa_ids_objetos_citados(array($premio));
+    $info = opg_rifa_objetos_info($citados);
     $existentes = array();
     foreach ($info as $fila) {
         $existentes[strtolower($fila['objeto_id'])] = true;
@@ -323,19 +323,19 @@ function opg_lot_guardar_premio($entrada, $id = 0)
             }
         }
     }
-    $errores = opg_lot_errores_premio($premio, $existentes, 'El premio');
+    $errores = opg_rifa_errores_premio($premio, $existentes, 'El premio');
     if ($errores) {
         return array('ok' => false, 'id' => $id, 'errores' => $errores);
     }
 
-    foreach (opg_lot_premios_listar() as $otro) {
+    foreach (opg_rifa_premios_listar() as $otro) {
         if ($otro['id'] !== $id && $otro['tier'] === $premio['tier']
-            && opg_lot_clave_premio($otro) === opg_lot_clave_premio($premio)) {
-            return array('ok' => false, 'id' => $id, 'errores' => array('Ese premio ya existe en el tier ' . opg_lot_tiers()[$premio['tier']]['nombre'] . '.'));
+            && opg_rifa_clave_premio($otro) === opg_rifa_clave_premio($premio)) {
+            return array('ok' => false, 'id' => $id, 'errores' => array('Ese premio ya existe en el tier ' . opg_rifa_tiers()[$premio['tier']]['nombre'] . '.'));
         }
     }
 
-    $tabla = opg_lot_tabla('premios');
+    $tabla = opg_rifa_tabla('premios');
     $campos = array(
         'tier' => "'" . $db->escape_string($premio['tier']) . "'",
         'nombre' => "'" . $db->escape_string($premio['nombre']) . "'",
@@ -364,38 +364,38 @@ function opg_lot_guardar_premio($entrada, $id = 0)
     return array('ok' => true, 'id' => (int)$db->insert_id(), 'errores' => array());
 }
 
-function opg_lot_borrar_premio($id)
+function opg_rifa_borrar_premio($id)
 {
     global $db;
     $id = (int)$id;
-    if (opg_lot_catalogo_bloqueado()) {
+    if (opg_rifa_catalogo_bloqueado()) {
         return array('ok' => false, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició.'));
     }
-    if (opg_lot_premio_por_id($id) === null) {
+    if (opg_rifa_premio_por_id($id) === null) {
         return array('ok' => false, 'errores' => array('El premio no existe.'));
     }
-    $tabla = opg_lot_tabla('premios');
+    $tabla = opg_rifa_tabla('premios');
     $db->write_query("DELETE FROM `{$tabla}` WHERE id = '{$id}'", 1);
     return array('ok' => true, 'errores' => array());
 }
 
 /** Sube o baja un premio dentro de su tier. $direccion es 'arriba' o 'abajo'. */
-function opg_lot_mover_premio($id, $direccion)
+function opg_rifa_mover_premio($id, $direccion)
 {
     global $db;
     $id = (int)$id;
-    if (opg_lot_catalogo_bloqueado()) {
+    if (opg_rifa_catalogo_bloqueado()) {
         return array('ok' => false, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició.'));
     }
     if ($direccion !== 'arriba' && $direccion !== 'abajo') {
         return array('ok' => false, 'errores' => array('Dirección no válida.'));
     }
-    $premio = opg_lot_premio_por_id($id);
+    $premio = opg_rifa_premio_por_id($id);
     if ($premio === null) {
         return array('ok' => false, 'errores' => array('El premio no existe.'));
     }
     $mismos = array();
-    foreach (opg_lot_premios_listar() as $p) {
+    foreach (opg_rifa_premios_listar() as $p) {
         if ($p['tier'] === $premio['tier']) {
             $mismos[] = $p['id'];
         }
@@ -408,7 +408,7 @@ function opg_lot_mover_premio($id, $direccion)
     $tmp = $mismos[$posicion];
     $mismos[$posicion] = $mismos[$destino];
     $mismos[$destino] = $tmp;
-    $tabla = opg_lot_tabla('premios');
+    $tabla = opg_rifa_tabla('premios');
     foreach ($mismos as $i => $pid) {
         $orden = ($i + 1) * 10;
         $db->write_query("UPDATE `{$tabla}` SET orden = '{$orden}' WHERE id = '" . (int)$pid . "'", 1);

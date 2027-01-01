@@ -2,14 +2,14 @@
 /**
  * Entorno de pruebas con MySQL real para la Rifa 2027.
  * Requiere el MySQL 5.7 desechable descrito en tests/aventuras/bootstrap_db.php (puerto 33307).
- * Crea una base propia, las tablas mínimas del juego y carga docs/loteria2027_migration.sql.
+ * Crea una base propia, las tablas mínimas del juego y carga docs/rifa2027_migration.sql.
  */
 if (!defined('IN_MYBB')) {
     define('IN_MYBB', 1);
 }
 define('MYBB_ROOT', realpath(__DIR__ . '/../../') . '/');
 
-class LtTestDb
+class RfTestDb
 {
     public $link;
     public $table_prefix = 'mybb_';
@@ -52,7 +52,7 @@ class LtTestDb
 
 $fallos = 0;
 $pruebas = 0;
-function lt_prueba($nombre, $obtenido, $esperado)
+function rf_prueba($nombre, $obtenido, $esperado)
 {
     global $fallos, $pruebas;
     $pruebas++;
@@ -61,9 +61,9 @@ function lt_prueba($nombre, $obtenido, $esperado)
         echo "FALLA: {$nombre}\n  esperado: " . var_export($esperado, true) . "\n  obtenido: " . var_export($obtenido, true) . "\n";
     }
 }
-function lt_cierto($nombre, $cond) { lt_prueba($nombre, (bool)$cond, true); }
+function rf_cierto($nombre, $cond) { rf_prueba($nombre, (bool)$cond, true); }
 
-function lt_ejecutar_script($link, $sql)
+function rf_ejecutar_script($link, $sql)
 {
     if (!mysqli_multi_query($link, $sql)) {
         return mysqli_error($link);
@@ -80,9 +80,9 @@ function lt_ejecutar_script($link, $sql)
 }
 
 /** Crea una base limpia con las tablas mínimas del juego y devuelve la conexión. */
-function lt_preparar_base($nombreBase, $conMigracion = true)
+function rf_preparar_base($nombreBase, $conMigracion = true)
 {
-    $servidor = new LtTestDb();
+    $servidor = new RfTestDb();
     $servidor->write_query("DROP DATABASE IF EXISTS `{$nombreBase}`");
     $servidor->write_query("CREATE DATABASE `{$nombreBase}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     mysqli_select_db($servidor->link, $nombreBase);
@@ -114,13 +114,13 @@ CREATE TABLE mybb_users (
     newpoints DECIMAL(12,2) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ";
-    $error = lt_ejecutar_script($servidor->link, $esquema);
+    $error = rf_ejecutar_script($servidor->link, $esquema);
     if ($error !== null) {
         fwrite(STDERR, "Esquema base: {$error}\n");
         exit(3);
     }
     if ($conMigracion) {
-        $error = lt_ejecutar_script($servidor->link, file_get_contents(MYBB_ROOT . 'docs/loteria2027_migration.sql'));
+        $error = rf_ejecutar_script($servidor->link, file_get_contents(MYBB_ROOT . 'docs/rifa2027_migration.sql'));
         if ($error !== null) {
             fwrite(STDERR, "Migración: {$error}\n");
             exit(3);
@@ -129,7 +129,7 @@ CREATE TABLE mybb_users (
     return $servidor;
 }
 
-function lt_terminar($etiqueta)
+function rf_terminar($etiqueta)
 {
     global $fallos, $pruebas;
     if ($fallos > 0) {

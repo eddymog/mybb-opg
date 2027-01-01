@@ -10,13 +10,13 @@ if (!defined('IN_MYBB')) {
     die('Direct access not allowed.');
 }
 
-define('OPG_LOT_OBJETO_PAPELETA', 'PPLT2027');
-define('OPG_LOT_ZONA', 'Europe/Madrid');
-define('OPG_LOT_MAX_NOMBRE', 120);
-define('OPG_LOT_MAX_CANTIDAD', 2000000000);
+define('OPG_RIFA_OBJETO_PAPELETA', 'PPLT2027');
+define('OPG_RIFA_ZONA', 'Europe/Madrid');
+define('OPG_RIFA_MAX_NOMBRE', 120);
+define('OPG_RIFA_MAX_CANTIDAD', 2000000000);
 
 /** Tiers en orden de presentación, con su peso entero (porcentaje fijo). */
-function opg_lot_tiers()
+function opg_rifa_tiers()
 {
     return array(
         'comun' => array('nombre' => 'Común', 'peso' => 40),
@@ -27,13 +27,13 @@ function opg_lot_tiers()
     );
 }
 
-function opg_lot_tier_valido($tier)
+function opg_rifa_tier_valido($tier)
 {
-    return is_string($tier) && array_key_exists($tier, opg_lot_tiers());
+    return is_string($tier) && array_key_exists($tier, opg_rifa_tiers());
 }
 
 /** Tipos de recurso que se entregan directamente (sin objeto). */
-function opg_lot_tipos_recurso()
+function opg_rifa_tipos_recurso()
 {
     return array(
         'berries' => 'Berries',
@@ -43,18 +43,18 @@ function opg_lot_tipos_recurso()
     );
 }
 
-function opg_lot_tipo_valido($tipo)
+function opg_rifa_tipo_valido($tipo)
 {
-    return $tipo === 'objeto' || (is_string($tipo) && array_key_exists($tipo, opg_lot_tipos_recurso()));
+    return $tipo === 'objeto' || (is_string($tipo) && array_key_exists($tipo, opg_rifa_tipos_recurso()));
 }
 
-function opg_lot_estados()
+function opg_rifa_estados()
 {
     return array('sin_iniciar', 'en_curso', 'pausada', 'terminada');
 }
 
 /** Entero positivo estricto o null. Acepta int o cadena de dígitos. */
-function opg_lot_entero_positivo($valor, $maximo = OPG_LOT_MAX_CANTIDAD)
+function opg_rifa_entero_positivo($valor, $maximo = OPG_RIFA_MAX_CANTIDAD)
 {
     if (is_int($valor)) {
         return ($valor > 0 && $valor <= $maximo) ? $valor : null;
@@ -66,15 +66,15 @@ function opg_lot_entero_positivo($valor, $maximo = OPG_LOT_MAX_CANTIDAD)
     return ($n > 0 && $n <= $maximo) ? $n : null;
 }
 
-function opg_lot_entero_no_negativo($valor, $maximo = OPG_LOT_MAX_CANTIDAD)
+function opg_rifa_entero_no_negativo($valor, $maximo = OPG_RIFA_MAX_CANTIDAD)
 {
     if ($valor === 0 || $valor === '0') {
         return 0;
     }
-    return opg_lot_entero_positivo($valor, $maximo);
+    return opg_rifa_entero_positivo($valor, $maximo);
 }
 
-function opg_lot_longitud($texto)
+function opg_rifa_longitud($texto)
 {
     return function_exists('mb_strlen') ? mb_strlen($texto, 'UTF-8') : strlen($texto);
 }
@@ -84,11 +84,11 @@ function opg_lot_longitud($texto)
 /* ------------------------------------------------------------------ */
 
 /** Día lógico Y-m-d: la hora de Madrid menos 6 horas (el día cambia a las 06:00). */
-function opg_lot_dia_evento($timestamp)
+function opg_rifa_dia_evento($timestamp)
 {
     try {
         $fecha = new DateTime('@' . (int)$timestamp);
-        $fecha->setTimezone(new DateTimeZone(OPG_LOT_ZONA));
+        $fecha->setTimezone(new DateTimeZone(OPG_RIFA_ZONA));
         $fecha->modify('-6 hours');
         return $fecha->format('Y-m-d');
     } catch (Exception $e) {
@@ -97,10 +97,10 @@ function opg_lot_dia_evento($timestamp)
 }
 
 /** Timestamp del próximo 06:00 de Madrid, estrictamente posterior a $timestamp. */
-function opg_lot_siguiente_reinicio($timestamp)
+function opg_rifa_siguiente_reinicio($timestamp)
 {
-    $zona = new DateTimeZone(OPG_LOT_ZONA);
-    $dia = opg_lot_dia_evento($timestamp);
+    $zona = new DateTimeZone(OPG_RIFA_ZONA);
+    $dia = opg_rifa_dia_evento($timestamp);
     $inicio = new DateTime($dia . ' 06:00:00', $zona);
     $inicio->modify('+1 day');
     $inicio->setTime(6, 0, 0);
@@ -112,7 +112,7 @@ function opg_lot_siguiente_reinicio($timestamp)
 /* ------------------------------------------------------------------ */
 
 /** Un premio está disponible si es ilimitado o le queda al menos 1 unidad. */
-function opg_lot_premio_disponible($premio)
+function opg_rifa_premio_disponible($premio)
 {
     if (!empty($premio['ilimitado'])) {
         return true;
@@ -121,7 +121,7 @@ function opg_lot_premio_disponible($premio)
 }
 
 /** Decodifica los extras de un pack. Devuelve una lista (vacía si no hay o es inválido). */
-function opg_lot_extras($premio)
+function opg_rifa_extras($premio)
 {
     $extras = isset($premio['extras']) ? $premio['extras'] : null;
     if ($extras === null && isset($premio['extras_json']) && $premio['extras_json'] !== '') {
@@ -134,14 +134,14 @@ function opg_lot_extras($premio)
 }
 
 /** Clave para detectar premios repetidos dentro de un tier. */
-function opg_lot_clave_premio($premio)
+function opg_rifa_clave_premio($premio)
 {
     $tipo = isset($premio['tipo']) ? (string)$premio['tipo'] : '';
     if ($tipo === 'objeto') {
         return 'objeto|' . strtolower((string)($premio['objeto_id'] ?? ''));
     }
     $extras = array();
-    foreach (opg_lot_extras($premio) as $extra) {
+    foreach (opg_rifa_extras($premio) as $extra) {
         $extras[] = (string)($extra['tipo'] ?? '') . ':' . strtolower((string)($extra['id'] ?? '')) . ':' . (string)($extra['cantidad'] ?? '');
     }
     sort($extras);
@@ -153,19 +153,19 @@ function opg_lot_clave_premio($premio)
  *
  * @param array  $existentes Mapa en minúsculas de IDs de objeto que existen.
  */
-function opg_lot_errores_premio($premio, $existentes, $etiqueta = 'Premio')
+function opg_rifa_errores_premio($premio, $existentes, $etiqueta = 'Premio')
 {
     $errores = array();
     $tier = isset($premio['tier']) ? $premio['tier'] : '';
-    if (!opg_lot_tier_valido($tier)) {
+    if (!opg_rifa_tier_valido($tier)) {
         return array($etiqueta . ': tier no válido.');
     }
     $nombre = isset($premio['nombre']) ? trim((string)$premio['nombre']) : '';
-    if ($nombre === '' || opg_lot_longitud($nombre) > OPG_LOT_MAX_NOMBRE) {
-        $errores[] = $etiqueta . ': el nombre es obligatorio y no puede superar ' . OPG_LOT_MAX_NOMBRE . ' caracteres.';
+    if ($nombre === '' || opg_rifa_longitud($nombre) > OPG_RIFA_MAX_NOMBRE) {
+        $errores[] = $etiqueta . ': el nombre es obligatorio y no puede superar ' . OPG_RIFA_MAX_NOMBRE . ' caracteres.';
     }
     $tipo = isset($premio['tipo']) ? $premio['tipo'] : '';
-    if (!opg_lot_tipo_valido($tipo)) {
+    if (!opg_rifa_tipo_valido($tipo)) {
         $errores[] = $etiqueta . ': tipo de premio no válido.';
         return $errores;
     }
@@ -177,13 +177,13 @@ function opg_lot_errores_premio($premio, $existentes, $etiqueta = 'Premio')
             $errores[] = $etiqueta . ': el objeto "' . $id . '" no existe.';
         }
     }
-    if (opg_lot_entero_positivo(isset($premio['cantidad_entrega']) ? $premio['cantidad_entrega'] : null) === null) {
+    if (opg_rifa_entero_positivo(isset($premio['cantidad_entrega']) ? $premio['cantidad_entrega'] : null) === null) {
         $errores[] = $etiqueta . ': la cantidad por canje debe ser un entero mayor que 0.';
     }
-    foreach (opg_lot_extras($premio) as $k => $extra) {
+    foreach (opg_rifa_extras($premio) as $k => $extra) {
         $e = $etiqueta . ', extra ' . ($k + 1);
         $tipoExtra = isset($extra['tipo']) ? $extra['tipo'] : '';
-        if (!opg_lot_tipo_valido($tipoExtra)) {
+        if (!opg_rifa_tipo_valido($tipoExtra)) {
             $errores[] = $e . ': tipo no válido.';
             continue;
         }
@@ -193,7 +193,7 @@ function opg_lot_errores_premio($premio, $existentes, $etiqueta = 'Premio')
                 $errores[] = $e . ': el objeto "' . $idExtra . '" no existe.';
             }
         }
-        if (opg_lot_entero_positivo(isset($extra['cantidad']) ? $extra['cantidad'] : null) === null) {
+        if (opg_rifa_entero_positivo(isset($extra['cantidad']) ? $extra['cantidad'] : null) === null) {
             $errores[] = $e . ': la cantidad debe ser un entero mayor que 0.';
         }
     }
@@ -201,7 +201,7 @@ function opg_lot_errores_premio($premio, $existentes, $etiqueta = 'Premio')
         if ($tier !== 'comun') {
             $errores[] = $etiqueta . ': solo el tier Común admite premios ilimitados.';
         }
-    } elseif (opg_lot_entero_positivo(isset($premio['unidades_iniciales']) ? $premio['unidades_iniciales'] : null) === null) {
+    } elseif (opg_rifa_entero_positivo(isset($premio['unidades_iniciales']) ? $premio['unidades_iniciales'] : null) === null) {
         $errores[] = $etiqueta . ': las unidades deben ser un entero mayor que 0 (o marcar ilimitado en Común).';
     }
     return $errores;
@@ -213,7 +213,7 @@ function opg_lot_errores_premio($premio, $existentes, $etiqueta = 'Premio')
  * @param array $premios             Filas con tier, nombre, tipo, objeto_id, cantidad_entrega, extras, ilimitado, unidades_iniciales.
  * @param array $idsObjetosExistentes Lista de objeto_id que existen en mybb_op_objetos.
  */
-function opg_lot_validar_catalogo($premios, $idsObjetosExistentes)
+function opg_rifa_validar_catalogo($premios, $idsObjetosExistentes)
 {
     $errores = array();
     $existentes = array();
@@ -229,20 +229,20 @@ function opg_lot_validar_catalogo($premios, $idsObjetosExistentes)
     $comunConIlimitado = false;
     foreach (array_values($premios) as $i => $premio) {
         $etiqueta = 'Premio ' . ($i + 1) . (isset($premio['nombre']) && $premio['nombre'] !== '' ? ' (' . $premio['nombre'] . ')' : '');
-        $erroresPremio = opg_lot_errores_premio($premio, $existentes, $etiqueta);
+        $erroresPremio = opg_rifa_errores_premio($premio, $existentes, $etiqueta);
         foreach ($erroresPremio as $e) {
             $errores[] = $e;
         }
         $tier = isset($premio['tier']) ? $premio['tier'] : '';
-        if (!opg_lot_tier_valido($tier) || !opg_lot_tipo_valido(isset($premio['tipo']) ? $premio['tipo'] : '')) {
+        if (!opg_rifa_tier_valido($tier) || !opg_rifa_tipo_valido(isset($premio['tipo']) ? $premio['tipo'] : '')) {
             continue;
         }
         if (!empty($premio['ilimitado']) && $tier === 'comun') {
             $comunConIlimitado = true;
         }
-        $clave = $tier . '#' . opg_lot_clave_premio($premio);
+        $clave = $tier . '#' . opg_rifa_clave_premio($premio);
         if (isset($vistos[$clave])) {
-            $errores[] = $etiqueta . ': está repetido dentro del tier ' . opg_lot_tiers()[$tier]['nombre'] . '.';
+            $errores[] = $etiqueta . ': está repetido dentro del tier ' . opg_rifa_tiers()[$tier]['nombre'] . '.';
         }
         $vistos[$clave] = true;
     }
@@ -257,16 +257,16 @@ function opg_lot_validar_catalogo($premios, $idsObjetosExistentes)
  * Peso efectivo de cada tier con al menos un premio disponible.
  * Los tiers vacíos se excluyen, así que su porcentaje se reparte en proporción entre los demás.
  */
-function opg_lot_pesos_tiers($premios)
+function opg_rifa_pesos_tiers($premios)
 {
     $presentes = array();
     foreach ($premios as $premio) {
-        if (isset($premio['tier']) && opg_lot_tier_valido($premio['tier']) && opg_lot_premio_disponible($premio)) {
+        if (isset($premio['tier']) && opg_rifa_tier_valido($premio['tier']) && opg_rifa_premio_disponible($premio)) {
             $presentes[$premio['tier']] = true;
         }
     }
     $pesos = array();
-    foreach (opg_lot_tiers() as $tier => $info) {
+    foreach (opg_rifa_tiers() as $tier => $info) {
         if (isset($presentes[$tier])) {
             $pesos[$tier] = $info['peso'];
         }
@@ -275,9 +275,9 @@ function opg_lot_pesos_tiers($premios)
 }
 
 /** Peso de un premio dentro de su tier: sus unidades restantes, o 1 si es ilimitado. */
-function opg_lot_peso_premio($premio)
+function opg_rifa_peso_premio($premio)
 {
-    if (!opg_lot_premio_disponible($premio)) {
+    if (!opg_rifa_premio_disponible($premio)) {
         return 0;
     }
     return !empty($premio['ilimitado']) ? 1 : (int)$premio['unidades_restantes'];
@@ -290,9 +290,9 @@ function opg_lot_peso_premio($premio)
  * @param callable $azar    function ($min, $max): entero inclusive (en producción, random_int).
  * @return array|null       La fila elegida, o null si no hay premios disponibles.
  */
-function opg_lot_sortear($premios, $azar)
+function opg_rifa_sortear($premios, $azar)
 {
-    $pesos = opg_lot_pesos_tiers($premios);
+    $pesos = opg_rifa_pesos_tiers($premios);
     if (!$pesos) {
         return null;
     }
@@ -314,7 +314,7 @@ function opg_lot_sortear($premios, $azar)
     $total = 0;
     foreach ($premios as $premio) {
         if (isset($premio['tier']) && $premio['tier'] === $tierElegido) {
-            $peso = opg_lot_peso_premio($premio);
+            $peso = opg_rifa_peso_premio($premio);
             if ($peso > 0) {
                 $candidatos[] = array($premio, $peso);
                 $total += $peso;
@@ -339,22 +339,22 @@ function opg_lot_sortear($premios, $azar)
  * Probabilidad actual de cada premio en un canje (fracción entre 0 y 1), indexada por id.
  * Un premio no disponible tiene 0.
  */
-function opg_lot_probabilidades($premios)
+function opg_rifa_probabilidades($premios)
 {
-    $pesos = opg_lot_pesos_tiers($premios);
+    $pesos = opg_rifa_pesos_tiers($premios);
     $sumaTiers = array_sum($pesos);
     $totalPorTier = array();
     foreach ($premios as $premio) {
         if (isset($premio['tier'])) {
             $t = $premio['tier'];
-            $totalPorTier[$t] = (isset($totalPorTier[$t]) ? $totalPorTier[$t] : 0) + opg_lot_peso_premio($premio);
+            $totalPorTier[$t] = (isset($totalPorTier[$t]) ? $totalPorTier[$t] : 0) + opg_rifa_peso_premio($premio);
         }
     }
     $resultado = array();
     foreach ($premios as $indice => $premio) {
         $id = isset($premio['id']) ? $premio['id'] : $indice;
         $tier = isset($premio['tier']) ? $premio['tier'] : '';
-        $peso = opg_lot_peso_premio($premio);
+        $peso = opg_rifa_peso_premio($premio);
         if ($sumaTiers <= 0 || !isset($pesos[$tier]) || $peso <= 0 || empty($totalPorTier[$tier])) {
             $resultado[$id] = 0.0;
             continue;
@@ -365,10 +365,10 @@ function opg_lot_probabilidades($premios)
 }
 
 /** Resumen por tier para la consola: premios, unidades y porcentaje del tier. */
-function opg_lot_resumen_catalogo($premios)
+function opg_rifa_resumen_catalogo($premios)
 {
     $resumen = array();
-    foreach (opg_lot_tiers() as $tier => $info) {
+    foreach (opg_rifa_tiers() as $tier => $info) {
         $resumen[$tier] = array('nombre' => $info['nombre'], 'peso' => $info['peso'], 'premios' => 0, 'unidades' => 0, 'ilimitados' => 0);
     }
     foreach ($premios as $premio) {
@@ -387,7 +387,7 @@ function opg_lot_resumen_catalogo($premios)
 }
 
 /** IDs de objeto del catálogo que no están en la lista de existentes (principal y extras). */
-function opg_lot_objetos_faltantes($premios, $idsObjetosExistentes)
+function opg_rifa_objetos_faltantes($premios, $idsObjetosExistentes)
 {
     $existentes = array();
     foreach ((array)$idsObjetosExistentes as $id) {
@@ -401,7 +401,7 @@ function opg_lot_objetos_faltantes($premios, $idsObjetosExistentes)
                 $faltan[$id] = true;
             }
         }
-        foreach (opg_lot_extras($premio) as $extra) {
+        foreach (opg_rifa_extras($premio) as $extra) {
             if (isset($extra['tipo']) && $extra['tipo'] === 'objeto') {
                 $id = trim((string)($extra['id'] ?? ''));
                 if ($id !== '' && !isset($existentes[strtolower($id)])) {
@@ -417,13 +417,13 @@ function opg_lot_objetos_faltantes($premios, $idsObjetosExistentes)
  * Normaliza una fila de premio al contrato de entrega:
  * array(tipo, id, cantidad, nombre, extras[]). Devuelve null si no es válida.
  */
-function opg_lot_normalizar_premio($fila)
+function opg_rifa_normalizar_premio($fila)
 {
     $tipo = isset($fila['tipo']) ? $fila['tipo'] : '';
-    if (!opg_lot_tipo_valido($tipo)) {
+    if (!opg_rifa_tipo_valido($tipo)) {
         return null;
     }
-    $cantidad = opg_lot_entero_positivo(isset($fila['cantidad_entrega']) ? $fila['cantidad_entrega'] : null);
+    $cantidad = opg_rifa_entero_positivo(isset($fila['cantidad_entrega']) ? $fila['cantidad_entrega'] : null);
     if ($cantidad === null) {
         return null;
     }
@@ -441,10 +441,10 @@ function opg_lot_normalizar_premio($fila)
         'nombre' => trim((string)($fila['nombre'] ?? '')),
         'extras' => array(),
     );
-    foreach (opg_lot_extras($fila) as $extra) {
+    foreach (opg_rifa_extras($fila) as $extra) {
         $tipoExtra = isset($extra['tipo']) ? $extra['tipo'] : '';
-        $cantidadExtra = opg_lot_entero_positivo(isset($extra['cantidad']) ? $extra['cantidad'] : null);
-        if (!opg_lot_tipo_valido($tipoExtra) || $cantidadExtra === null) {
+        $cantidadExtra = opg_rifa_entero_positivo(isset($extra['cantidad']) ? $extra['cantidad'] : null);
+        if (!opg_rifa_tipo_valido($tipoExtra) || $cantidadExtra === null) {
             return null;
         }
         $idExtra = $tipoExtra === 'objeto' ? trim((string)($extra['id'] ?? '')) : '';
@@ -466,7 +466,7 @@ function opg_lot_normalizar_premio($fila)
 /* ------------------------------------------------------------------ */
 
 /** Canjes que quedan hoy, nunca negativo. */
-function opg_lot_cupo_restante($canjesHoy, $tope)
+function opg_rifa_cupo_restante($canjesHoy, $tope)
 {
     return max(0, (int)$tope - max(0, (int)$canjesHoy));
 }
@@ -475,14 +475,14 @@ function opg_lot_cupo_restante($canjesHoy, $tope)
  * Papeletas que se pueden devolver por Nikas: solo las compradas con Nikas y no devueltas aún,
  * y nunca más de las que hay en el inventario.
  */
-function opg_lot_devolvible($inventario, $compradas, $devueltas)
+function opg_rifa_devolvible($inventario, $compradas, $devueltas)
 {
     $pendientes = max(0, (int)$compradas - (int)$devueltas);
     return max(0, min((int)$inventario, $pendientes));
 }
 
 /** Acciones permitidas por estado. */
-function opg_lot_estado_permite($estado, $accion)
+function opg_rifa_estado_permite($estado, $accion)
 {
     $matriz = array(
         'sin_iniciar' => array('devolver' => true, 'consultar' => true),
