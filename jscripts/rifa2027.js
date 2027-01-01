@@ -20,18 +20,38 @@
 
     // Fuegos artificiales: decorativos, se apagan con "reducir movimiento" y solo animan mientras hay partículas.
     var sinMovimiento = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var PALETA_FUEGOS = ['#ffd700', '#ffffff', '#1b93ed', '#7b5b8e', '#01eeee', '#ff9f1c'];
+    var movil = window.innerWidth < 700;
+    var PALETA_FUEGOS = ['#ffd700', '#ffffff', '#1b93ed', '#8f59f7', '#ff5d7a', '#ff9f1c'];
     var COLORES_TIER = {
         comun: ['#7f9a9c', '#ffffff'],
-        infrecuente: ['#1ca6a8', '#ffffff', '#01eeee'],
-        raro: ['#1b93ed', '#ffffff', '#01eeee'],
-        mitico: ['#7b5b8e', '#ffffff', '#ff9f1c', '#1b93ed'],
-        legendario: ['#ffd700', '#ffffff', '#ff9f1c', '#01eeee']
+        infrecuente: ['#ffffff', '#ffd700', '#1b93ed'],
+        raro: ['#1b93ed', '#ffffff', '#ffd700', '#5ec8ff'],
+        mitico: ['#8f59f7', '#ffd700', '#ffffff', '#ff5d7a'],
+        legendario: ['#ffd700', '#fff3b0', '#ff9f1c', '#ffffff']
     };
+    var FORMAS = ['esfera', 'esfera', 'esfera', 'anillo', 'anillo', 'palmera', 'palmera', 'chisporroteo'];
+    var sprites = {};
+    // Halo de luz precalculado por color: pintar una imagen es mucho más barato que un degradado por partícula.
+    function sprite(color) {
+        if (!sprites[color]) {
+            var c = document.createElement('canvas');
+            c.width = c.height = 48;
+            var g = c.getContext('2d');
+            var d = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+            d.addColorStop(0, '#ffffff');
+            d.addColorStop(0.18, color);
+            d.addColorStop(0.5, color + '66');
+            d.addColorStop(1, color + '00');
+            g.fillStyle = d;
+            g.fillRect(0, 0, 48, 48);
+            sprites[color] = c;
+        }
+        return sprites[color];
+    }
     function Fuegos(canvas) {
         var ctx = canvas.getContext('2d');
         var particulas = [], cohetes = [], cuadro = 0, ancho = 0, alto = 0;
-        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var dpr = Math.min(window.devicePixelRatio || 1, movil ? 1.5 : 2);
         function medir() {
             var r = canvas.getBoundingClientRect();
             ancho = r.width; alto = r.height;
@@ -39,42 +59,84 @@
             canvas.height = Math.max(1, Math.round(alto * dpr));
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
-        function estallar(x, y, colores, n) {
-            if (particulas.length > 420) { return; }
-            for (var i = 0; i < n; i++) {
-                var ang = Math.random() * Math.PI * 2, vel = 1.2 + Math.random() * 4.2;
-                particulas.push({x: x, y: y, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, vida: 1,
-                    color: colores[i % colores.length], radio: 2 + Math.random() * 2.2});
+        function ajustar(n) { return movil ? Math.max(12, Math.round(n * 0.6)) : n; }
+        function estallar(x, y, colores, n, forma) {
+            if (particulas.length > (movil ? 260 : 460)) { return; }
+            n = ajustar(n);
+            particulas.push({x: x, y: y, vx: 0, vy: 0, vida: 0.34, paso: 0.03, color: '#ffffff', radio: 26, destello: true});
+            var i, ang, vel;
+            if (forma === 'anillo') {
+                var inclinacion = 0.35 + Math.random() * 0.65;
+                for (i = 0; i < n; i++) {
+                    ang = (i / n) * Math.PI * 2;
+                    particulas.push({x: x, y: y, vx: Math.cos(ang) * 3.4, vy: Math.sin(ang) * 3.4 * inclinacion, vida: 1, paso: 0.012,
+                        color: colores[i % colores.length], radio: 3.2, caida: 0.02});
+                }
+            } else if (forma === 'palmera') {
+                for (i = 0; i < Math.round(n * 0.4); i++) {
+                    ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.6;
+                    vel = 2.6 + Math.random() * 3.2;
+                    particulas.push({x: x, y: y, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, vida: 1.25, paso: 0.01,
+                        color: colores[i % colores.length], radio: 3.6, caida: 0.085});
+                }
+            } else if (forma === 'chisporroteo') {
+                for (i = 0; i < Math.round(n * 0.8); i++) {
+                    ang = Math.random() * Math.PI * 2;
+                    vel = 0.6 + Math.random() * 2.4;
+                    particulas.push({x: x, y: y, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, vida: 1 + Math.random() * 0.5, paso: 0.009,
+                        color: colores[i % colores.length], radio: 2.6, caida: 0.03, titila: true});
+                }
+            } else {
+                for (i = 0; i < n; i++) {
+                    ang = Math.random() * Math.PI * 2;
+                    vel = 1.2 + Math.random() * 4.4;
+                    particulas.push({x: x, y: y, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, vida: 1, paso: 0.014,
+                        color: colores[i % colores.length], radio: 2.8 + Math.random() * 2.2, caida: 0.045});
+                }
             }
             arrancar();
         }
-        function lanzar(colores, n, x, destino) {
+        function lanzar(colores, n, x, destino, forma) {
             if (!ancho) { medir(); }
-            cohetes.push({x: x === undefined ? ancho * (0.1 + Math.random() * 0.8) : x, y: alto,
-                destino: destino === undefined ? alto * (0.15 + Math.random() * 0.4) : destino,
-                colores: colores, n: n || 36});
+            cohetes.push({x: x === undefined ? ancho * (0.06 + Math.random() * 0.88) : x, y: alto + 6,
+                destino: destino === undefined ? alto * (0.1 + Math.random() * 0.5) : destino,
+                colores: colores, n: n || 44, forma: forma || FORMAS[Math.floor(Math.random() * FORMAS.length)]});
+            arrancar();
+        }
+        // Lluvia de chispas que cae desde arriba (final de los premios Legendarios)
+        function lluvia(colores, n) {
+            if (!ancho) { medir(); }
+            n = ajustar(n);
+            for (var i = 0; i < n; i++) {
+                particulas.push({x: Math.random() * ancho, y: -10 - Math.random() * alto * 0.4, vx: (Math.random() - 0.5) * 0.5, vy: 1 + Math.random() * 1.6,
+                    vida: 1.6, paso: 0.008, color: colores[i % colores.length], radio: 2.4 + Math.random() * 1.8, caida: 0.004, titila: true});
+            }
             arrancar();
         }
         function pintar() {
             cuadro = 0;
             // Estela: en vez de borrar del todo, se desvanece lo dibujado en el cuadro anterior.
             ctx.globalCompositeOperation = 'destination-out';
-            ctx.fillStyle = 'rgba(0,0,0,0.24)';
+            ctx.fillStyle = 'rgba(0,0,0,0.2)';
             ctx.fillRect(0, 0, ancho, alto);
             ctx.globalCompositeOperation = 'source-over';
             cohetes = cohetes.filter(function (c) {
-                c.y -= 5.5;
-                ctx.fillStyle = '#ffffff'; ctx.strokeStyle = 'rgba(13,42,45,.55)'; ctx.lineWidth = 1;
-                ctx.beginPath(); ctx.arc(c.x, c.y, 2, 0, 6.3); ctx.fill(); ctx.stroke();
-                if (c.y <= c.destino) { estallar(c.x, c.y, c.colores, c.n); return false; }
+                c.y -= 6.5;
+                ctx.globalAlpha = 1;
+                ctx.drawImage(sprite('#fff3b0'), c.x - 9, c.y - 9, 18, 18);
+                if (c.y <= c.destino) { estallar(c.x, c.y, c.colores, c.n, c.forma); return false; }
                 return true;
             });
             particulas = particulas.filter(function (p) {
-                p.x += p.vx; p.y += p.vy; p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.045; p.vida -= 0.014;
+                p.x += p.vx; p.y += p.vy;
+                if (!p.destello) { p.vx *= 0.986; p.vy = p.vy * 0.986 + (p.caida || 0.045); }
+                p.vida -= p.paso || 0.014;
                 if (p.vida <= 0) { return false; }
-                ctx.globalAlpha = Math.max(0, p.vida);
-                ctx.fillStyle = p.color; ctx.strokeStyle = 'rgba(13,42,45,.5)'; ctx.lineWidth = 1;
-                ctx.beginPath(); ctx.arc(p.x, p.y, p.radio, 0, 6.3); ctx.fill(); ctx.stroke();
+                var a = Math.min(1, p.vida * 1.6);
+                if (p.titila && Math.random() < 0.3) { a *= 0.35; }
+                ctx.globalAlpha = Math.max(0, a);
+                var t = p.destello ? p.radio * (2.4 - p.vida * 4) : p.radio * 2.6;
+                ctx.drawImage(sprite(p.color), p.x - t / 2, p.y - t / 2, t, t);
                 return true;
             });
             ctx.globalAlpha = 1;
@@ -83,34 +145,33 @@
         function arrancar() { if (!cuadro && !document.hidden) { cuadro = requestAnimationFrame(pintar); } }
         window.addEventListener('resize', medir);
         medir();
-        return {lanzar: lanzar, medir: medir};
+        return {lanzar: lanzar, lluvia: lluvia, medir: medir};
     }
 
-    // Cabecera: unos cohetes sueltos, solo mientras se ve y la pestaña está activa
-    var cabecera = document.querySelector('.rf-titulo');
-    if (cabecera && !sinMovimiento && window.requestAnimationFrame) {
-        var zona = cabecera.parentNode;
-        zona.classList.add('rf-cabecera');
-        var lienzo = document.createElement('canvas');
-        lienzo.id = 'rf-fuegos';
-        lienzo.setAttribute('aria-hidden', 'true');
-        zona.appendChild(lienzo);
-        var fuegosCabecera = Fuegos(lienzo);
-        var visible = true;
-        if (window.IntersectionObserver) {
-            new IntersectionObserver(function (e) { visible = e[0].isIntersecting; }).observe(zona);
-        }
-        setTimeout(function () { fuegosCabecera.lanzar(PALETA_FUEGOS, 48); }, 500);
-        setInterval(function () {
-            if (visible && !document.hidden) { fuegosCabecera.lanzar(PALETA_FUEGOS, 42 + Math.floor(Math.random() * 16)); }
-        }, 2300);
+    // Fondo: un estallido cada pocos segundos, en un sitio distinto de la ventana, mientras la pestaña está activa
+    if (!sinMovimiento && window.requestAnimationFrame) {
+        var fondo = document.createElement('canvas');
+        fondo.id = 'rf-fuegos';
+        fondo.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(fondo);
+        var fuegosFondo = Fuegos(fondo);
+        var ambiente = function () {
+            if (!document.hidden) { fuegosFondo.lanzar(PALETA_FUEGOS, 40 + Math.floor(Math.random() * 20)); }
+        };
+        setTimeout(ambiente, 700);
+        setInterval(ambiente, movil ? 3400 : 2300);
     }
 
     // Revelación de premio: más fuegos cuanto mejor es el tier
     var fuegosPremio = null;
     function celebrar(tier) {
-        var rafagas = {comun: 0, infrecuente: 1, raro: 2, mitico: 4, legendario: 8}[tier] || 0;
-        if (sinMovimiento || !rafagas || !window.requestAnimationFrame) { return; }
+        var plan = {
+            infrecuente: {rafagas: 1, formas: ['esfera']},
+            raro: {rafagas: 2, formas: ['esfera', 'anillo']},
+            mitico: {rafagas: 4, formas: ['anillo', 'esfera', 'anillo', 'chisporroteo']},
+            legendario: {rafagas: 8, formas: ['palmera', 'esfera', 'anillo', 'palmera', 'chisporroteo', 'esfera', 'palmera', 'anillo']}
+        }[tier];
+        if (sinMovimiento || !plan || !window.requestAnimationFrame) { return; }
         var dlg = document.getElementById('rf-dialogo');
         var lienzoPremio = document.getElementById('rf-fuegos-premio');
         if (!lienzoPremio) {
@@ -123,12 +184,16 @@
         fuegosPremio.medir();
         var colores = COLORES_TIER[tier] || PALETA_FUEGOS;
         var w = window.innerWidth, h = window.innerHeight;
-        for (var i = 0; i < rafagas; i++) {
+        for (var i = 0; i < plan.rafagas; i++) {
             (function (k) {
                 setTimeout(function () {
-                    fuegosPremio.lanzar(colores, tier === 'legendario' ? 80 : 58, w * (0.15 + Math.random() * 0.7), h * (0.12 + Math.random() * 0.35));
+                    fuegosPremio.lanzar(colores, tier === 'legendario' ? 76 : 56, w * (0.1 + Math.random() * 0.8), h * (0.12 + Math.random() * 0.36), plan.formas[k % plan.formas.length]);
                 }, k * 260);
             })(i);
+        }
+        if (tier === 'legendario') {
+            setTimeout(function () { fuegosPremio.lluvia(colores, 70); }, 900);
+            setTimeout(function () { fuegosPremio.lluvia(colores, 50); }, 1900);
         }
     }
 
@@ -229,6 +294,37 @@
         });
     }
 
+    // Vídeo de Año Nuevo: se reproduce (horizontal) mientras el servidor sortea; el premio se revela al terminar o saltarlo.
+    function reproducirVideo() {
+        var dlg = document.getElementById('rf-video-dialogo');
+        var video = document.getElementById('rf-video');
+        if (!dlg || !video || !dlg.showModal || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { return null; }
+        var hecho = false, alFin;
+        var fin = new Promise(function (ok) { alFin = ok; });
+        function cerrar() {
+            if (hecho) { return; }
+            hecho = true;
+            video.pause();
+            if (dlg.open) { dlg.close(); }
+            alFin();
+        }
+        video.addEventListener('ended', cerrar);
+        video.addEventListener('error', cerrar);
+        dlg.addEventListener('cancel', function () { cerrar(); });
+        document.getElementById('rf-video-saltar').onclick = cerrar;
+        video.currentTime = 0;
+        dlg.showModal();
+        var p = video.play();
+        if (p && p.catch) {
+            p.catch(function () {
+                video.muted = true;
+                var q = video.play();
+                if (q && q.catch) { q.catch(cerrar); }
+            });
+        }
+        return {fin: fin, cerrar: cerrar};
+    }
+
     boton.addEventListener('click', function () {
         if (ocupado || boton.disabled) { return; }
         if (campo) { calcular(); }
@@ -257,10 +353,15 @@
         aviso.textContent = campo ? 'Procesando la compra…' : 'Sorteando tu premio…';
         var datos = new URLSearchParams({action: accion, clave: intento.clave, my_post_key: postKey});
         if (campo) { datos.set('cantidad', cantidad); }
+        var vid = campo ? null : reproducirVideo();
         fetch(location.pathname, {
             method: 'POST', credentials: 'same-origin', body: datos,
             headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}
         }).then(function (r) { return r.json(); }).then(function (r) {
+            if (vid && r.success) { return vid.fin.then(function () { return r; }); }
+            if (vid) { vid.cerrar(); }
+            return r;
+        }).then(function (r) {
             intento = null;
             ocupado = false;
             app.removeAttribute('aria-busy');
@@ -289,6 +390,7 @@
                 revelar(d);
             }
         }).catch(function () {
+            if (vid) { vid.cerrar(); }
             ocupado = false;
             app.removeAttribute('aria-busy');
             aviso.classList.add('err');
@@ -308,10 +410,15 @@
             aviso.className = 'rf-resultado';
             aviso.textContent = 'Probando…';
             var datos = new URLSearchParams({action: 'probar_canje', tier: document.getElementById('rf-prueba-tier').value, my_post_key: postKey});
+            var vid = reproducirVideo();
             fetch(location.pathname, {
                 method: 'POST', credentials: 'same-origin', body: datos,
                 headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}
             }).then(function (r) { return r.json(); }).then(function (r) {
+                if (vid && r.success) { return vid.fin.then(function () { return r; }); }
+                if (vid) { vid.cerrar(); }
+                return r;
+            }).then(function (r) {
                 ocupado = false;
                 probar.disabled = false;
                 var d = r.data || {};
@@ -319,6 +426,7 @@
                 if (!r.success) { aviso.classList.add('err'); return; }
                 revelar(d);
             }).catch(function () {
+                if (vid) { vid.cerrar(); }
                 ocupado = false;
                 probar.disabled = false;
                 aviso.classList.add('err');

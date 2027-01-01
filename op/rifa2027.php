@@ -290,13 +290,18 @@ if ($seccion === 'canjear' || $seccion === 'tienda') {
         . '<h2 id="rf-pregunta"></h2><p id="rf-detalle"></p><div class="rf-decision"><button value="cancelar" class="opg-chip">Cancelar</button>'
         . '<button value="aceptar" class="btn-op btn-op--primario">Confirmar</button></div></form></dialog>';
 }
+if ($seccion === 'canjear') {
+    $cuerpo .= '<dialog id="rf-video-dialogo" aria-label="Vídeo de Año Nuevo"><div class="rf-video-marco"><video id="rf-video" src="/images/op/eventos/newyear6.mp4" playsinline preload="auto"></video></div>'
+        . '<button type="button" class="opg-chip" id="rf-video-saltar">Saltar</button></dialog>';
+}
 
 $pagina = '<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rifa de Año Nuevo 2027</title>' . $headerinclude
-    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=8"></head><body>' . $header
+    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=11"></head><body>' . $header
     . '<div class="indice rifa-publica"><div class="mainBackground"><div class="secondBackground"><div class="thirdBackground">'
+    . '<div class="rf-felicitacion" role="note"><span aria-hidden="true">✦</span><div><strong>¡Feliz año nuevo!</strong><span>Muchas gracias por ser parte de One Piece Gaiden.</span></div><span aria-hidden="true">✦</span></div>'
     . '<div><div class="barra-op rf-titulo"><h1 class="barra-texto-op">Rifa de Año Nuevo 2027</h1>'
     . '<span class="rf-estado">' . rf_e($estadoTexto[$panel['estado']]) . '</span></div>' . $resumen . '</div>'
     . '<nav id="rf-menu" class="rf-tabs" aria-label="Secciones de la rifa">' . $rfTabs . '</nav>'
     . $banner . '<div id="rf-app" data-estado="' . rf_e($panel['estado']) . '" data-postkey="' . $postKey . '">' . $cuerpo . '</div>'
-    . '</div></div></div></div><script src="/jscripts/rifa2027.js?v=6"></script>' . $footer . '</body></html>';
+    . '</div></div></div></div><script src="/jscripts/rifa2027.js?v=8"></script>' . $footer . '</body></html>';
 output_page($pagina);

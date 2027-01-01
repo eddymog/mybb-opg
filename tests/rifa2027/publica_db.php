@@ -155,6 +155,15 @@ if (getenv('RF_VOLCAR')) {
     }
 }
 
+/* Felicitación y vídeo del canje */
+foreach (array('canjear', 'premios', 'tienda', 'estadisticas') as $sec) {
+    $h = correr(1, 'GET', array('seccion' => $sec));
+    rf_cierto("$sec: mensaje de felicitación arriba", strpos($h, '¡Feliz año nuevo!') !== false && strpos($h, 'Muchas gracias por ser parte de One Piece Gaiden') !== false);
+    rf_cierto("$sec: la felicitación va antes del contenido", strpos($h, 'rf-felicitacion') < strpos($h, 'rf-titulo'));
+    rf_cierto("$sec: sin iframe de YouTube", strpos($h, 'youtube') === false && strpos($h, '<iframe') === false);
+    rf_cierto("$sec: vídeo del canje solo en la pestaña Canjear", ($sec === 'canjear') === (strpos($h, 'src="/images/op/eventos/newyear6.mp4"') !== false));
+}
+
 /* Prueba de canje solo para staff */
 $antesInv = una("SELECT SUM(cantidad) FROM mybb_op_inventario");
 $antesCanjes = una("SELECT COUNT(*) FROM mybb_op_rifa2027_canjes");

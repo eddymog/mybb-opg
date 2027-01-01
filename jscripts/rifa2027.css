@@ -274,7 +274,26 @@
 }
 
 /* Fuegos artificiales (decorativos, no interceptan clics) */
-#rf-fuegos, #rf-fuegos-premio { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
-#rf-fuegos-premio { position: fixed; z-index: 10; }
-.rf-cabecera { position: relative; }
+#rf-fuegos { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 3; }
+#rf-fuegos-premio { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 10; }
 @media (prefers-reduced-motion: reduce) { #rf-fuegos, #rf-fuegos-premio { display: none; } }
+
+/* Felicitación de Año Nuevo y vídeo */
+.rf-felicitacion {
+    display: flex; align-items: center; justify-content: center; gap: 18px; padding: 16px 20px; text-align: center;
+    border: var(--rf-borde); border-radius: var(--rf-radio); box-shadow: var(--opg-sombra-offset);
+    background: var(--opg-textura-trama), var(--opg-morado-cta); color: #fff;
+}
+.rf-felicitacion > div { display: flex; flex-direction: column; gap: 2px; }
+.rf-felicitacion strong { font: clamp(22px, 3.4vw, 34px)/1.3 var(--opg-fuente-titular); color: var(--opg-dorado); text-shadow: 2px 2px 0 var(--opg-tinta); }
+.rf-felicitacion div span { font-size: clamp(14px, 1.8vw, 17px); text-shadow: 1px 1px 0 var(--opg-tinta); }
+.rf-felicitacion > span { color: var(--opg-dorado); font-size: 28px; text-shadow: 2px 2px 0 var(--opg-tinta); }
+#rf-video-dialogo { border: var(--rf-borde); border-radius: var(--rf-radio); background: #000; padding: 0; max-width: 96vw; overflow: visible; }
+#rf-video-dialogo::backdrop { background: rgba(5, 20, 24, .85); }
+.rf-video-marco { --w: min(640px, 88vw); position: relative; width: var(--w); height: calc(var(--w) * 240 / 426); overflow: hidden; background: #000; }
+.rf-video-marco video {
+    position: absolute; left: 50%; top: 50%; width: calc(var(--w) * 240 / 426); height: var(--w);
+    object-fit: cover; transform: translate(-50%, -50%) rotate(-90deg); background: #000;
+}
+#rf-video-saltar { position: absolute; right: 8px; bottom: 8px; }
+@media (max-width: 640px) { .rf-felicitacion { gap: 8px; padding: 12px; } .rf-felicitacion > span { font-size: 20px; } }
