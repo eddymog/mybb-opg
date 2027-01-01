@@ -40,6 +40,9 @@ $consola_grupos = array(
         array('fa-ghost', 'Halloween 2026', 'Calabazas, premios, tienda y auditoria de la Cosecha.', array(
             array('Gestionar', 'halloween2026.php', 'staff'),
         )),
+        array('fa-ticket', 'Rifa de Año Nuevo 2027', 'Catálogo de premios de la rifa de papeletas.', array(
+            array('Catálogo', 'rifa2027.php', 'staff'),
+        )),
         array('fa-coins', 'Salarios', 'Pagos periódicos a facciones y al staff.', array(
             array('Facciones', 'salario_faccion.php'),
             array('Staff (kuros)', 'salario_staff.php', 'admin'),
