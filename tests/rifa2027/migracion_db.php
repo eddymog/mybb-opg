@@ -46,7 +46,7 @@ rf_prueba('doble concesión se rechaza', mysqli_query($db->link, "INSERT INTO my
 
 $antes = $db->write_query("SHOW TABLES");
 $n = 0; while ($db->fetch_array($antes)) { $n++; }
-rf_prueba('solo tablas previas + 5 nuevas', $n, 4 + 5);
+rf_prueba('solo tablas previas + 5 nuevas', $n, 5 + 5);
 
 $db->write_query('DROP DATABASE opg_rifa2027_mig');
 rf_terminar('rifa 2027 migración');

@@ -48,6 +48,8 @@ class RfTestDb
     public function escape_string_like($value) { return $this->escape_string(addcslashes((string)$value, '%_')); }
     public function affected_rows() { return mysqli_affected_rows($this->link); }
     public function insert_id() { return mysqli_insert_id($this->link); }
+    public function error_number() { return mysqli_errno($this->link); }
+    public function error_string() { return mysqli_error($this->link); }
 }
 
 $fallos = 0;
@@ -102,11 +104,17 @@ CREATE TABLE mybb_op_inventario (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE mybb_op_fichas (
     fid INT UNSIGNED NOT NULL PRIMARY KEY,
+    nombre VARCHAR(120) NOT NULL DEFAULT '',
     berries BIGINT NOT NULL DEFAULT 0,
     nika INT NOT NULL DEFAULT 0,
     puntos_oficio INT NOT NULL DEFAULT 0,
     aprobada_por VARCHAR(50) NOT NULL DEFAULT 'staff',
     muerto VARCHAR(5) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE mybb_op_tirada_cofre (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    uid INT UNSIGNED NOT NULL,
+    objeto_id VARCHAR(255) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE mybb_users (
     uid INT UNSIGNED NOT NULL PRIMARY KEY,
