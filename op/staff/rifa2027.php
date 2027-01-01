@@ -66,6 +66,18 @@ function rf_staff_entrega_texto($premio)
     return $texto;
 }
 
+function rf_staff_json($datos)
+{
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+    }
+    echo json_encode($datos, JSON_UNESCAPED_UNICODE);
+    if (!defined('RIFA_PRUEBAS')) {
+        exit;
+    }
+}
+
 function rf_staff_buscar_objetos($texto)
 {
     global $db;
@@ -81,6 +93,16 @@ function rf_staff_buscar_objetos($texto)
         $filas[] = $fila;
     }
     return $filas;
+}
+
+if (isset($_GET['buscar_objeto']) && opg_rifa_tablas_listas()) {
+    $idBuscado = trim((string)$_GET['buscar_objeto']);
+    $info = $idBuscado !== '' && strlen($idBuscado) <= 255 && preg_match('/^[A-Za-z0-9_\-+ ]+$/D', $idBuscado)
+        ? opg_rifa_objetos_info(array($idBuscado)) : array();
+    $fila = $info ? reset($info) : null;
+    rf_staff_json($fila
+        ? array('existe' => true, 'id' => $fila['objeto_id'], 'nombre' => trim((string)$fila['nombre']), 'tier' => (int)$fila['tier'])
+        : array('existe' => false));
 }
 
 if (!opg_rifa_tablas_listas()) {
@@ -243,29 +265,54 @@ if (opg_rifa_tablas_listas()) {
             }
         }
         $v = function ($k, $def = '') use ($formulario) { return isset($formulario[$k]) ? (string)$formulario[$k] : $def; };
-        $opcionesTier = '';
+        $tierActual = $v('tier', 'comun');
+        $botonesTier = '';
         foreach ($tiers as $tier => $info) {
-            $opcionesTier .= '<option value="' . rf_staff_e($tier) . '"' . ($v('tier') === $tier ? ' selected' : '') . '>' . rf_staff_e($info['nombre']) . '</option>';
+            $botonesTier .= '<button type="button" class="rf-seg-boton rf-tier-boton" data-tier="' . rf_staff_e($tier) . '" style="--rf-acento: ' . $acentos[$tier] . ';">'
+                . rf_staff_e($info['nombre']) . ' <small>' . (int)$info['peso'] . ' %</small></button>';
         }
-        $opcionesTipo = '<option value="objeto"' . ($v('tipo', 'objeto') === 'objeto' ? ' selected' : '') . '>Objeto (por ID)</option>';
+        $opcionesRecurso = '';
         foreach (opg_rifa_tipos_recurso() as $k => $etq) {
-            $opcionesTipo .= '<option value="' . rf_staff_e($k) . '"' . ($v('tipo') === $k ? ' selected' : '') . '>' . rf_staff_e($etq) . ' (recurso directo)</option>';
+            $opcionesRecurso .= '<option value="' . rf_staff_e($k) . '">' . rf_staff_e($etq) . '</option>';
         }
         $cuerpo .= '<section id="formulario"><div class="barra-op bbox rf-barra"><span class="barra-texto-op" style="font-size: 15px;">'
-            . ($editarId > 0 ? 'Editar premio #' . (int)$editarId : 'Añadir premio') . '</span><br><span class="barra-texto-op" style="font-size: 9px;">(Objeto por ID o recurso directo; un pack suma recursos extra)</span></div>'
-            . '<form method="post" class="barra-espacio-op bbox rf-form"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="action" value="guardar_premio"><input type="hidden" name="id" value="' . (int)$editarId . '">'
-            . '<div class="rf-fila-campos">'
-            . '<div class="af-field"><label for="rf-tier">Tier</label><select id="rf-tier" name="tier">' . $opcionesTier . '</select></div>'
-            . '<div class="af-field"><label for="rf-tipo">Tipo de premio</label><select id="rf-tipo" name="tipo">' . $opcionesTipo . '</select></div>'
-            . '<div class="af-field"><label for="rf-objeto">ID de objeto</label><input id="rf-objeto" type="text" name="objeto_id" maxlength="255" value="' . rf_staff_e($v('objeto_id')) . '" placeholder="Ej.: CFR008"><small>Solo si el tipo es Objeto.</small></div>'
-            . '</div><div class="rf-fila-campos">'
-            . '<div class="af-field"><label for="rf-cantidad">Cantidad por canje</label><input id="rf-cantidad" type="number" name="cantidad_entrega" min="1" value="' . rf_staff_e($v('cantidad_entrega', '1')) . '"></div>'
-            . '<div class="af-field"><label for="rf-unidades">Unidades en juego</label><input id="rf-unidades" type="number" name="unidades" min="1" value="' . rf_staff_e($v('unidades')) . '"></div>'
-            . '<div class="af-field rf-check"><label><input type="checkbox" name="ilimitado" value="1"' . ($v('ilimitado') === '1' ? ' checked' : '') . '> Ilimitado (solo tier Común)</label></div>'
-            . '</div><div class="rf-fila-campos">'
-            . '<div class="af-field"><label for="rf-nombre">Nombre mostrado</label><input id="rf-nombre" type="text" name="nombre" maxlength="120" value="' . rf_staff_e($v('nombre')) . '"><small>Opcional: se completa solo.</small></div>'
-            . '<div class="af-field rf-extras"><label for="rf-extras">Pack: recursos extra entregados juntos</label><textarea id="rf-extras" name="extras" rows="3" placeholder="nikas 70&#10;berries 70000000&#10;puntos_oficio 2027&#10;experiencia 227&#10;objeto CFR001 2">' . rf_staff_e($v('extras')) . '</textarea><small>Una línea por recurso.</small></div>'
-            . '</div><div class="rf-botones"><button type="submit" class="btn-op btn-op--primario">' . ($editarId > 0 ? 'Guardar cambios' : 'Añadir premio') . '</button>'
+            . ($editarId > 0 ? 'Editar premio #' . (int)$editarId : 'Añadir premio') . '</span><br><span class="barra-texto-op" style="font-size: 9px;">(Sigue los tres pasos: tier, qué se entrega y cuántas veces puede tocar)</span></div>'
+            . '<form method="post" class="barra-espacio-op bbox rf-form" id="rf-form" data-url="?buscar_objeto=">'
+            . '<input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="action" value="guardar_premio"><input type="hidden" name="id" value="' . (int)$editarId . '">'
+            . '<input type="hidden" name="tier" value="' . rf_staff_e($tierActual) . '"><input type="hidden" name="tipo" value="' . rf_staff_e($v('tipo', 'objeto')) . '">'
+            . '<input type="hidden" name="cantidad_entrega" value="' . rf_staff_e($v('cantidad_entrega', '1')) . '"><input type="hidden" name="ilimitado" value="' . ($v('ilimitado') === '1' ? '1' : '') . '">'
+            . '<textarea name="extras" hidden>' . rf_staff_e($v('extras')) . '</textarea>'
+            . '<noscript><p class="aviso err">Esta herramienta necesita JavaScript.</p></noscript>'
+
+            . '<fieldset class="rf-paso"><legend><span class="rf-num">1</span> ¿De qué tier es?</legend>'
+            . '<div class="rf-seg" id="rf-tiers">' . $botonesTier . '</div>'
+            . '<p class="rf-ayuda">Cada tier tiene un porcentaje fijo de salir. Dentro del tier, el premio sale según sus veces disponibles.</p></fieldset>'
+
+            . '<fieldset class="rf-paso"><legend><span class="rf-num">2</span> ¿Qué se entrega?</legend>'
+            . '<div class="rf-seg" id="rf-modos"><button type="button" class="rf-seg-boton" data-modo="objeto">Un objeto</button>'
+            . '<button type="button" class="rf-seg-boton" data-modo="recurso">Un recurso</button>'
+            . '<button type="button" class="rf-seg-boton" data-modo="pack">Pack (varios a la vez)</button></div>'
+            . '<div class="rf-panel" data-panel="objeto"><div class="rf-fila-campos">'
+            . '<div class="af-field"><label for="rf-objeto">ID del objeto</label><input id="rf-objeto" type="text" name="objeto_id" maxlength="255" value="' . rf_staff_e($v('objeto_id')) . '" placeholder="Ej.: CFR008" autocomplete="off"><small id="rf-objeto-estado" class="rf-estado">Escribe el ID y se comprueba solo.</small></div>'
+            . '<div class="af-field"><label for="rf-cant-obj">Cada ganador recibe</label><input id="rf-cant-obj" type="number" min="1" value="1"><small>Unidades del objeto.</small></div>'
+            . '</div></div>'
+            . '<div class="rf-panel" data-panel="recurso"><div class="rf-fila-campos">'
+            . '<div class="af-field"><label for="rf-recurso">Recurso</label><select id="rf-recurso">' . $opcionesRecurso . '</select></div>'
+            . '<div class="af-field"><label for="rf-cant-rec">Cada ganador recibe</label><input id="rf-cant-rec" type="number" min="1" value="1"></div>'
+            . '</div></div>'
+            . '<div class="rf-panel" data-panel="pack"><div id="rf-filas"></div>'
+            . '<button type="button" class="opg-chip" id="rf-mas">+ Añadir otro recurso</button>'
+            . '<p class="rf-ayuda">Todo el pack se entrega junto: si falla una parte, no se entrega nada.</p></div></fieldset>'
+
+            . '<fieldset class="rf-paso"><legend><span class="rf-num">3</span> ¿Cuántas veces puede tocar?</legend>'
+            . '<div class="rf-seg" id="rf-limite"><button type="button" class="rf-seg-boton" data-limite="limitado">Limitado</button>'
+            . '<button type="button" class="rf-seg-boton" data-limite="ilimitado">Ilimitado</button></div>'
+            . '<div class="rf-fila-campos"><div class="af-field" id="rf-veces"><label for="rf-unidades">Veces que puede salir</label><input id="rf-unidades" type="number" name="unidades" min="1" value="' . rf_staff_e($v('unidades', '1')) . '"><small>Al agotarse, el premio desaparece.</small></div></div>'
+            . '<p class="rf-ayuda" id="rf-ayuda-ilimitado">Ilimitado solo está disponible en el tier Común: son los premios de "mala suerte" que nunca se agotan.</p></fieldset>'
+
+            . '<div class="rf-resumen" id="rf-resumen" aria-live="polite"></div>'
+            . '<details class="rf-avanzado"><summary>Opciones avanzadas</summary><div class="af-field"><label for="rf-nombre">Nombre mostrado</label><input id="rf-nombre" type="text" name="nombre" maxlength="120" value="' . rf_staff_e($v('nombre')) . '"><small>Opcional: si lo dejas vacío se completa solo con el nombre del objeto o del recurso.</small></div></details>'
+            . '<div class="rf-botones"><button type="submit" class="btn-op btn-op--primario">' . ($editarId > 0 ? 'Guardar cambios' : 'Añadir premio') . '</button>'
             . ($editarId > 0 ? '<a class="opg-chip" href="rifa2027.php">Cancelar</a>' : '') . '</div></form></section>';
     } else {
         $cuerpo .= '<p class="aviso alerta">El catálogo está bloqueado porque la rifa ya se inició. Solo se puede consultar.</p>';
@@ -341,11 +388,32 @@ $estilos = '<style>
 .rf-inline { display: inline; margin: 0; }
 .rf-form { padding: var(--opg-espacio-3) var(--opg-espacio-4); display: flex; flex-direction: column; gap: var(--opg-espacio-3); }
 .rf-fila-campos { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-3); }
-.rf-extras { flex-basis: 260px; }
-.rf-check { justify-content: flex-end; }
-.rf-check label { display: flex; align-items: center; gap: 6px; text-transform: none; }
 .rf-botones { display: flex; gap: var(--opg-espacio-3); align-items: center; }
 .rf-buscar { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-3); align-items: flex-end; margin: 0 0 var(--opg-espacio-3); }
+
+/* Formulario por pasos */
+.rf-form, .rf-form legend, .rf-resumen, .rf-avanzado { text-align: left; }
+.rf-paso { border: 0; margin: 0; padding: 0; min-width: 0; }
+.rf-paso legend { display: flex; align-items: center; gap: var(--opg-espacio-2); font-family: var(--opg-fuente-titular); font-size: 15px; letter-spacing: .5px; color: var(--opg-ciruela); padding: 0 0 var(--opg-espacio-2); }
+.rf-num { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--opg-naranja); color: #fff; border: 2px solid var(--opg-tinta); text-shadow: var(--opg-sombra-titular); font-size: 14px; }
+.rf-seg { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-2); margin-bottom: var(--opg-espacio-3); }
+.rf-seg-boton { font-family: InterMedium, var(--opg-fuente-cuerpo); font-size: 13px; color: var(--opg-ciruela); background: #fff; border: 2px solid var(--opg-tinta); border-radius: var(--opg-radio-md); padding: 6px 14px; cursor: pointer; transition: all var(--opg-rapido); }
+.rf-seg-boton small { opacity: .7; margin-left: 4px; }
+.rf-seg-boton:hover { background: var(--opg-crema-dorada); }
+.rf-seg-boton.activo { background: var(--opg-naranja); color: #fff; box-shadow: var(--opg-sombra-offset); transform: translate(-1px, -1px); }
+.rf-tier-boton { border-bottom: 6px solid var(--rf-acento); }
+.rf-seg-boton[disabled] { background: var(--opg-gris-bloqueado); color: #fff; cursor: not-allowed; opacity: .6; }
+.rf-panel { display: none; margin-top: var(--opg-espacio-2); }
+.rf-panel.visible { display: block; }
+.rf-ayuda { font-family: var(--opg-fuente-cuerpo); font-size: 12px; color: var(--opg-gris-texto); margin: var(--opg-espacio-2) 0 0; }
+.rf-estado.ok { color: var(--opg-verde-exito); font-weight: bold; }
+.rf-estado.mal { color: var(--opg-rojo-error); font-weight: bold; }
+.rf-fila-pack { display: flex; flex-wrap: wrap; gap: var(--opg-espacio-2); align-items: flex-end; margin-bottom: var(--opg-espacio-2); }
+.rf-fila-pack .af-field { flex: 1 1 140px; }
+.rf-fila-pack .rf-campo-id { flex-basis: 180px; }
+.rf-resumen { font-family: var(--opg-fuente-cuerpo); font-size: 14px; color: var(--opg-marron); background: var(--opg-crema-clara); border: 2px dashed var(--opg-naranja-borde); border-radius: var(--opg-radio-md); padding: 10px 14px; }
+.rf-resumen strong { color: var(--opg-ciruela); }
+.rf-avanzado summary { cursor: pointer; font-family: InterMedium, var(--opg-fuente-cuerpo); font-size: 13px; color: var(--opg-morado-texto); margin-bottom: var(--opg-espacio-2); }
 
 @media (max-width: 700px) {
     .rifa-staff .secondBackground, .rifa-staff .thirdBackground { padding: 10px; }
@@ -353,11 +421,185 @@ $estilos = '<style>
 }
 </style>';
 
+$script = <<<'RFJS'
+<script>
+(function () {
+    var form = document.getElementById('rf-form');
+    if (!form) { return; }
+    var RECURSOS = { nikas: 'Nikas', berries: 'Berries', experiencia: 'Experiencia', puntos_oficio: 'Puntos de Oficio' };
+    var TIERS = { comun: 'Común', infrecuente: 'Infrecuente', raro: 'Raro', mitico: 'Mítico', legendario: 'Legendario' };
+    var f = form.elements;
+    var oculto = { tier: f.tier, tipo: f.tipo, cant: f.cantidad_entrega, extras: f.extras, ilimitado: f.ilimitado };
+    var el = function (id) { return document.getElementById(id); };
+    var estado = { tier: 'comun', modo: 'objeto', limite: 'limitado', filas: [], nombreObjeto: '', temporizador: null };
+
+    function numero(v) { var n = parseInt(v, 10); return isNaN(n) || n < 1 ? 1 : n; }
+    function miles(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+    function filaVacia() { return { tipo: 'nikas', id: '', cant: 1 }; }
+
+    /* Estado inicial a partir de los campos reales (nuevo premio o edición). */
+    (function iniciar() {
+        estado.tier = TIERS[oculto.tier.value] ? oculto.tier.value : 'comun';
+        var tipo = oculto.tipo.value || 'objeto';
+        var cant = numero(oculto.cant.value);
+        var extras = [];
+        oculto.extras.value.split(/\r?\n/).forEach(function (l) {
+            var p = l.trim().split(/\s+/);
+            if (p[0] === 'objeto' && p.length === 3) { extras.push({ tipo: 'objeto', id: p[1], cant: numero(p[2]) }); }
+            else if (RECURSOS[p[0]] && p.length === 2) { extras.push({ tipo: p[0], id: '', cant: numero(p[1]) }); }
+        });
+        if (extras.length) {
+            estado.modo = 'pack';
+            estado.filas = [{ tipo: tipo, id: f.objeto_id.value, cant: cant }].concat(extras);
+        } else if (tipo === 'objeto') {
+            estado.modo = 'objeto';
+            el('rf-cant-obj').value = cant;
+        } else {
+            estado.modo = 'recurso';
+            el('rf-recurso').value = RECURSOS[tipo] ? tipo : 'nikas';
+            el('rf-cant-rec').value = cant;
+        }
+        if (estado.modo !== 'pack') { estado.filas = [filaVacia(), filaVacia()]; estado.filas[1].tipo = 'berries'; }
+        estado.limite = oculto.ilimitado.value === '1' ? 'ilimitado' : 'limitado';
+    })();
+
+    function nombreDe(tipo, id) { return tipo === 'objeto' ? (id || 'objeto') : RECURSOS[tipo]; }
+
+    function dibujarFilas() {
+        var cont = el('rf-filas');
+        cont.innerHTML = '';
+        estado.filas.forEach(function (fila, i) {
+            var div = document.createElement('div');
+            div.className = 'rf-fila-pack';
+            var opciones = '<option value="objeto">Objeto</option>';
+            Object.keys(RECURSOS).forEach(function (k) { opciones += '<option value="' + k + '">' + RECURSOS[k] + '</option>'; });
+            div.innerHTML =
+                '<div class="af-field"><label>' + (i === 0 ? 'Principal' : 'Extra ' + i) + '</label><select data-campo="tipo">' + opciones + '</select></div>' +
+                '<div class="af-field rf-campo-id"><label>ID del objeto</label><input type="text" data-campo="id" maxlength="255" autocomplete="off"></div>' +
+                '<div class="af-field"><label>Cantidad</label><input type="number" min="1" data-campo="cant"></div>' +
+                '<button type="button" class="opg-chip chip-peligro" data-quitar="' + i + '" title="Quitar">Quitar</button>';
+            div.querySelector('[data-campo="tipo"]').value = fila.tipo;
+            div.querySelector('[data-campo="id"]').value = fila.id;
+            div.querySelector('[data-campo="cant"]').value = fila.cant;
+            div.querySelector('.rf-campo-id').style.display = fila.tipo === 'objeto' ? '' : 'none';
+            cont.appendChild(div);
+        });
+        var quitar = cont.querySelectorAll('[data-quitar]');
+        for (var i = 0; i < quitar.length; i++) { quitar[i].style.display = estado.filas.length > 2 ? '' : 'none'; }
+    }
+
+    function sincronizar() {
+        var tier = estado.tier;
+        var ilimitado = estado.limite === 'ilimitado' && tier === 'comun';
+        if (!ilimitado) { estado.limite = 'limitado'; }
+        oculto.tier.value = tier;
+        oculto.ilimitado.value = ilimitado ? '1' : '';
+        el('rf-unidades').disabled = ilimitado;
+        el('rf-veces').style.display = ilimitado ? 'none' : '';
+
+        var partes = [];
+        var extrasTxt = [];
+        if (estado.modo === 'objeto') {
+            oculto.tipo.value = 'objeto';
+            oculto.cant.value = numero(el('rf-cant-obj').value);
+            partes.push({ txt: numero(el('rf-cant-obj').value) + ' x ' + (estado.nombreObjeto || f.objeto_id.value || 'objeto'), cant: numero(el('rf-cant-obj').value) });
+        } else if (estado.modo === 'recurso') {
+            oculto.tipo.value = el('rf-recurso').value;
+            oculto.cant.value = numero(el('rf-cant-rec').value);
+            partes.push({ txt: miles(numero(el('rf-cant-rec').value)) + ' ' + RECURSOS[el('rf-recurso').value] });
+        } else {
+            estado.filas.forEach(function (fila, i) {
+                var cant = numero(fila.cant);
+                var txt = fila.tipo === 'objeto' ? cant + ' x ' + (fila.id || 'objeto') : miles(cant) + ' ' + RECURSOS[fila.tipo];
+                partes.push({ txt: txt });
+                if (i === 0) {
+                    oculto.tipo.value = fila.tipo;
+                    oculto.cant.value = cant;
+                    if (fila.tipo === 'objeto') { f.objeto_id.value = fila.id; }
+                } else {
+                    extrasTxt.push(fila.tipo === 'objeto' ? 'objeto ' + fila.id + ' ' + cant : fila.tipo + ' ' + cant);
+                }
+            });
+        }
+        oculto.extras.value = extrasTxt.join('\n');
+
+        var resumen = '<strong>Cada ganador recibe:</strong> ' + partes.map(function (p) { return p.txt; }).join(' + ') + '.<br>';
+        if (ilimitado) {
+            resumen += '<strong>Disponibilidad:</strong> ilimitado, nunca se agota.';
+        } else {
+            var veces = numero(el('rf-unidades').value);
+            resumen += '<strong>Disponibilidad:</strong> saldrá como máximo ' + veces + (veces === 1 ? ' vez' : ' veces') + ' y después desaparece.';
+        }
+        resumen += '<br><strong>Tier:</strong> ' + TIERS[tier] + '.';
+        el('rf-resumen').innerHTML = resumen;
+
+        [].forEach.call(document.querySelectorAll('.rf-tier-boton'), function (b) { b.classList.toggle('activo', b.getAttribute('data-tier') === tier); });
+        [].forEach.call(document.querySelectorAll('[data-modo]'), function (b) { b.classList.toggle('activo', b.getAttribute('data-modo') === estado.modo); });
+        [].forEach.call(document.querySelectorAll('[data-limite]'), function (b) {
+            b.classList.toggle('activo', b.getAttribute('data-limite') === (ilimitado ? 'ilimitado' : 'limitado'));
+            if (b.getAttribute('data-limite') === 'ilimitado') { b.disabled = tier !== 'comun'; }
+        });
+        [].forEach.call(document.querySelectorAll('.rf-panel'), function (p) { p.classList.toggle('visible', p.getAttribute('data-panel') === estado.modo); });
+        el('rf-ayuda-ilimitado').style.display = tier === 'comun' ? 'none' : '';
+    }
+
+    function comprobarObjeto(input, destino, guardarNombre) {
+        var id = input.value.trim();
+        clearTimeout(estado.temporizador);
+        if (id === '') { destino.textContent = 'Escribe el ID y se comprueba solo.'; destino.className = 'rf-estado'; if (guardarNombre) { estado.nombreObjeto = ''; sincronizar(); } return; }
+        estado.temporizador = setTimeout(function () {
+            fetch(form.getAttribute('data-url') + encodeURIComponent(id), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (d.existe) { destino.textContent = 'Existe: ' + d.nombre + ' (tier ' + d.tier + ')'; destino.className = 'rf-estado ok'; if (guardarNombre) { estado.nombreObjeto = d.nombre; } }
+                    else { destino.textContent = 'No existe ningún objeto con ese ID.'; destino.className = 'rf-estado mal'; if (guardarNombre) { estado.nombreObjeto = ''; } }
+                    if (guardarNombre) { sincronizar(); }
+                })
+                .catch(function () { destino.textContent = 'No se pudo comprobar ahora.'; destino.className = 'rf-estado'; });
+        }, 350);
+    }
+
+    document.getElementById('rf-tiers').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-tier]'); if (!b) { return; }
+        estado.tier = b.getAttribute('data-tier'); sincronizar();
+    });
+    document.getElementById('rf-modos').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-modo]'); if (!b) { return; }
+        estado.modo = b.getAttribute('data-modo'); sincronizar();
+    });
+    document.getElementById('rf-limite').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-limite]'); if (!b || b.disabled) { return; }
+        estado.limite = b.getAttribute('data-limite'); sincronizar();
+    });
+    ['rf-cant-obj', 'rf-recurso', 'rf-cant-rec', 'rf-unidades'].forEach(function (id) { el(id).addEventListener('input', sincronizar); el(id).addEventListener('change', sincronizar); });
+    f.objeto_id.addEventListener('input', function () { comprobarObjeto(f.objeto_id, el('rf-objeto-estado'), true); sincronizar(); });
+    el('rf-mas').addEventListener('click', function () { estado.filas.push(filaVacia()); dibujarFilas(); sincronizar(); });
+    el('rf-filas').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-quitar]'); if (!b) { return; }
+        estado.filas.splice(parseInt(b.getAttribute('data-quitar'), 10), 1); dibujarFilas(); sincronizar();
+    });
+    el('rf-filas').addEventListener('input', function (e) {
+        var fila = e.target.closest('.rf-fila-pack'); if (!fila) { return; }
+        var i = [].indexOf.call(el('rf-filas').children, fila);
+        var campo = e.target.getAttribute('data-campo');
+        estado.filas[i][campo] = campo === 'cant' ? numero(e.target.value) : e.target.value;
+        if (campo === 'tipo') { fila.querySelector('.rf-campo-id').style.display = e.target.value === 'objeto' ? '' : 'none'; }
+        sincronizar();
+    });
+    form.addEventListener('submit', sincronizar);
+
+    dibujarFilas();
+    sincronizar();
+    if (f.objeto_id.value) { comprobarObjeto(f.objeto_id, el('rf-objeto-estado'), true); }
+})();
+</script>
+RFJS;
+
 $pagina = '<html><head><title>Rifa de Año Nuevo 2027: catálogo de premios</title>' . $headerinclude . $estilos . '</head><body>' . $header
     . '<div class="indice rifa-staff"><div class="mainBackground"><div class="secondBackground"><div class="thirdBackground">'
     . '<div><a class="opg-volver" href="/op/staff/consola_mod.php">&larr; Consola</a></div>'
     . '<div><div class="barra-op bbox rf-titulo"><span class="barra-texto-op">Rifa de Año Nuevo 2027</span></div>'
     . '<div class="barra-espacio-op bbox rf-descripcion">Catálogo de premios de la rifa de papeletas. Los porcentajes por tier son fijos; cada tier los reparte entre sus premios según las unidades que le quedan.</div></div>'
     . $cuerpo
-    . '</div></div></div></div>' . $footer . '</body></html>';
+    . '</div></div></div></div>' . $script . $footer . '</body></html>';
 output_page($pagina);
