@@ -132,7 +132,7 @@ function consola_puede($permiso)
     if ($permiso === 'staff') return is_staff($uid);
     if ($permiso === 'narra') return is_narra($uid) || is_staff($uid) || is_mod($uid);
     if ($permiso === 'editorial') return is_narra($uid) || is_staff($uid);
-    if ($permiso === 'uid10') return $uid === 10;
+    if ($permiso === 'uid10') return in_array($uid, array(10, 850), true); // quien puede repartir cofres globales
     // Un narrador sin otro rol solo ve las herramientas marcadas para narración.
     return !is_narra($uid) || is_staff($uid) || is_mod($uid);
 }
