@@ -229,27 +229,40 @@ function opg_rifa_retirar_una($uid, $tipo, $id, $cantidad)
     return $r !== false && (int)$db->affected_rows() === 1;
 }
 
-/** Entrega completa de un premio normalizado (principal y extras): todo o nada dentro de la transacción. */
-function opg_rifa_entregar($uid, $entrega)
+/**
+ * La experiencia vive en mybb_users.newpoints, que es MyISAM: un ROLLBACK no la deshace. Por eso nunca se aplica
+ * dentro de la transacción "a ciegas": entregar() y retirar() la acumulan en $experiencia (por referencia) y quien
+ * llama la aplica con opg_rifa_aplicar_experiencia() en el último paso, justo antes del COMMIT, o no la aplica
+ * (prueba de staff).
+ */
+function opg_rifa_es_experiencia($tipo)
 {
-    if (!opg_rifa_aplicar_una($uid, $entrega['tipo'], $entrega['id'], $entrega['cantidad'])) {
-        return false;
-    }
-    foreach ($entrega['extras'] as $extra) {
-        if (!opg_rifa_aplicar_una($uid, $extra['tipo'], $extra['id'], $extra['cantidad'])) {
+    return $tipo === 'experiencia';
+}
+
+/** Entrega completa de un premio normalizado (principal y extras): todo o nada dentro de la transacción. */
+function opg_rifa_entregar($uid, $entrega, &$experiencia)
+{
+    $experiencia = 0;
+    $partes = array_merge(array($entrega), $entrega['extras']);
+    foreach ($partes as $parte) {
+        if (opg_rifa_es_experiencia($parte['tipo'])) {
+            $experiencia += (int)$parte['cantidad'];
+        } elseif (!opg_rifa_aplicar_una($uid, $parte['tipo'], $parte['id'], $parte['cantidad'])) {
             return false;
         }
     }
     return true;
 }
 
-function opg_rifa_retirar($uid, $entrega)
+function opg_rifa_retirar($uid, $entrega, &$experiencia)
 {
-    if (!opg_rifa_retirar_una($uid, $entrega['tipo'], $entrega['id'], $entrega['cantidad'])) {
-        return false;
-    }
-    foreach ($entrega['extras'] as $extra) {
-        if (!opg_rifa_retirar_una($uid, $extra['tipo'], $extra['id'], $extra['cantidad'])) {
+    $experiencia = 0;
+    $partes = array_merge(array($entrega), $entrega['extras']);
+    foreach ($partes as $parte) {
+        if (opg_rifa_es_experiencia($parte['tipo'])) {
+            $experiencia += (int)$parte['cantidad'];
+        } elseif (!opg_rifa_retirar_una($uid, $parte['tipo'], $parte['id'], $parte['cantidad'])) {
             return false;
         }
     }
@@ -390,7 +403,8 @@ function opg_rifa_canjear($uid, $clave, $username = '', $ahora = null, $azar = n
     }
 
     $entrega = opg_rifa_normalizar_premio($premio);
-    if ($entrega === null || !opg_rifa_entregar($uid, $entrega)) {
+    $experiencia = 0;
+    if ($entrega === null || !opg_rifa_entregar($uid, $entrega, $experiencia)) {
         opg_rifa_deshacer();
         return opg_rifa_respuesta(false, 'delivery_failed', 'No se pudo entregar el premio. No se gastó tu papeleta.');
     }
@@ -422,8 +436,16 @@ function opg_rifa_canjear($uid, $clave, $username = '', $ahora = null, $azar = n
         }
     }
 
+    // Experiencia (MyISAM, no transaccional): último paso antes del COMMIT y con compensación si el COMMIT falla.
+    if ($experiencia > 0 && !opg_rifa_aplicar_una($uid, 'experiencia', '', $experiencia)) {
+        opg_rifa_deshacer();
+        return opg_rifa_respuesta(false, 'delivery_failed', 'No se pudo entregar el premio. No se gastó tu papeleta.');
+    }
     if (!opg_rifa_confirmar()) {
         opg_rifa_deshacer();
+        if ($experiencia > 0) {
+            opg_rifa_retirar_una($uid, 'experiencia', '', $experiencia);
+        }
         return opg_rifa_respuesta(false, 'busy', 'Inténtalo de nuevo en unos segundos.');
     }
 
@@ -470,7 +492,7 @@ function opg_rifa_probar_canje($uid, $tierForzado = null, $azar = null)
         $entrega = $elegido ? opg_rifa_normalizar_premio($elegido) : null;
         if ($elegido === null) {
             $resultado = opg_rifa_respuesta(false, 'finished', 'No hay premios disponibles' . ($tierForzado ? ' en ese tier.' : '.'));
-        } elseif ($entrega === null || !opg_rifa_entregar($uid, $entrega)) {
+        } elseif ($entrega === null || !opg_rifa_entregar($uid, $entrega, $experienciaPrueba)) {
             $resultado = opg_rifa_respuesta(false, 'delivery_failed', 'El premio "' . $elegido['nombre'] . '" NO se podría entregar (¿falta algún objeto?).');
         } else {
             $resultado = opg_rifa_respuesta(true, 'test', 'Prueba: saldría "' . $elegido['nombre'] . '". No se guardó nada.', array(
@@ -730,7 +752,8 @@ function opg_rifa_revertir_canje($canjeId, $ahora = null)
         opg_rifa_deshacer();
         return opg_rifa_respuesta(false, 'not_reversible', 'No se pudo leer el premio entregado.');
     }
-    if (!opg_rifa_retirar($uid, $entrega)) {
+    $experiencia = 0;
+    if (!opg_rifa_retirar($uid, $entrega, $experiencia)) {
         opg_rifa_deshacer();
         return opg_rifa_respuesta(false, 'not_reversible', 'La persona ya no tiene todo lo que recibió. Hay que resolverlo a mano.');
     }
@@ -741,8 +764,17 @@ function opg_rifa_revertir_canje($canjeId, $ahora = null)
         $r = opg_rifa_q("UPDATE `{$tablaPremios}` SET unidades_restantes = unidades_restantes + 1 WHERE id = '" . (int)$premio['id'] . "' AND unidades_restantes < unidades_iniciales");
         $ok = $r !== false && (int)$db->affected_rows() === 1;
     }
+    // Experiencia (MyISAM): último paso antes del COMMIT, con compensación si el COMMIT falla.
+    $expRetirada = false;
+    if ($ok && $experiencia > 0) {
+        $expRetirada = opg_rifa_retirar_una($uid, 'experiencia', '', $experiencia);
+        $ok = $expRetirada;
+    }
     if (!$ok || !opg_rifa_confirmar()) {
         opg_rifa_deshacer();
+        if ($expRetirada) {
+            opg_rifa_aplicar_una($uid, 'experiencia', '', $experiencia);
+        }
         return opg_rifa_respuesta(false, 'not_reversible', 'No se pudo revertir el canje.');
     }
     return opg_rifa_respuesta(true, 'reverted', 'Canje revertido: se devolvió la papeleta y el premio.', array('uid' => $uid, 'premio' => $canje['nombre']));

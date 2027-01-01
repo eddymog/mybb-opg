@@ -141,7 +141,7 @@ CREATE TABLE mybb_users (
     uid INT UNSIGNED NOT NULL PRIMARY KEY,
     username VARCHAR(120) NOT NULL DEFAULT '',
     newpoints DECIMAL(12,2) NOT NULL DEFAULT 0
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4; -- como en producción: no transaccional, un ROLLBACK no la deshace
 ";
     $error = rf_ejecutar_script($servidor->link, $esquema);
     if ($error !== null) {
