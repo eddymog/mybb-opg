@@ -156,25 +156,18 @@ foreach (array('2026-10-27 04:59:59', '2026-10-27 05:00:00', '2027-03-28 03:59:5
     rf_prueba('igual que Halloween ' . $f, opg_rifa_dia_evento(strtotime($f . ' UTC')), opg_hlw_event_day(strtotime($f . ' UTC')));
 }
 
-/* ---- Cupo y devolvible ---- */
+/* ---- Cupo ---- */
 rf_prueba('cupo 0 usados', opg_rifa_cupo_restante(0, 5), 5);
 rf_prueba('cupo 4 usados', opg_rifa_cupo_restante(4, 5), 1);
 rf_prueba('cupo 5 usados', opg_rifa_cupo_restante(5, 5), 0);
 rf_prueba('cupo 9 usados no es negativo', opg_rifa_cupo_restante(9, 5), 0);
-rf_prueba('devolvible basico', opg_rifa_devolvible(10, 4, 1), 3);
-rf_prueba('devolvible limitado por inventario', opg_rifa_devolvible(2, 4, 0), 2);
-rf_prueba('devolvible nada comprado', opg_rifa_devolvible(8, 0, 0), 0);
-rf_prueba('devolvible mas devueltas que compradas', opg_rifa_devolvible(8, 1, 3), 0);
-rf_prueba('devolvible inventario vacio', opg_rifa_devolvible(0, 5, 0), 0);
-rf_prueba('devolvible con negativos', opg_rifa_devolvible(-3, 5, 0), 0);
-
 /* ---- Estados ---- */
 $acciones = array('canjear', 'comprar', 'devolver', 'consultar');
 $esperado = array(
-    'sin_iniciar' => array(false, false, true, true),
-    'en_curso' => array(true, true, true, true),
-    'pausada' => array(false, false, true, true),
-    'terminada' => array(false, false, true, true),
+    'sin_iniciar' => array(false, false, false, true),
+    'en_curso' => array(true, true, false, true),
+    'pausada' => array(false, false, false, true),
+    'terminada' => array(false, false, false, true),
 );
 foreach ($esperado as $estado => $fila) {
     foreach ($acciones as $i => $accion) {

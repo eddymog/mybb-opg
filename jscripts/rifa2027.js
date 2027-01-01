@@ -42,10 +42,10 @@
         var accion = b.getAttribute('data-accion');
         var caja = document.getElementById('rf-resultado');
         var pregunta = '¿Quieres usar una papeleta para recibir un premio al azar?';
-        if (accion !== 'canjear') {
-            var precio = Number(document.getElementById('rf-comprar').dataset.precio);
-            var saldo = numero('nikas') + (accion === 'comprar' ? -precio : precio);
-            pregunta = '¿Quieres ' + b.textContent.trim().toLowerCase().replace('nikas', 'Nikas') + '? Tendrás ' + saldo + ' Nikas.';
+        if (accion === 'comprar') {
+            var precio = Number(b.dataset.precio);
+            var saldo = numero('nikas') - precio;
+            pregunta = '¿Quieres comprar una papeleta por ' + precio + ' Nikas? Tendrás ' + saldo + ' Nikas.';
         }
         if (!window.confirm(pregunta)) { return; }
         ocupado = true;
@@ -70,7 +70,6 @@
                     marca.dataset.disponible = i < d.cupo_restante ? '1' : '0';
                 });
             }
-            if (d.devolvible !== undefined) { poner('devolvible', d.devolvible); }
             if (r.success && accion === 'canjear') {
                 escribir(caja, 'ok', 'Has recibido:<span class="rf-premio">' + esc(d.premio || '') + '</span>' + (d.tier ? '<small>Tier: ' + esc(d.tier) + '</small>' : ''));
             } else {
@@ -97,8 +96,6 @@
                 motivo.hidden = !compra.disabled;
                 motivo.textContent = abierta ? 'No tienes Nikas suficientes.' : 'Solo puedes comprar durante la rifa.';
             }
-            var dev = document.getElementById('rf-devolver');
-            if (dev) { dev.disabled = numero('devolvible') <= 0; }
             if (!r.success && accion === 'canjear' && b) { b.disabled = ['quota_reached', 'no_tickets', 'not_started', 'paused', 'finished', 'not_eligible'].indexOf(r.code) >= 0; }
         }).catch(function () {
             ocupado = false;

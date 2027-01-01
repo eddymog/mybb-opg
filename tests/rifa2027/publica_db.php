@@ -103,10 +103,14 @@ $r = json_de(2, $post('canjear'));
 rf_prueba('sin papeletas', $r['code'], 'no_tickets');
 
 $r = json_de(1, $post('comprar'));
-rf_prueba('comprar', array($r['code'], $r['data']['nikas'], $r['data']['papeletas'], $r['data']['devolvible']), array('bought', 15, 3, 1));
-$r = json_de(1, $post('devolver'));
-rf_prueba('devolver', array($r['code'], $r['data']['nikas'], $r['data']['devolvible']), array('refunded', 20, 0));
-rf_prueba('devolver sin nada', json_de(1, $post('devolver'))['code'], 'nothing_refundable');
+rf_prueba('comprar', array($r['code'], $r['data']['nikas'], $r['data']['papeletas']), array('bought', 15, 3));
+rf_cierto('sin saldo devolvible', !array_key_exists('devolvible', $r['data']));
+$html = correr(1, 'GET', array('seccion' => 'tienda'));
+rf_cierto('tienda solo ofrece la compra', strpos($html, 'id="rf-comprar"') !== false && strpos($html, 'devolver') === false);
+rf_prueba('rechaza la acción antigua', json_de(1, $post('devolver'))['code'], 'invalid_request');
+rf_prueba('mantiene las Nikas', opg_rifa_nikas(1), 15);
+rf_prueba('mantiene las papeletas', opg_rifa_papeletas(1), 3);
+rf_prueba('solo se registra la compra', (int)una('SELECT COUNT(*) FROM mybb_op_rifa2027_cambios WHERE uid=1'), 1);
 rf_prueba('comprar sin Nikas', json_de(2, $post('comprar'))['code'], 'no_nikas');
 
 /* Estadísticas */

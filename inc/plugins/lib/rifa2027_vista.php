@@ -1,7 +1,7 @@
 <?php
 /**
  * Rifa de Año Nuevo 2027: datos y reglas de presentación de la página pública.
- * Solo lectura. Las acciones (canjear, comprar, devolver) viven en rifa2027_store.php.
+ * Solo lectura. Las acciones (canjear y comprar) viven en rifa2027_store.php.
  */
 
 if (!defined('IN_MYBB')) {
@@ -26,7 +26,6 @@ function opg_rifa_panel_jugador($uid, $ahora = null)
         'nikas' => opg_rifa_nikas($uid),
         'canjes_hoy' => $hechos,
         'cupo_restante' => opg_rifa_cupo_restante($hechos, $tope),
-        'devolvible' => opg_rifa_devolvible_de($uid),
         'reinicio' => opg_rifa_siguiente_reinicio($ahora),
         'ahora' => $ahora,
     );

@@ -47,7 +47,7 @@
 #rf-app, .rf-caja { display: grid; gap: var(--rf-gap); grid-template-columns: minmax(0, 1fr); }
 
 /* Papeleta y tienda */
-.rf-billete, .rf-tienda { display: grid; grid-template-columns: 2fr 1fr; }
+.rf-billete { display: grid; grid-template-columns: 2fr 1fr; }
 .rf-billete {
     overflow: hidden; border: var(--rf-borde); border-radius: var(--rf-radio);
     background: var(--rf-papel); box-shadow: var(--opg-sombra-offset); text-align: center;
@@ -65,10 +65,8 @@
 .rf-marcas [data-disponible="0"] { opacity: .25; }
 #rf-cuenta { font: bold 23px/1.4 monospace; }
 .rf-nota { padding: 4px; }
-.rf-tienda { grid-template-columns: 1fr 1fr; gap: var(--rf-gap); }
-.rf-tienda .opg-card:last-child { --opg-card-acento: var(--opg-morado); }
-.rf-tienda .btn-op { margin-top: auto; align-self: start; }
-.rf-tienda p { margin-bottom: 8px; }
+.rf-tienda { text-align: center; align-items: center; }
+.rf-tienda .btn-op { margin-top: 8px; }
 #rf-motivo, #rf-motivo-compra { font-weight: bold; color: var(--opg-morado-texto); }
 .rf-resultado { padding: 12px; background: var(--rf-papel); border: var(--rf-borde); border-left: 8px solid var(--opg-verde-exito); border-radius: var(--rf-radio); }
 .rf-resultado.err { border-left-color: var(--opg-rojo-error); }
@@ -115,7 +113,7 @@
     .rf-saldo { gap: 4px 14px; font-size: 12px; padding: 8px; }
     .rifa-publica .rf-tabs, .rf-chips { grid-template-columns: 1fr 1fr; }
     .rifa-publica a.rf-tab:any-link { font-size: 13px; gap: 6px; }
-    .rf-billete, .rf-tienda { grid-template-columns: 1fr; }
+    .rf-billete { grid-template-columns: 1fr; }
     .rf-talon { padding: 12px; border-left: 0; border-top: 3px dashed var(--opg-ciruela); }
     .rf-sorteo { padding: 18px 10px; }
     .rf-sorteo .btn-op { font-size: 14px; padding: 14px; }
@@ -125,5 +123,5 @@
     .rf-grupo td:first-child { grid-column: 1 / -1; padding-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .rifa-publica .btn-op, .rifa-publica a.rf-tab, .rf-tienda .opg-card { transition: none; transform: none; }
+    .rifa-publica .btn-op, .rifa-publica a.rf-tab { transition: none; transform: none; }
 }

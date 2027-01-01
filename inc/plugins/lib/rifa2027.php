@@ -462,7 +462,7 @@ function opg_rifa_normalizar_premio($fila)
 }
 
 /* ------------------------------------------------------------------ */
-/* Cupo, devolución y estados                                          */
+/* Cupo y estados                                                     */
 /* ------------------------------------------------------------------ */
 
 /** Canjes que quedan hoy, nunca negativo. */
@@ -471,24 +471,14 @@ function opg_rifa_cupo_restante($canjesHoy, $tope)
     return max(0, (int)$tope - max(0, (int)$canjesHoy));
 }
 
-/**
- * Papeletas que se pueden devolver por Nikas: solo las compradas con Nikas y no devueltas aún,
- * y nunca más de las que hay en el inventario.
- */
-function opg_rifa_devolvible($inventario, $compradas, $devueltas)
-{
-    $pendientes = max(0, (int)$compradas - (int)$devueltas);
-    return max(0, min((int)$inventario, $pendientes));
-}
-
 /** Acciones permitidas por estado. */
 function opg_rifa_estado_permite($estado, $accion)
 {
     $matriz = array(
-        'sin_iniciar' => array('devolver' => true, 'consultar' => true),
-        'en_curso' => array('canjear' => true, 'comprar' => true, 'devolver' => true, 'consultar' => true),
-        'pausada' => array('devolver' => true, 'consultar' => true),
-        'terminada' => array('devolver' => true, 'consultar' => true),
+        'sin_iniciar' => array('consultar' => true),
+        'en_curso' => array('canjear' => true, 'comprar' => true, 'consultar' => true),
+        'pausada' => array('consultar' => true),
+        'terminada' => array('consultar' => true),
     );
     return isset($matriz[$estado][$accion]);
 }

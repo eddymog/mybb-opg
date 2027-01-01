@@ -140,7 +140,7 @@ rf_prueba('pausada no compra', opg_rifa_comprar_papeleta(1, clave(), 'u1', $T0)[
 rf_prueba('pausar dos veces falla', opg_rifa_pausar()['code'], 'invalid_state');
 rf_prueba('reanudar', opg_rifa_reanudar()['code'], 'ok');
 
-/* Compra y devolución */
+/* Compra */
 ficha(9, 12);
 rf_prueba('compra 1', opg_rifa_comprar_papeleta(9, ($c9 = clave()), 'u9', $T0)['code'], 'bought');
 rf_prueba('compra cobra 5 Nikas', (int)una('SELECT nika FROM mybb_op_fichas WHERE fid=9'), 7);
@@ -149,23 +149,8 @@ rf_prueba('compra idempotente', opg_rifa_comprar_papeleta(9, $c9, 'u9', $T0)['co
 rf_prueba('compra idempotente no cobra', (int)una('SELECT nika FROM mybb_op_fichas WHERE fid=9'), 7);
 rf_prueba('compra 2', opg_rifa_comprar_papeleta(9, clave(), 'u9', $T0)['code'], 'bought');
 rf_prueba('sin Nikas suficientes', opg_rifa_comprar_papeleta(9, clave(), 'u9', $T0)['code'], 'no_nikas');
-rf_prueba('devolvible 2', opg_rifa_devolvible_de(9), 2);
-rf_prueba('devolver 1', opg_rifa_devolver_papeleta(9, clave(), 'u9', $T0)['code'], 'refunded');
-rf_prueba('devolver devuelve 5 Nikas', (int)una('SELECT nika FROM mybb_op_fichas WHERE fid=9'), 7);
-rf_prueba('devolvible 1', opg_rifa_devolvible_de(9), 1);
-// papeleta concedida (no comprada) no se devuelve
-ficha(10, 0);
-q("INSERT INTO mybb_op_inventario (objeto_id,uid,cantidad) VALUES ('PPLT2027',10,5)");
-rf_prueba('papeleta regalada no se devuelve', opg_rifa_devolver_papeleta(10, clave(), 'u10', $T0)['code'], 'nothing_refundable');
-// comprada y gastada en un canje: no hay qué devolver
-ficha(11, 5);
-opg_rifa_comprar_papeleta(11, clave(), 'u11', $T0);
-opg_rifa_canjear(11, clave(), 'u11', $T0, $siempre1);
-rf_prueba('papeleta gastada no se devuelve', opg_rifa_devolver_papeleta(11, clave(), 'u11', $T0)['code'], 'nothing_refundable');
-// devolver también pausada
-opg_rifa_pausar();
-rf_prueba('devolver en pausa permitido', opg_rifa_devolver_papeleta(9, clave(), 'u9', $T0)['code'], 'refunded');
-opg_rifa_reanudar();
+rf_prueba('registra las dos compras', (int)una("SELECT COUNT(*) FROM mybb_op_rifa2027_cambios WHERE uid=9 AND sentido='compra'"), 2);
+rf_prueba('conserva las dos papeletas', inv(9, 'PPLT2027'), 2);
 
 /* Concesión inicial */
 ficha(20); ficha(21); ficha(22, 0, 'sin_aprobar');
@@ -220,6 +205,6 @@ rf_prueba('canje de la última unidad', $r['code'], 'claimed');
 rf_prueba('estado terminada', una('SELECT estado FROM mybb_op_rifa2027_config'), 'terminada');
 rf_prueba('canje tras terminar rechazado', opg_rifa_canjear(40, clave(), 'u40', $T0, $siempre1)['code'], 'finished');
 rf_prueba('terminada no compra', opg_rifa_comprar_papeleta(9, clave(), 'u9', $T0)['code'], 'not_active');
-rf_prueba('terminada permite devolver', opg_rifa_devolver_papeleta(50, clave(), 'u50', $T0)['code'], 'refunded');
+rf_prueba('al terminar conserva la papeleta comprada', inv(50, 'PPLT2027'), 1);
 
 rf_terminar('almacen');

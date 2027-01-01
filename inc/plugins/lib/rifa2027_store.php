@@ -418,28 +418,6 @@ function opg_rifa_cambio_por_clave($uid, $clave)
     return $fila ?: null;
 }
 
-function opg_rifa_totales_cambios($uid)
-{
-    global $db;
-    $uid = (int)$uid;
-    $tabla = opg_rifa_tabla('cambios');
-    $consulta = opg_rifa_q("SELECT sentido, COALESCE(SUM(papeletas),0) AS n FROM `{$tabla}` WHERE uid = '{$uid}' GROUP BY sentido");
-    $total = array('compra' => 0, 'devolucion' => 0);
-    while ($consulta && ($fila = $db->fetch_array($consulta))) {
-        if (isset($total[$fila['sentido']])) {
-            $total[$fila['sentido']] = (int)$fila['n'];
-        }
-    }
-    return $total;
-}
-
-/** Papeletas que la persona puede devolver ahora mismo (para mostrarlas y para validar). */
-function opg_rifa_devolvible_de($uid)
-{
-    $t = opg_rifa_totales_cambios($uid);
-    return opg_rifa_devolvible(opg_rifa_papeletas($uid), $t['compra'], $t['devolucion']);
-}
-
 function opg_rifa_nikas($uid)
 {
     global $db;
@@ -450,13 +428,12 @@ function opg_rifa_nikas($uid)
     return $fila ? (int)$fila['nika'] : 0;
 }
 
-function opg_rifa_insertar_cambio($uid, $sentido, $nikas, $clave, $ahora)
+function opg_rifa_insertar_compra($uid, $nikas, $clave, $ahora)
 {
     global $db;
     $tabla = opg_rifa_tabla('cambios');
-    $sentidoSql = $db->escape_string($sentido);
     $claveSql = $db->escape_string($clave);
-    return opg_rifa_q("INSERT INTO `{$tabla}` (uid,sentido,papeletas,nikas,clave,fecha) VALUES ('" . (int)$uid . "','{$sentidoSql}',1,'" . (int)$nikas . "','{$claveSql}','" . (int)$ahora . "')") !== false;
+    return opg_rifa_q("INSERT INTO `{$tabla}` (uid,sentido,papeletas,nikas,clave,fecha) VALUES ('" . (int)$uid . "','compra',1,'" . (int)$nikas . "','{$claveSql}','" . (int)$ahora . "')") !== false;
 }
 
 /** Compra 1 papeleta por el precio en Nikas. Solo con la rifa en curso. */
@@ -491,7 +468,7 @@ function opg_rifa_comprar_papeleta($uid, $clave, $username = '', $ahora = null)
         opg_rifa_deshacer();
         return opg_rifa_respuesta(false, 'no_nikas', 'No tienes Nikas suficientes.');
     }
-    if (!opg_rifa_dar_papeletas($uid, 1) || !opg_rifa_insertar_cambio($uid, 'compra', $precio, $clave, $ahora)) {
+    if (!opg_rifa_dar_papeletas($uid, 1) || !opg_rifa_insertar_compra($uid, $precio, $clave, $ahora)) {
         opg_rifa_deshacer();
         $repetido = opg_rifa_cambio_por_clave($uid, $clave);
         if ($repetido) {
@@ -505,53 +482,6 @@ function opg_rifa_comprar_papeleta($uid, $clave, $username = '', $ahora = null)
     }
     opg_rifa_auditar($uid, $username, 'Compra 1 papeleta por ' . $precio . ' Nikas.');
     return opg_rifa_respuesta(true, 'bought', 'Has comprado 1 papeleta.', array('papeletas' => opg_rifa_papeletas($uid), 'nikas' => opg_rifa_nikas($uid)));
-}
-
-/** Devuelve 1 papeleta por el precio en Nikas, solo de las compradas con Nikas. En cualquier estado. */
-function opg_rifa_devolver_papeleta($uid, $clave, $username = '', $ahora = null)
-{
-    global $db;
-    if (!opg_rifa_uid_valido($uid) || !opg_rifa_clave_valida($clave)) {
-        return opg_rifa_respuesta(false, 'invalid_request', 'Petición no válida.');
-    }
-    $uid = (int)$uid;
-    $ahora = $ahora === null ? time() : (int)$ahora;
-    if (opg_rifa_cambio_por_clave($uid, $clave)) {
-        return opg_rifa_respuesta(true, 'duplicate', 'Esta devolución ya se había hecho.', array('papeletas' => opg_rifa_papeletas($uid), 'nikas' => opg_rifa_nikas($uid)));
-    }
-    if (!opg_rifa_comenzar()) {
-        return opg_rifa_respuesta(false, 'busy', 'Inténtalo de nuevo en unos segundos.');
-    }
-    if (opg_rifa_ficha_bloquear($uid) === null) {
-        opg_rifa_deshacer();
-        return opg_rifa_respuesta(false, 'not_eligible', 'Solo pueden participar personajes con ficha activa y aprobada.');
-    }
-    $config = opg_rifa_config_compartida();
-    $precio = $config ? (int)$config['precio_nikas'] : 5;
-    if (opg_rifa_devolvible_de($uid) <= 0) {
-        opg_rifa_deshacer();
-        return opg_rifa_respuesta(false, 'nothing_refundable', 'No tienes papeletas que se puedan devolver.');
-    }
-    if (!opg_rifa_consumir_papeleta($uid)) {
-        opg_rifa_deshacer();
-        return opg_rifa_respuesta(false, 'nothing_refundable', 'No tienes papeletas que se puedan devolver.');
-    }
-    $tablaFichas = $db->table_prefix . 'op_fichas';
-    $r = opg_rifa_q("UPDATE `{$tablaFichas}` SET nika = nika + {$precio} WHERE fid = '{$uid}'");
-    if ($r === false || (int)$db->affected_rows() !== 1 || !opg_rifa_insertar_cambio($uid, 'devolucion', $precio, $clave, $ahora)) {
-        opg_rifa_deshacer();
-        $repetido = opg_rifa_cambio_por_clave($uid, $clave);
-        if ($repetido) {
-            return opg_rifa_respuesta(true, 'duplicate', 'Esta devolución ya se había hecho.', array('papeletas' => opg_rifa_papeletas($uid), 'nikas' => opg_rifa_nikas($uid)));
-        }
-        return opg_rifa_respuesta(false, 'busy', 'Inténtalo de nuevo en unos segundos.');
-    }
-    if (!opg_rifa_confirmar()) {
-        opg_rifa_deshacer();
-        return opg_rifa_respuesta(false, 'busy', 'Inténtalo de nuevo en unos segundos.');
-    }
-    opg_rifa_auditar($uid, $username, 'Devuelve 1 papeleta por ' . $precio . ' Nikas.');
-    return opg_rifa_respuesta(true, 'refunded', 'Has devuelto 1 papeleta por ' . $precio . ' Nikas.', array('papeletas' => opg_rifa_papeletas($uid), 'nikas' => opg_rifa_nikas($uid)));
 }
 
 /* ------------------------------------------------------------------ */

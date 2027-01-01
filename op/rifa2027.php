@@ -30,7 +30,7 @@ function rf_http($codigo)
     $mapa = array(
         'invalid_csrf' => 403, 'not_eligible' => 403, 'invalid_request' => 422,
         'not_started' => 409, 'paused' => 409, 'finished' => 409, 'quota_reached' => 409, 'no_tickets' => 409,
-        'not_active' => 409, 'no_nikas' => 409, 'nothing_refundable' => 409,
+        'not_active' => 409, 'no_nikas' => 409,
         'delivery_failed' => 500, 'busy' => 503,
     );
     return isset($mapa[$codigo]) ? $mapa[$codigo] : 400;
@@ -70,15 +70,12 @@ if ($pideJson) {
         $r = opg_rifa_canjear($uid, $clave, $usuario);
     } elseif ($accion === 'comprar') {
         $r = opg_rifa_comprar_papeleta($uid, $clave, $usuario);
-    } elseif ($accion === 'devolver') {
-        $r = opg_rifa_devolver_papeleta($uid, $clave, $usuario);
     } else {
         $r = opg_rifa_respuesta(false, 'invalid_request', 'Acción no reconocida.');
     }
     if ($r['success'] && is_array($r['data'])) {
         $p = opg_rifa_panel_jugador($uid);
         $r['data']['cupo_restante'] = $p['cupo_restante'];
-        $r['data']['devolvible'] = $p['devolvible'];
         $r['data']['nikas'] = $p['nikas'];
         $r['data']['estado'] = $p['estado'];
     }
@@ -170,13 +167,10 @@ if ($seccion === 'canjear') {
     $motivoCompra = !opg_rifa_estado_permite($panel['estado'], 'comprar') ? 'Las papeletas solo se pueden comprar mientras la rifa está en curso.'
         : ($panel['nikas'] < $panel['precio'] ? 'No tienes Nikas suficientes.' : '');
     $precio = (int)$panel['precio'];
-    $cuerpo = '<div class="rf-tienda"><section class="opg-card"><h2>Comprar papeletas</h2>'
+    $cuerpo = '<section class="rf-tienda opg-card"><h2>Comprar papeletas</h2>'
         . '<p>Por ' . $precio . ' Nikas recibes una papeleta. Puedes comprar tantas como quieras mientras dure la rifa.</p>'
         . '<p id="rf-motivo-compra"' . ($motivoCompra === '' ? ' hidden' : '') . '>' . rf_e($motivoCompra) . '</p>'
-        . '<button type="button" class="btn-op btn-op--primario" id="rf-comprar" data-accion="comprar" data-precio="' . $precio . '"' . ($puedeComprar ? '' : ' disabled') . '>Comprar 1 por ' . $precio . ' Nikas</button></section>'
-        . '<section class="opg-card"><h2>Devolver papeletas</h2><p>Solo puedes devolver las que compraste con Nikas, incluso después de la rifa.</p>'
-        . '<p>Disponibles para devolver <strong data-rf="devolvible">' . (int)$panel['devolvible'] . '</strong></p>'
-        . '<button type="button" class="btn-op btn-op--secundario" id="rf-devolver" data-accion="devolver"' . ($panel['devolvible'] > 0 ? '' : ' disabled') . '>Devolver 1 por ' . $precio . ' Nikas</button></section></div>' . $resultado;
+        . '<button type="button" class="btn-op btn-op--primario" id="rf-comprar" data-accion="comprar" data-precio="' . $precio . '"' . ($puedeComprar ? '' : ' disabled') . '>Comprar 1 por ' . $precio . ' Nikas</button></section>' . $resultado;
 } else {
     $s = opg_rifa_estadisticas($uid);
     $teselas = '';
@@ -210,11 +204,11 @@ if ($seccion === 'canjear') {
 }
 
 $pagina = '<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rifa de Año Nuevo 2027</title>' . $headerinclude
-    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=2"></head><body>' . $header
+    . '<link rel="stylesheet" href="/jscripts/rifa2027.css?v=3"></head><body>' . $header
     . '<div class="indice rifa-publica"><div class="mainBackground"><div class="secondBackground"><div class="thirdBackground">'
     . '<div><div class="barra-op rf-titulo"><h1 class="barra-texto-op">Rifa de Año Nuevo 2027</h1>'
     . '<span class="rf-estado">' . rf_e($estadoTexto[$panel['estado']]) . '</span></div>' . $resumen . '</div>'
     . '<nav id="rf-menu" class="rf-tabs" aria-label="Secciones de la rifa">' . $rfTabs . '</nav>'
     . $banner . '<div id="rf-app" data-estado="' . rf_e($panel['estado']) . '" data-postkey="' . $postKey . '">' . $cuerpo . '</div>'
-    . '</div></div></div></div><script src="/jscripts/rifa2027.js?v=2"></script>' . $footer . '</body></html>';
+    . '</div></div></div></div><script src="/jscripts/rifa2027.js?v=3"></script>' . $footer . '</body></html>';
 output_page($pagina);
