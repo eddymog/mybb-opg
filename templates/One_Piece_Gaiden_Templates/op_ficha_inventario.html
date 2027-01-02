@@ -234,7 +234,6 @@ for (let i = 0; i < objetos_array_json.length; i++) {
 
 	let objetoId = objetos_array_json[i];
 	console.log(objetoId);
-	if (objetoId == 'LLST001') { continue; }
 	let objeto = objetos_json[objetoId][0];
 	objeto.categoria = objeto.categoria.toLowerCase();
 	const subcategoria = objeto.subcategoria.toLowerCase().split(' ').join('_');
