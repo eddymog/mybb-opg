@@ -163,6 +163,23 @@ $html = accion($tmp, 'revertir_canje', array('id' => (string)$r['data']['canje_i
 rf_cierto('revertir dos veces se rechaza', strpos($html, 'ya se revirtió') !== false);
 rf_cierto('acciones auditadas', count($GLOBALS['auditorias']) >= 6);
 
+/* Paginación de los canjes: se puede llegar hasta el primero */
+$primero = (int)$r['data']['canje_id'];
+for ($i = 1; $i <= 70; $i++) {
+    $db->write_query("INSERT INTO mybb_op_rifa2027_canjes (uid,premio_id,tier,nombre,dia_evento,clave,fecha,revertido) VALUES (32,1,'comun','Relleno {$i}','2027-01-05','relleno-" . str_pad($i, 6, '0', STR_PAD_LEFT) . "',{$i},0)");
+}
+$html = rf_correr($tmp, 'GET', array());
+rf_cierto('pagina 1: los 30 más recientes y navegación', strpos($html, 'Relleno 70') !== false && strpos($html, 'Relleno 41') !== false && strpos($html, 'Relleno 40') === false
+    && strpos($html, 'pagina_canjes=2') !== false && strpos($html, 'página 1 de 3') !== false);
+$html = rf_correr($tmp, 'GET', array('pagina_canjes' => '3'));
+rf_cierto('última página llega al canje más antiguo', strpos($html, '#' . $primero . '<') !== false && strpos($html, 'Relleno 70') === false && strpos($html, 'página 3 de 3') !== false);
+$html = rf_correr($tmp, 'GET', array('pagina_canjes' => '999'));
+rf_cierto('página fuera de rango se ajusta a la última', strpos($html, 'página 3 de 3') !== false);
+$html = rf_correr($tmp, 'GET', array('pagina_canjes' => 'abc'));
+rf_cierto('página inválida muestra la primera', strpos($html, 'página 1 de 3') !== false);
+$viejo = (int)$db->fetch_array($db->write_query("SELECT id FROM mybb_op_rifa2027_canjes WHERE nombre='Relleno 1'"))['id'];
+rf_cierto('un canje antiguo (de otra página) se puede revertir por id', opg_rifa_revertir_canje($viejo)['code'] !== 'not_found');
+
 $db->write_query("UPDATE mybb_op_rifa2027_config SET catalogo_bloqueado = 1");
 $html = rf_correr($tmp, 'GET', array());
 rf_cierto('bloqueado oculta el formulario', strpos($html, 'Añadir premio') === false && strpos($html, 'bloqueado') !== false);

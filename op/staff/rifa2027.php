@@ -270,16 +270,40 @@ if (opg_rifa_tablas_listas()) {
 
     /* Últimos canjes */
     $filasCanjes = '';
-    foreach (opg_rifa_ultimos_canjes(30) as $c) {
+    $porPagina = 30;
+    $totalCanjes = opg_rifa_total_canjes();
+    $paginas = max(1, (int)ceil($totalCanjes / $porPagina));
+    $pagina = min($paginas, max(1, $mybb->get_input('pagina_canjes', MyBB::INPUT_INT)));
+    foreach (opg_rifa_ultimos_canjes($porPagina, ($pagina - 1) * $porPagina) as $c) {
         $rev = (int)$c['revertido'] === 1;
         $filasCanjes .= '<tr><td>#' . (int)$c['id'] . '</td><td>' . rf_staff_e(date('d/m H:i', (int)$c['fecha'])) . '</td><td>' . rf_staff_e($c['personaje'] !== null && $c['personaje'] !== '' ? $c['personaje'] : 'Usuario ' . (int)$c['uid'])
             . '</td><td>' . rf_staff_e($c['nombre']) . '</td><td>' . rf_staff_e($c['tier']) . '</td><td>'
             . ($rev ? '<span class="rf-mal">revertido</span>' : $formRevertir($c['id'])) . '</td></tr>';
     }
-    $cuerpo .= '<section><h2 class="rf-seccion-titulo">Últimos canjes</h2>' . ($filasCanjes === ''
+    $enlacePagina = function ($n, $texto, $actual = false) {
+        return $actual ? '<strong class="opg-chip">' . $texto . '</strong>' : '<a class="opg-chip" href="?pagina_canjes=' . (int)$n . '#canjes">' . $texto . '</a>';
+    };
+    $navegacion = '';
+    if ($paginas > 1) {
+        $navegacion = '<nav class="rf-chips" aria-label="Páginas de canjes">'
+            . ($pagina > 1 ? $enlacePagina($pagina - 1, '&laquo; Más recientes') : '');
+        $ultimoMostrado = 0;
+        for ($n = 1; $n <= $paginas; $n++) {
+            if ($n === 1 || $n === $paginas || abs($n - $pagina) <= 2) {
+                if ($n - $ultimoMostrado > 1) {
+                    $navegacion .= '<span>&hellip;</span>';
+                }
+                $navegacion .= $enlacePagina($n, (string)$n, $n === $pagina);
+                $ultimoMostrado = $n;
+            }
+        }
+        $navegacion .= ($pagina < $paginas ? $enlacePagina($pagina + 1, 'Más antiguos &raquo;') : '') . '</nav>';
+    }
+    $cuerpo .= '<section id="canjes"><h2 class="rf-seccion-titulo">Canjes</h2><p class="rf-nota">Total: ' . (int)$totalCanjes . ' canjes (página ' . (int)$pagina . ' de ' . (int)$paginas . '). Cualquiera se puede revertir, también los más antiguos, si la persona aún conserva lo que recibió.</p>'
+        . $navegacion . ($filasCanjes === ''
         ? '<p class="opg-vacio">Todavía no hay canjes.</p>'
         : '<div class="rf-scroll"><table class="rf-tabla"><thead><tr><th>Canje</th><th>Fecha</th><th>Personaje</th><th>Premio</th><th>Tier</th><th>Acción</th></tr></thead><tbody>' . $filasCanjes . '</tbody></table></div>')
-        . '</section>';
+        . $navegacion . '</section>';
 
     /* Resumen por tier */
     $teselas = '';

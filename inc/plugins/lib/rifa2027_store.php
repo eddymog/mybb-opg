@@ -781,13 +781,24 @@ function opg_rifa_revertir_canje($canjeId, $ahora = null)
 }
 
 /** Últimos canjes para la consola de staff. */
-function opg_rifa_ultimos_canjes($limite = 50)
+function opg_rifa_total_canjes()
+{
+    global $db;
+    $tabla = opg_rifa_tabla('canjes');
+    $consulta = opg_rifa_q("SELECT COUNT(*) AS n FROM `{$tabla}`");
+    $fila = $consulta ? $db->fetch_array($consulta) : null;
+    return $fila ? (int)$fila['n'] : 0;
+}
+
+/** Canjes del más reciente al más antiguo. $desplazamiento sirve para paginar. */
+function opg_rifa_ultimos_canjes($limite = 50, $desplazamiento = 0)
 {
     global $db;
     $limite = max(1, min(200, (int)$limite));
+    $desplazamiento = max(0, (int)$desplazamiento);
     $tabla = opg_rifa_tabla('canjes');
     $fichas = $db->table_prefix . 'op_fichas';
-    $consulta = opg_rifa_q("SELECT c.*, f.nombre AS personaje FROM `{$tabla}` c LEFT JOIN `{$fichas}` f ON f.fid = c.uid ORDER BY c.id DESC LIMIT {$limite}");
+    $consulta = opg_rifa_q("SELECT c.*, f.nombre AS personaje FROM `{$tabla}` c LEFT JOIN `{$fichas}` f ON f.fid = c.uid ORDER BY c.id DESC LIMIT {$desplazamiento}, {$limite}");
     $filas = array();
     while ($consulta && ($fila = $db->fetch_array($consulta))) {
         $filas[] = $fila;
