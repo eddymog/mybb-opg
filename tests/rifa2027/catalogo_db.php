@@ -138,6 +138,22 @@ rf_prueba('pausada: se edita uno sin entregar', opg_rifa_guardar_premio(f(array(
 rf_prueba('la edición deja restantes = iniciales', opg_rifa_premio_por_id($idNuevo)['unidades_restantes'], '4');
 rf_prueba('pausada: se borra uno sin entregar', opg_rifa_borrar_premio($idNuevo)['ok'], true);
 rf_prueba('el entregado sigue ahí', opg_rifa_premio_por_id($id1)['unidades_iniciales'], '4');
+/* Cambiar las unidades de un premio ya entregado */
+$db->write_query("UPDATE mybb_op_rifa2027_canjes SET revertido = 0 WHERE premio_id = {$id1}");
+$db->write_query("UPDATE mybb_op_rifa2027_premios SET unidades_iniciales = 4, unidades_restantes = 3 WHERE id = {$id1}");
+$r = opg_rifa_cambiar_unidades($id1, 10);
+$pu = opg_rifa_premio_por_id($id1);
+rf_prueba('subir unidades de un premio entregado', array($r['ok'], $pu['unidades_iniciales'], $pu['unidades_restantes']), array(true, '10', '9'));
+rf_prueba('no baja de lo ya entregado', opg_rifa_cambiar_unidades($id1, 0)['ok'], false);
+$db->write_query("INSERT INTO mybb_op_rifa2027_canjes (uid,premio_id,tier,nombre,dia_evento,clave,fecha,revertido) VALUES (2,{$id1},'raro','x','2027-01-05','clave-000002',1,0),(3,{$id1},'raro','x','2027-01-05','clave-000003',1,0)");
+rf_prueba('no baja por debajo de las entregadas (3)', opg_rifa_cambiar_unidades($id1, 2)['ok'], false);
+rf_prueba('bajar hasta lo entregado es válido', array(opg_rifa_cambiar_unidades($id1, 3)['ok'], opg_rifa_premio_por_id($id1)['unidades_restantes']), array(true, '0'));
+rf_prueba('unidades no numéricas rechazadas', opg_rifa_cambiar_unidades($id1, 'abc')['ok'], false);
+$db->write_query("UPDATE mybb_op_rifa2027_premios SET unidades_iniciales = 4, unidades_restantes = 1 WHERE id = {$id1}");
+$db->write_query("UPDATE mybb_op_rifa2027_config SET estado = 'en_curso' WHERE id = 1");
+rf_prueba('en curso no se cambian unidades', opg_rifa_cambiar_unidades($id1, 50)['ok'], false);
+$db->write_query("UPDATE mybb_op_rifa2027_config SET estado = 'pausada' WHERE id = 1");
+
 /* Un tier que ya se quedó sin unidades también admite premios nuevos mientras está en pausa */
 $db->write_query("UPDATE mybb_op_rifa2027_premios SET unidades_restantes = 0 WHERE id = {$id1}");
 $r = opg_rifa_guardar_premio(f(array('objeto_id' => 'CFR001', 'tier' => 'raro', 'unidades' => '2')));

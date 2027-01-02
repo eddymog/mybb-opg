@@ -155,6 +155,16 @@ if (opg_rifa_tablas_listas() && $_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $mensajes .= rf_staff_lista_errores('error', 'No se borró el premio:', $resultado['errores']);
             }
+        } elseif ($accion === 'cambiar_unidades') {
+            $previo = opg_rifa_premio_por_id($id);
+            $resultado = opg_rifa_cambiar_unidades($id, $mybb->get_input('unidades'));
+            if ($resultado['ok']) {
+                rf_staff_auditar('Cambia las unidades del premio #' . $id . ' (' . ($previo ? $previo['nombre'] : '') . ') de '
+                    . ($previo ? (int)$previo['unidades_iniciales'] : 0) . ' a ' . (int)$mybb->get_input('unidades', MyBB::INPUT_INT) . '.');
+                $mensajes .= rf_staff_mensaje('ok', 'Unidades actualizadas.');
+            } else {
+                $mensajes .= rf_staff_lista_errores('error', 'No se cambiaron las unidades:', $resultado['errores']);
+            }
         } elseif ($accion === 'mover_premio') {
             $resultado = opg_rifa_mover_premio($id, $mybb->get_input('direccion'));
             if ($resultado['ok']) {
@@ -309,7 +319,10 @@ if (opg_rifa_tablas_listas()) {
             $acciones = '';
             $fijo = $modoCatalogo === 'pausa' && opg_rifa_premio_tiene_canjes($p['id']);
             if ($fijo) {
-                $acciones = '<td class="rf-acciones"><span class="opg-chip" title="Ya se entregó: queda fijo">Fijo</span></td>';
+                $acciones = '<td class="rf-acciones"><span class="opg-chip" title="Ya se entregó: no se puede editar ni borrar, pero sí cambiar las unidades">Fijo</span>'
+                    . ($p['ilimitado'] ? '' : '<form method="post" class="rf-inline"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="id" value="' . (int)$p['id'] . '">'
+                        . '<input type="hidden" name="action" value="cambiar_unidades"><label class="rf-unidades-mini">Unidades <input type="number" name="unidades" min="1" max="100000" value="' . (int)$p['unidades_iniciales'] . '" style="width:5em"></label> '
+                        . '<button type="submit" class="opg-chip">Cambiar</button></form>') . '</td>';
             } elseif (!$bloqueado) {
                 $f = '<form method="post" class="rf-inline"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="id" value="' . (int)$p['id'] . '">';
                 $acciones = '<td class="rf-acciones">'
@@ -333,7 +346,7 @@ if (opg_rifa_tablas_listas()) {
     /* Formulario */
     if (!$bloqueado) {
         if ($modoCatalogo === 'pausa') {
-            $cuerpo .= '<p class="aviso alerta">Rifa en pausa: puedes añadir premios nuevos y editar o borrar los que nadie ha obtenido todavía. Los ya entregados quedan fijos. Los premios nuevos entran al sorteo al reanudar.</p>';
+            $cuerpo .= '<p class="aviso alerta">Rifa en pausa: puedes añadir premios nuevos y editar o borrar los que nadie ha obtenido todavía. Los ya entregados quedan fijos (solo se pueden cambiar sus unidades, nunca por debajo de lo entregado). Los premios nuevos entran al sorteo al reanudar.</p>';
         }
         if ($editarId > 0 && !$formulario) {
             $fila = opg_rifa_premio_por_id($editarId);

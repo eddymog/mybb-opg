@@ -406,6 +406,43 @@ function opg_rifa_guardar_premio($entrada, $id = 0)
     return array('ok' => true, 'id' => (int)$db->insert_id(), 'errores' => array());
 }
 
+/**
+ * Cambia las unidades de un premio limitado, también si ya se ha entregado (solo con la rifa sin iniciar o en pausa).
+ * El total no puede bajar de lo ya entregado. Las unidades restantes salen de: total menos canjes no revertidos.
+ *
+ * @return array array('ok' => bool, 'errores' => array, 'entregadas' => int)
+ */
+function opg_rifa_cambiar_unidades($id, $unidades)
+{
+    global $db;
+    $id = (int)$id;
+    $modo = opg_rifa_catalogo_modo();
+    if ($modo === 'cerrado') {
+        return array('ok' => false, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició. Solo se pueden hacer cambios con la rifa pausada.'), 'entregadas' => 0);
+    }
+    $premio = opg_rifa_premio_por_id($id);
+    if ($premio === null) {
+        return array('ok' => false, 'errores' => array('El premio no existe.'), 'entregadas' => 0);
+    }
+    if (!empty($premio['ilimitado'])) {
+        return array('ok' => false, 'errores' => array('Un premio ilimitado no tiene unidades.'), 'entregadas' => 0);
+    }
+    $n = opg_rifa_entero_positivo($unidades, 100000);
+    if ($n === null) {
+        return array('ok' => false, 'errores' => array('Las unidades deben ser un número entero entre 1 y 100000.'), 'entregadas' => 0);
+    }
+    $tablaCanjes = opg_rifa_tabla('canjes');
+    $consulta = $db->write_query("SELECT COUNT(*) AS n FROM `{$tablaCanjes}` WHERE premio_id = '{$id}' AND revertido = 0", 1);
+    $fila = $consulta ? $db->fetch_array($consulta) : null;
+    $entregadas = $fila ? (int)$fila['n'] : 0;
+    if ($n < $entregadas) {
+        return array('ok' => false, 'errores' => array('Ya se han entregado ' . $entregadas . ' unidades: el total no puede ser menor.'), 'entregadas' => $entregadas);
+    }
+    $tabla = opg_rifa_tabla('premios');
+    $db->write_query("UPDATE `{$tabla}` SET unidades_iniciales = '{$n}', unidades_restantes = '{$n}' - (SELECT COUNT(*) FROM `{$tablaCanjes}` WHERE premio_id = '{$id}' AND revertido = 0) WHERE id = '{$id}' AND ilimitado = 0", 1);
+    return array('ok' => true, 'errores' => array(), 'entregadas' => $entregadas);
+}
+
 function opg_rifa_borrar_premio($id)
 {
     global $db;
