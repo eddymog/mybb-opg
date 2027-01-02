@@ -138,6 +138,14 @@ rf_prueba('pausada: se edita uno sin entregar', opg_rifa_guardar_premio(f(array(
 rf_prueba('la edición deja restantes = iniciales', opg_rifa_premio_por_id($idNuevo)['unidades_restantes'], '4');
 rf_prueba('pausada: se borra uno sin entregar', opg_rifa_borrar_premio($idNuevo)['ok'], true);
 rf_prueba('el entregado sigue ahí', opg_rifa_premio_por_id($id1)['unidades_iniciales'], '4');
+/* Un tier que ya se quedó sin unidades también admite premios nuevos mientras está en pausa */
+$db->write_query("UPDATE mybb_op_rifa2027_premios SET unidades_restantes = 0 WHERE id = {$id1}");
+$r = opg_rifa_guardar_premio(f(array('objeto_id' => 'CFR001', 'tier' => 'raro', 'unidades' => '2')));
+rf_prueba('pausada: se añade a un tier agotado', $r['ok'], true);
+require_once MYBB_ROOT . 'inc/plugins/lib/rifa2027.php';
+$disp = array_values(array_filter(opg_rifa_premios_listar(), function ($p) { return opg_rifa_premio_disponible($p); }));
+rf_cierto('el tier agotado vuelve a tener premios disponibles', in_array('raro', array_column($disp, 'tier'), true));
+rf_prueba('y se puede borrar mientras nadie lo obtenga', opg_rifa_borrar_premio($r['id'])['ok'], true);
 $db->write_query("UPDATE mybb_op_rifa2027_config SET estado = 'terminada' WHERE id = 1");
 rf_prueba('terminada: no se añade', opg_rifa_guardar_premio(f(array('objeto_id' => 'CFR001')))['ok'], false);
 
