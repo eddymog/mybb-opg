@@ -119,6 +119,27 @@ rf_prueba('no se puede mover', opg_rifa_mover_premio($id1, 'abajo')['ok'], false
 rf_prueba('el premio sigue igual', opg_rifa_premio_por_id($id1)['unidades_iniciales'], '4');
 $db->write_query("UPDATE mybb_op_rifa2027_config SET catalogo_bloqueado = 0, estado = 'en_curso' WHERE id = 1");
 rf_prueba('en curso también bloquea', opg_rifa_catalogo_bloqueado(), true);
+rf_prueba('en curso: modo cerrado', opg_rifa_catalogo_modo(), 'cerrado');
+
+/* En pausa: se pueden añadir premios y tocar los que nadie ha obtenido; los entregados quedan fijos */
+$db->write_query("UPDATE mybb_op_rifa2027_config SET catalogo_bloqueado = 1, estado = 'pausada' WHERE id = 1");
+rf_prueba('pausada: modo pausa', opg_rifa_catalogo_modo(), 'pausa');
+$db->write_query("INSERT INTO mybb_op_rifa2027_canjes (uid,premio_id,tier,nombre,dia_evento,clave,fecha,revertido) VALUES (1,{$id1},'raro','x','2027-01-05','clave-000001',1,1)");
+rf_cierto('un premio con canjes (aunque revertido) queda fijo', opg_rifa_premio_tiene_canjes($id1));
+rf_prueba('pausada: no se edita uno entregado', opg_rifa_guardar_premio(f(array('unidades' => '1')), $id1)['ok'], false);
+rf_prueba('pausada: no se borra uno entregado', opg_rifa_borrar_premio($id1)['ok'], false);
+rf_prueba('pausada: no se mueve uno entregado', opg_rifa_mover_premio($id1, 'abajo')['ok'], false);
+$r = opg_rifa_guardar_premio(f(array('objeto_id' => 'PPLT2027', 'tier' => 'legendario', 'unidades' => '3')));
+rf_prueba('pausada: se puede añadir un premio', $r['ok'], true);
+$idNuevo = $r['id'];
+$pn = opg_rifa_premio_por_id($idNuevo);
+rf_prueba('el premio nuevo entra con todas sus unidades', array($pn['unidades_iniciales'], $pn['unidades_restantes']), array('3', '3'));
+rf_prueba('pausada: se edita uno sin entregar', opg_rifa_guardar_premio(f(array('objeto_id' => 'PPLT2027', 'tier' => 'legendario', 'unidades' => '4')), $idNuevo)['ok'], true);
+rf_prueba('la edición deja restantes = iniciales', opg_rifa_premio_por_id($idNuevo)['unidades_restantes'], '4');
+rf_prueba('pausada: se borra uno sin entregar', opg_rifa_borrar_premio($idNuevo)['ok'], true);
+rf_prueba('el entregado sigue ahí', opg_rifa_premio_por_id($id1)['unidades_iniciales'], '4');
+$db->write_query("UPDATE mybb_op_rifa2027_config SET estado = 'terminada' WHERE id = 1");
+rf_prueba('terminada: no se añade', opg_rifa_guardar_premio(f(array('objeto_id' => 'CFR001')))['ok'], false);
 
 $db->write_query('DROP DATABASE opg_rifa2027_cat');
 rf_terminar('rifa 2027 catálogo');

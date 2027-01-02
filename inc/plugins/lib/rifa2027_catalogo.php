@@ -45,6 +45,47 @@ function opg_rifa_catalogo_bloqueado($config = null)
     return !$config || (int)$config['catalogo_bloqueado'] === 1 || $config['estado'] !== 'sin_iniciar';
 }
 
+/**
+ * Modo del catálogo: 'libre' (sin iniciar: todo editable), 'pausa' (rifa pausada: se pueden añadir premios y tocar
+ * los que nadie ha obtenido todavía) o 'cerrado' (en curso o terminada: solo lectura).
+ */
+function opg_rifa_catalogo_modo($config = null)
+{
+    $config = $config === null ? opg_rifa_config() : $config;
+    if (!opg_rifa_catalogo_bloqueado($config)) {
+        return 'libre';
+    }
+    return ($config && $config['estado'] === 'pausada') ? 'pausa' : 'cerrado';
+}
+
+/** ¿Ya se ha entregado (aunque se revirtiera) este premio alguna vez? Entonces queda fijo. */
+function opg_rifa_premio_tiene_canjes($id)
+{
+    global $db;
+    $tabla = opg_rifa_tabla('canjes');
+    $consulta = $db->write_query("SELECT COUNT(*) AS n FROM `{$tabla}` WHERE premio_id = '" . (int)$id . "'", 1);
+    $fila = $consulta ? $db->fetch_array($consulta) : null;
+    return $fila && (int)$fila['n'] > 0;
+}
+
+/**
+ * ¿Se puede cambiar el catálogo? $id = 0 es una alta. Devuelve '' si se puede, o el motivo.
+ */
+function opg_rifa_catalogo_motivo_bloqueo($id, $config = null)
+{
+    $modo = opg_rifa_catalogo_modo($config);
+    if ($modo === 'libre') {
+        return '';
+    }
+    if ($modo === 'cerrado') {
+        return 'El catálogo está bloqueado: la rifa ya se inició. Solo se pueden hacer cambios con la rifa pausada.';
+    }
+    if ((int)$id > 0 && opg_rifa_premio_tiene_canjes($id)) {
+        return 'Este premio ya se ha entregado: queda fijo y no se puede cambiar ni borrar.';
+    }
+    return '';
+}
+
 /** Premios ordenados por tier (orden de presentación), orden y id, con los extras ya decodificados. */
 function opg_rifa_premios_listar()
 {
@@ -294,8 +335,9 @@ function opg_rifa_guardar_premio($entrada, $id = 0)
 {
     global $db;
     $id = (int)$id;
-    if (opg_rifa_catalogo_bloqueado()) {
-        return array('ok' => false, 'id' => $id, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició.'));
+    $motivo = opg_rifa_catalogo_motivo_bloqueo($id);
+    if ($motivo !== '') {
+        return array('ok' => false, 'id' => $id, 'errores' => array($motivo));
     }
     list($premio, $errores) = opg_rifa_premio_desde_formulario($entrada);
     if ($premio === null) {
@@ -368,8 +410,9 @@ function opg_rifa_borrar_premio($id)
 {
     global $db;
     $id = (int)$id;
-    if (opg_rifa_catalogo_bloqueado()) {
-        return array('ok' => false, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició.'));
+    $motivo = opg_rifa_catalogo_motivo_bloqueo($id);
+    if ($motivo !== '') {
+        return array('ok' => false, 'errores' => array($motivo));
     }
     if (opg_rifa_premio_por_id($id) === null) {
         return array('ok' => false, 'errores' => array('El premio no existe.'));
@@ -384,8 +427,9 @@ function opg_rifa_mover_premio($id, $direccion)
 {
     global $db;
     $id = (int)$id;
-    if (opg_rifa_catalogo_bloqueado()) {
-        return array('ok' => false, 'errores' => array('El catálogo está bloqueado: la rifa ya se inició.'));
+    $motivo = opg_rifa_catalogo_motivo_bloqueo($id);
+    if ($motivo !== '') {
+        return array('ok' => false, 'errores' => array($motivo));
     }
     if ($direccion !== 'arriba' && $direccion !== 'abajo') {
         return array('ok' => false, 'errores' => array('Dirección no válida.'));

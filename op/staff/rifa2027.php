@@ -206,7 +206,8 @@ if (opg_rifa_tablas_listas() && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
 if (opg_rifa_tablas_listas()) {
     $config = opg_rifa_config();
-    $bloqueado = opg_rifa_catalogo_bloqueado($config);
+    $modoCatalogo = opg_rifa_catalogo_modo($config);
+    $bloqueado = $modoCatalogo === 'cerrado';
     $estado = opg_rifa_estado_catalogo();
     $tiers = opg_rifa_tiers();
     $postKey = rf_staff_e($mybb->post_code);
@@ -218,7 +219,7 @@ if (opg_rifa_tablas_listas()) {
     $estadoTexto = array('sin_iniciar' => 'Sin iniciar', 'en_curso' => 'En curso', 'pausada' => 'Pausada', 'terminada' => 'Terminada');
     $cuerpo .= '<div class="rf-chips"><span class="opg-chip">Rifa: <strong>'
         . rf_staff_e($config ? ($estadoTexto[$config['estado']] ?? $config['estado']) : 'sin configuración') . '</strong></span>'
-        . '<span class="opg-chip">Catálogo: <strong>' . ($bloqueado ? 'bloqueado (solo lectura)' : 'editable') . '</strong></span></div>';
+        . '<span class="opg-chip">Catálogo: <strong>' . ($modoCatalogo === 'cerrado' ? 'bloqueado (solo lectura)' : ($modoCatalogo === 'pausa' ? 'abierto con la rifa en pausa (solo altas y premios sin entregar)' : 'editable')) . '</strong></span></div>';
 
     $cuerpo .= $mensajes;
     $cuerpo .= rf_staff_lista_errores('error', 'El catálogo todavía no se puede usar para iniciar la rifa:', $estado['errores']);
@@ -306,7 +307,10 @@ if (opg_rifa_tablas_listas()) {
                 }
             }
             $acciones = '';
-            if (!$bloqueado) {
+            $fijo = $modoCatalogo === 'pausa' && opg_rifa_premio_tiene_canjes($p['id']);
+            if ($fijo) {
+                $acciones = '<td class="rf-acciones"><span class="opg-chip" title="Ya se entregó: queda fijo">Fijo</span></td>';
+            } elseif (!$bloqueado) {
                 $f = '<form method="post" class="rf-inline"><input type="hidden" name="my_post_key" value="' . $postKey . '"><input type="hidden" name="id" value="' . (int)$p['id'] . '">';
                 $acciones = '<td class="rf-acciones">'
                     . $f . '<input type="hidden" name="action" value="mover_premio"><input type="hidden" name="direccion" value="arriba"><button type="submit" class="opg-chip" title="Subir">&#9650;</button></form>'
@@ -328,6 +332,9 @@ if (opg_rifa_tablas_listas()) {
 
     /* Formulario */
     if (!$bloqueado) {
+        if ($modoCatalogo === 'pausa') {
+            $cuerpo .= '<p class="aviso alerta">Rifa en pausa: puedes añadir premios nuevos y editar o borrar los que nadie ha obtenido todavía. Los ya entregados quedan fijos. Los premios nuevos entran al sorteo al reanudar.</p>';
+        }
         if ($editarId > 0 && !$formulario) {
             $fila = opg_rifa_premio_por_id($editarId);
             if ($fila) {
@@ -393,7 +400,7 @@ if (opg_rifa_tablas_listas()) {
             . '<div class="rf-botones"><button type="submit" class="btn-op btn-op--primario">' . ($editarId > 0 ? 'Guardar cambios' : 'Añadir premio') . '</button>'
             . ($editarId > 0 ? '<a class="opg-chip" href="rifa2027.php">Cancelar</a>' : '') . '</div></form></section>';
     } else {
-        $cuerpo .= '<p class="aviso alerta">El catálogo está bloqueado porque la rifa ya se inició. Solo se puede consultar.</p>';
+        $cuerpo .= '<p class="aviso alerta">El catálogo está bloqueado porque la rifa está en curso o terminada. Pausa la rifa para añadir premios.</p>';
     }
 
     /* Buscador de objetos */
