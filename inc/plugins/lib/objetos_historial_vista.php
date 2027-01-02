@@ -1603,7 +1603,7 @@ function opg_objetos_vh_dia($tiempo)
 /**
  * ¿El objeto está en el catálogo unificado? Copia de opg_oc_en_catalogo (objetos_catalogo.php, que ya carga esta
  * librería: requerirla de vuelta crearía una dependencia circular). tests/objetos/vista.php comprueba que ambas
- * coinciden. Regla: custom = 0, categoría de la lista blanca (sin Transportes) y id no excluido (LLST001, NEKA, CFF010%).
+ * coinciden. Regla: custom = 0, categoría de la lista blanca (sin Transportes) y id no excluido (NEKA, CFF010%).
  */
 function opg_objetos_vh_en_catalogo($fila)
 {
@@ -1618,7 +1618,7 @@ function opg_objetos_vh_en_catalogo($fila)
         return false;
     }
     $clave = opg_objetos_clave_id(isset($fila['objeto_id']) && !is_array($fila['objeto_id']) ? $fila['objeto_id'] : '');
-    return !in_array($clave, array('LLST001', 'NEKA'), true) && strpos($clave, 'CFF010') !== 0;
+    return !in_array($clave, array('NEKA'), true) && strpos($clave, 'CFF010') !== 0;
 }
 
 // ── Ficha del estado actual ───────────────────────────────────────────────────────────────────────

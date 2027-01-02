@@ -6,7 +6,7 @@
  *     subcategoría, oficio, búsqueda, nombre de personaje...) y comprueba que la página es exactamente la plantilla con
  *     cada variable sustituida por su valor: nada de lo que viene de la base ni de la URL se interpreta.
  *  2. Centinelas sobre la salida completa de opg_oc_construir: un visitante no ve fusion_tipo, engastes, la razón o el
- *     staff de la auditoría, el UID de `crafteo_usuarios`, ni filas excluidas (LLST001, NEKA, CFF010, Transportes, custom=1).
+ *     staff de la auditoría, el UID de `crafteo_usuarios`, ni filas excluidas (CFF010Z, NEKA, CFF010, Transportes, custom=1).
  *     El staff sí ve los dos campos reservados (control).
  */
 define('IN_MYBB', 1);
@@ -50,7 +50,7 @@ $db->catalogo = array(
     fila_cat(array('id' => '3', 'objeto_id' => 'NEG003', 'nombre' => 'Negro', 'negro' => '1', 'negro_berries' => '500000', 'tier' => '3', 'exclusivo' => '1', 'categoria' => 'Consumibles', 'subcategoria' => 'Pociones')),
     fila_cat(array('id' => '4', 'objeto_id' => '12-Unica', 'nombre' => 'Única', 'exclusivo' => '1', 'tier' => '4')),
     // Filas que no deben salir aunque lleguen.
-    fila_cat(array('id' => '5', 'objeto_id' => 'LLST001', 'nombre' => 'EXCLUIDOLLST')),
+    fila_cat(array('id' => '5', 'objeto_id' => 'CFF010Z', 'nombre' => 'EXCLUIDOLLST')),
     fila_cat(array('id' => '6', 'objeto_id' => 'NEKA', 'nombre' => 'EXCLUIDONEKA')),
     fila_cat(array('id' => '7', 'objeto_id' => 'CFF010X', 'nombre' => 'EXCLUIDOCFF')),
     fila_cat(array('id' => '8', 'objeto_id' => 'TRA001', 'nombre' => 'EXCLUIDOTRANSPORTE', 'categoria' => 'Transportes')),
@@ -103,7 +103,7 @@ no_tiene('búsqueda hostil sin comillas sueltas', $p, 'value="{$mybb->user');
 
 // ── No fuga de datos reservados y de filas excluidas ───────────────────────────────────────────────
 $centinelas = array('FUSIONCENTINELA', '9990777', 'RAZONCENTINELA', 'STAFFCENTINELA', 'EXCLUIDOLLST', 'EXCLUIDONEKA', 'EXCLUIDOCFF',
-    'EXCLUIDOTRANSPORTE', 'EXCLUIDACOPIA', 'LLST001', 'CFF010X', 'TRA001');
+    'EXCLUIDOTRANSPORTE', 'EXCLUIDACOPIA', 'CFF010Z', 'CFF010X', 'TRA001');
 foreach (array('visitante', 'visitante con objeto real', 'jugador', 'jugador con objeto', 'jugador con Mis objetos', 'staff', 'staff con objeto') as $nombre) {
     foreach ($centinelas as $c) {
         if ($nombre === 'staff con objeto' && $c === 'FUSIONCENTINELA') {

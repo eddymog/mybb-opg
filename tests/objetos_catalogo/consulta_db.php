@@ -177,7 +177,7 @@ $emo = objeto(array('objeto_id' => 'EMO001', 'nombre' => 'Amuleto', 'categoria' 
 $dup1 = objeto(array('objeto_id' => 'DUP001', 'nombre' => 'Zeta primero', 'categoria' => 'Utensilios', 'subcategoria' => 'Raros', 'tier' => 1));
 $dup2 = objeto(array('objeto_id' => 'dup001', 'nombre' => 'Alfa segundo', 'categoria' => 'Utensilios', 'subcategoria' => 'Raros', 'tier' => 1));
 // Filas que no deben entrar.
-objeto(array('objeto_id' => 'LLST001', 'nombre' => 'Excluido a mano'));
+objeto(array('objeto_id' => 'CFF010Z', 'nombre' => 'Excluido a mano'));
 objeto(array('objeto_id' => 'NEKA', 'nombre' => 'Excluido NEKA'));
 objeto(array('objeto_id' => 'CFF010X', 'nombre' => 'Excluido por prefijo'));
 objeto(array('objeto_id' => 'TRA001', 'nombre' => 'Barco de transporte', 'categoria' => 'Transportes'));
@@ -315,7 +315,7 @@ $v = visita(array('objeto' => 'POC001', 'categoria' => 'Armas'));
 prueba('objeto=: los filtros lo ocultan', array($v['loc']['estado'], $v['loc']['id']), array('oculto', $poc));
 $v = visita(array('objeto' => 'NOEXISTE'));
 prueba('objeto=: no existe', $v['loc']['estado'], 'no_existe');
-$v = visita(array('objeto' => 'LLST001'));
+$v = visita(array('objeto' => 'CFF010Z'));
 prueba('objeto=: un excluido no existe en el catálogo', $v['loc']['estado'], 'no_existe');
 $v = visita(array('pagina' => '999'));
 prueba('página fuera de rango se recorta', $v['pagina']['pag']['pagina'], 1);

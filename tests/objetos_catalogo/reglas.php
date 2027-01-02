@@ -31,8 +31,8 @@ function fila($extra)
 }
 
 // Exclusiones
-p('excl lista', opg_oc_excluidos(), array('ids' => array('LLST001', 'NEKA'), 'prefijos' => array('CFF010')));
-p('excl LLST001', opg_oc_es_excluido('LLST001'), true);
+p('excl lista', opg_oc_excluidos(), array('ids' => array('NEKA'), 'prefijos' => array('CFF010')));
+p('excl LLST001 (ya no está excluido)', opg_oc_es_excluido('LLST001'), false);
 p('excl minusculas', opg_oc_es_excluido('neka'), true);
 p('excl prefijo', opg_oc_es_excluido('CFF010'), true);
 p('excl prefijo largo', opg_oc_es_excluido('CFF010-02'), true);
@@ -52,7 +52,7 @@ p('cat sin custom', opg_oc_en_catalogo(fila(array())), true);
 p('cat custom 1', opg_oc_en_catalogo(fila(array('custom' => '1'))), false);
 p('cat MATERIALES', opg_oc_en_catalogo(fila(array('categoria' => 'MATERIALES', 'custom' => 0))), true);
 p('cat Transportes', opg_oc_en_catalogo(fila(array('categoria' => 'Transportes'))), false);
-p('cat LLST001', opg_oc_en_catalogo(fila(array('objeto_id' => 'LLST001'))), false);
+p('cat LLST001 (Llamada con Staff, ahora visible)', opg_oc_en_catalogo(fila(array('objeto_id' => 'LLST001'))), true);
 p('cat CFF010x', opg_oc_en_catalogo(fila(array('objeto_id' => 'CFF010-5'))), false);
 p('cat no array', opg_oc_en_catalogo(null), false);
 

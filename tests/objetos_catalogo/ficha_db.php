@@ -144,7 +144,7 @@ $sint['hos'] = objeto(array('objeto_id' => 'SHOS001', 'nombre' => '{$mybb} ${x} 
 $sint['kit'] = objeto(array('objeto_id' => 'SKIT001', 'nombre' => 'Kit de herrería', 'categoria' => 'MATERIALES', 'subcategoria' => 'Herrero', 'tier' => 3, 'exclusivo' => 1));
 $sint['fab'] = objeto(array('objeto_id' => 'SFAB001', 'nombre' => 'Fabricable', 'exclusivo' => 1, 'oficio' => 'Herrero', 'nivel' => 2, 'berriesCrafteo' => 100,
     'tiempo_creacion' => 3, 'crafteo_usuarios' => '352'));
-$sint['exc'] = array(objeto(array('objeto_id' => 'LLST001', 'nombre' => 'Excluido a mano')), objeto(array('objeto_id' => 'NEKA', 'nombre' => 'Excluido NEKA')),
+$sint['exc'] = array(objeto(array('objeto_id' => 'CFF010Z', 'nombre' => 'Excluido a mano')), objeto(array('objeto_id' => 'NEKA', 'nombre' => 'Excluido NEKA')),
     objeto(array('objeto_id' => 'CFF010X', 'nombre' => 'Excluido por prefijo')), objeto(array('objeto_id' => 'STRA001', 'nombre' => 'Barco', 'categoria' => 'Transportes')),
     objeto(array('objeto_id' => 'SKAT001-77-1', 'nombre' => 'Copia', 'custom' => 1)), objeto(array('objeto_id' => 'SFAB001-77-1', 'nombre' => 'Copia 2', 'custom' => 1)),
     objeto(array('objeto_id' => 'VIEJO-77-1', 'nombre' => 'Copia de un objeto renombrado', 'custom' => 1)));

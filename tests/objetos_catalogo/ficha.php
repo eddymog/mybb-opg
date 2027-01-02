@@ -160,7 +160,7 @@ $db->objetos = array(
     obj(array('id' => '3', 'objeto_id' => 'FAB001', 'nombre' => 'Fabricable', 'exclusivo' => '1', 'oficio' => 'Herrero', 'nivel' => '2',
         'berriesCrafteo' => '300', 'tiempo_creacion' => '4', 'crafteo_usuarios' => '9990777,352', 'categoria' => 'Armas')),
     obj(array('id' => '4', 'objeto_id' => '15-CREA-1', 'nombre' => 'Creación única', 'exclusivo' => '1')),
-    obj(array('id' => '5', 'objeto_id' => 'LLST001', 'nombre' => 'EXCLUIDOLLST')),
+    obj(array('id' => '5', 'objeto_id' => 'CFF010Z', 'nombre' => 'EXCLUIDOLLST')),
     obj(array('id' => '6', 'objeto_id' => 'NEKA', 'nombre' => 'EXCLUIDONEKA')),
     obj(array('id' => '7', 'objeto_id' => 'CFF010X', 'nombre' => 'EXCLUIDOCFF')),
     obj(array('id' => '8', 'objeto_id' => 'TRA001', 'nombre' => 'EXCLUIDOTRANSPORTE', 'categoria' => 'Transportes')),
@@ -235,7 +235,7 @@ p('GET en minúsculas se acepta', opg_oc_construir_ficha($db, '1', array('metodo
 // ── 404 genérico ──────────────────────────────────────────────────────────────────────────────────
 $cuerpo404 = opg_oc_construir_ficha($db, '99999', $GET)['html'];
 p('404 inexistente', opg_oc_construir_ficha($db, '99999', $GET)['estado'], 404);
-foreach (array('LLST001' => '5', 'NEKA' => '6', 'CFF010X' => '7', 'Transportes' => '8', 'custom' => '9') as $nombre => $id) {
+foreach (array('CFF010Z' => '5', 'NEKA' => '6', 'CFF010X' => '7', 'Transportes' => '8', 'custom' => '9') as $nombre => $id) {
     $x = opg_oc_construir_ficha($db, $id, array('uid' => 5, 'es_staff' => true, 'metodo' => 'GET'));
     p("404 $nombre", $x['estado'], 404);
     p("404 $nombre mismo cuerpo", $x['html'], $cuerpo404);
@@ -350,7 +350,7 @@ $db->fallar = null;
 $cond = opg_oc_sql_condicion_catalogo($db);
 tiene('condición: custom', $cond, '`custom` = 0');
 tiene('condición: categorías', $cond, "`categoria` IN ('");
-tiene('condición: LLST001', $cond, 'LLST001');
+no_tiene('condición: LLST001 ya no se excluye', $cond, 'LLST001');
 tiene('condición: CFF010', $cond, 'CFF010');
 no_tiene('condición: sin Transportes', $cond, 'Transportes');
 tiene('Q3 usa la condición', opg_oc_sql_catalogo($db, ''), ' WHERE ' . $cond . ' ORDER BY ');

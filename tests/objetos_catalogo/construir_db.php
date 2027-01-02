@@ -145,7 +145,7 @@ objeto(array('objeto_id' => 'HOS001', 'nombre' => 'Hostil ' . $hostil, 'descripc
 objeto(array('objeto_id' => 'ESP001', 'nombre' => 'Espada Ancha', 'tier' => 1, 'fusion_tipo' => 'FUSIONCENTINELA'));
 objeto(array('objeto_id' => 'NEG001', 'nombre' => 'Rareza Negra', 'negro' => 1, 'negro_berries' => 2000000, 'invisible' => 1, 'exclusivo' => 1, 'categoria' => 'Especiales', 'subcategoria' => 'Raros'));
 objeto(array('objeto_id' => '12-Katana', 'nombre' => 'Katana Única', 'exclusivo' => 1, 'tier' => 4));
-objeto(array('objeto_id' => 'LLST001', 'nombre' => 'EXCLUIDOLLST'));
+objeto(array('objeto_id' => 'CFF010Z', 'nombre' => 'EXCLUIDOLLST'));
 objeto(array('objeto_id' => 'CFF010X', 'nombre' => 'EXCLUIDOCFF'));
 objeto(array('objeto_id' => 'TRA001', 'nombre' => 'EXCLUIDOTRANSPORTE', 'categoria' => 'Transportes'));
 objeto(array('objeto_id' => 'ESP001-77-1', 'nombre' => 'EXCLUIDACOPIA', 'custom' => 1));

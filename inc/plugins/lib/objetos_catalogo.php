@@ -71,7 +71,7 @@ const OPG_OC_SITIO = 'https://onepiecegaiden.com';
  */
 function opg_oc_excluidos()
 {
-    return array('ids' => array('LLST001', 'NEKA'), 'prefijos' => array('CFF010'));
+    return array('ids' => array('NEKA'), 'prefijos' => array('CFF010'));
 }
 
 /** ¿El id está excluido del catálogo? */

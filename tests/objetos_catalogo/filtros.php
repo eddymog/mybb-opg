@@ -62,7 +62,7 @@ $filas = array(
         'negro' => '1', 'negro_berries' => '2000000', 'comerciable' => '1', 'invisible' => '1', 'imagen_id' => '9', 'fecha_creacion' => '2024-06-01 00:00:00')),
     fila(array('id' => '7', 'objeto_id' => 'PAN001', 'nombre' => 'Pan', 'categoria' => 'Consumibles', 'subcategoria' => 'Comida', 'tier' => '1', 'exclusivo' => '0',
         'berries' => '10', 'fecha_creacion' => '2024-02-01 00:00:00')),
-    fila(array('id' => '8', 'objeto_id' => 'LLST001', 'nombre' => 'Excluido')),
+    fila(array('id' => '8', 'objeto_id' => 'CFF010Z', 'nombre' => 'Excluido')),
     fila(array('id' => '9', 'objeto_id' => 'TRA001', 'nombre' => 'Barco', 'categoria' => 'Transportes')),
 );
 $items = opg_oc_preparar($filas, '');
